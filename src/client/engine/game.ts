@@ -2632,9 +2632,9 @@ export class GameEngine {
       }
 
       const isAttacking = (this.heroAttackTimers.get(p.id) ?? 0) > 0;
-      const walkFrame = p.isMoving ? Math.floor(p.walkTime * 7) % 2 : 0;
-      const heroFrame = isAttacking ? 2 : walkFrame;
-      const bobOffset = p.isMoving && walkFrame === 1 ? -2 : 0;
+      const walkStep = Math.floor(p.walkTime * 8) % 2;
+      const heroFrame = isAttacking ? 3 : p.isMoving ? (walkStep === 0 ? 1 : 2) : 0;
+      const bobOffset = p.isMoving && walkStep === 1 ? -1 : 0;
       const classColor = CLASSES[p.classId].accentColor;
 
       // Pixel-art ground shadow
@@ -3448,9 +3448,9 @@ export class GameEngine {
   private renderPlayer(ctx: CanvasRenderingContext2D, p: PlayerState): void {
     const screen = this.worldToScreen(p.x, p.y);
     const isAttacking = (this.heroAttackTimers.get(p.id) ?? 0) > 0;
-    const walkFrame = p.isMoving ? Math.floor(p.walkTime * 7) % 2 : 0;
-    const heroFrame = isAttacking ? 2 : walkFrame;
-    const bobOffset = p.isMoving && walkFrame === 1 ? -2 : 0;
+    const walkStep = Math.floor(p.walkTime * 8) % 2;
+    const heroFrame = isAttacking ? 3 : p.isMoving ? (walkStep === 0 ? 1 : 2) : 0;
+    const bobOffset = p.isMoving && walkStep === 1 ? -1 : 0;
     const nowSec = this.sim.getElapsedRunSec();
     const allowFlash = this.graphicsQuality !== 'low';
 

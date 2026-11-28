@@ -1648,7 +1648,7 @@ export class UIManager {
       if (!ctx) continue;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const sprite = this.game.sprites.heroes[heroId][frame];
+      const sprite = this.game.sprites.heroes[heroId][frame === 0 ? 1 : 2];
       ctx.drawImage(sprite, 0, frame === 1 ? -1 : 0, canvas.width, canvas.height);
     }
   }
@@ -1893,7 +1893,7 @@ export class UIManager {
     }
 
     const walk = this.game.getLocalWalkState();
-    const walkFrame = walk.isMoving ? Math.floor(walk.walkTime * 7) % 2 : 0;
+    const walkFrame = walk.isMoving ? (Math.floor(walk.walkTime * 8) % 2 === 0 ? 1 : 2) : 0;
     if (force || walkFrame !== this.lastHudHeroFrame || heroId !== this.lastHudHeroId) {
       this.lastHudHeroFrame = walkFrame;
       this.lastHudHeroId = heroId;
