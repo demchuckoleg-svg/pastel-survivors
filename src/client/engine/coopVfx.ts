@@ -125,6 +125,8 @@ interface VisualStrike {
   delay: number;
   lingerTime: number;
   elapsed: number;
+  /** Caster `area` multiplier (exact for the local player, 1 for teammates). */
+  areaScale: number;
 }
 
 interface VisualChain {
@@ -560,7 +562,8 @@ export class CoopVfxSystem {
   public spawnFromAbilityFired(
     ev: Extract<BinaryCombatEvent, { type: 'AbilityFired' }>,
     players: readonly InterpolatedPlayer[],
-    enemies: readonly InterpolatedEnemy[]
+    enemies: readonly InterpolatedEnemy[],
+    ownerAreaMult = 1
   ): void {
     const ownerSlotId = ev.playerId;
     const owner = players.find((p) => p.id === ownerSlotId);
@@ -733,6 +736,8 @@ export class CoopVfxSystem {
           const ty = target
             ? target.y
             : originY + Math.sin(aimAngle + (i - 0.5) * 0.5) * (95 + i * 35);
+          const isMeteorKind = visualKind === 'meteor' || visualKind === 'cataclysm_meteor';
+          const areaScale = isMeteorKind ? Math.max(0.5, Math.min(3.5, ownerAreaMult)) : 1;
           this.strikes.push({
             ownerSlotId,
             visualKind,
@@ -744,11 +749,12 @@ export class CoopVfxSystem {
                 : spriteId,
             x: tx,
             y: ty,
-            radius: Math.max(30, Math.min(82, stats?.area ?? 44)),
+            radius: Math.max(30, Math.min(82, stats?.area ?? 44)) * areaScale,
             color,
             delay: visualKind === 'earth_spike' ? 0.18 : 0.34,
             lingerTime: 0.34,
             elapsed: 0,
+            areaScale,
           });
         }
         break;
@@ -1347,7 +1353,8 @@ export class CoopVfxSystem {
               ? (1 - progress) * 80
               : 0;
           const scale =
-            s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.0 : 2.3;
+            (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.0 : 2.3) *
+            s.areaScale;
           if (s.spriteId) {
             this.drawRotatedSprite(
               ctx,

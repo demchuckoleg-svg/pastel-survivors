@@ -705,6 +705,7 @@ export class AbilityRunner {
             impacted: false,
             lingerTime: stats.duration,
             screenShake: 3.4,
+            areaScale: ctx.stats.areaMult,
           });
         }
         return;
@@ -1906,6 +1907,7 @@ export class AbilityRunner {
             lingerTime: stats.duration,
             radialEarthSpikes: true,
             screenShake: 6.2,
+            areaScale: ctx.stats.areaMult,
           });
         }
         return;

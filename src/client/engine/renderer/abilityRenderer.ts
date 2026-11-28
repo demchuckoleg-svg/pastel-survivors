@@ -469,8 +469,11 @@ export class AbilityRenderer {
             s.visualKind === 'meteor' || s.visualKind === 'cataclysm_meteor'
               ? (1 - progress) * 90
               : 0;
+          const isMeteor = s.visualKind === 'meteor' || s.visualKind === 'cataclysm_meteor';
+          const areaScale = isMeteor ? Math.max(0.5, Math.min(3.5, s.areaScale ?? 1)) : 1;
           const scale =
-            s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.2 : 2.4;
+            (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.2 : 2.4) *
+            areaScale;
           if (s.spriteId) {
             this.drawRotatedSprite(
               ctx2d,

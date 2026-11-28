@@ -6,8 +6,21 @@ import {
   MAX_ABILITY_LEVEL,
   MAX_ACTIVE_ABILITY_SLOTS,
 } from '@shared/data/classes';
-import { getSynergiesForClass, SYNERGIES } from '@shared/data/synergies';
-import type { AbilityId, ArtifactDef, BossId, HeroId } from '@shared/data/types';
+import {
+  findSynergyForAbility,
+  getEvolutionBranchesForSynergy,
+  getSynergiesForClass,
+  SYNERGIES,
+} from '@shared/data/synergies';
+import type {
+  AbilityId,
+  ArtifactDef,
+  BossId,
+  EvolutionBranchId,
+  HeroId,
+  SynergyDef,
+  SynergyId,
+} from '@shared/data/types';
 import {
   MAX_ROOM_PLAYERS,
   ROOM_CODE_ALPHABET,
@@ -33,6 +46,7 @@ import {
   setNickname,
   setServerUrlOverride,
   type AimMode,
+  type GraphicsQuality,
   type TeammateEffectsMode,
 } from '../engine/storage';
 import { resolveDefaultWsUrl, type NetConnectionState } from '../netClient';
@@ -76,6 +90,27 @@ function formatPercent(value: number, signed = false): string {
   const pct = Math.round(value * 100);
   if (signed && pct > 0) return `+${pct}%`;
   return `${pct}%`;
+}
+
+/** Concise class role badges shown on character select tiles & hero detail. */
+const HERO_ROLE_BADGES: Record<HeroId, { text: string; cls: string }> = {
+  knight: { text: 'TANK', cls: 'tank' },
+  mage: { text: 'CC / AOE', cls: 'cc' },
+  ranger: { text: 'BURST', cls: 'burst' },
+  alchemist: { text: 'SUPPORT', cls: 'support' },
+};
+
+function heroRoleBadgeHtml(heroId: HeroId): string {
+  const role = HERO_ROLE_BADGES[heroId];
+  return `<span class="hero-role-badge role-${role.cls}">${role.text}</span>`;
+}
+
+function formatGraphicsLabel(quality: GraphicsQuality): string {
+  return quality === 'low' ? 'LOW' : quality === 'high' ? 'HIGH' : 'MEDIUM';
+}
+
+function graphicsBtnClass(quality: GraphicsQuality): string {
+  return quality === 'low' ? 'px-btn-coral' : quality === 'high' ? 'px-btn-mint' : 'px-btn-lavender';
 }
 
 export class UIManager {
@@ -1034,12 +1069,36 @@ export class UIManager {
     });
   }
 
+  private renderSynergyBranchesHtml(syn: SynergyDef, activeBranchId?: EvolutionBranchId): string {
+    const [branchA, branchB] = getEvolutionBranchesForSynergy(syn.id);
+    return `
+      <div class="syn-branches-grid">
+        ${[branchA, branchB]
+          .map((br) => {
+            const isPicked = activeBranchId === br.id;
+            return `
+              <div class="syn-branch-card ${isPicked ? 'active-branch' : ''}">
+                <div class="syn-branch-header">
+                  <span class="syn-branch-letter">PATH ${br.branch}</span>
+                  <span class="branch-role-badge role-${br.role.toLowerCase()}">${br.role}</span>
+                  <span class="syn-branch-name">${escapeHtml(br.name)}</span>
+                </div>
+                <div class="syn-branch-desc">${escapeHtml(br.description)}</div>
+                <div class="syn-branch-passive">★ ${escapeHtml(br.bonusPassive.label)}</div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
   private renderAbilityDetailHtml(heroId: HeroId): string {
     const cls = CLASSES[heroId];
     if (!this.selectedAbilityDetail) {
       return `
         <div class="ability-detail-hint">
-          Tap any ability icon above to inspect its description, Lv 5 / Lv 10 passives, and synergies.
+          Tap any ability icon above to inspect its description, Lv 5 / Lv 10 passives, and branching synergies.
         </div>
       `;
     }
@@ -1071,9 +1130,7 @@ export class UIManager {
                 <span>${escapeHtml(syn.name)}</span>
               </span>
             </div>
-            <div class="ability-detail-syn-desc">
-              ${escapeHtml(syn.evolvedSpec.summary)} • <strong>${escapeHtml(syn.bonusPassive.label)}</strong>
-            </div>
+            ${this.renderSynergyBranchesHtml(syn)}
           </div>
         `;
       })
@@ -1156,7 +1213,10 @@ export class UIManager {
                 <canvas class="class-preview-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
               </div>
               <div class="class-name-wrap">
-                <h2 class="class-name">${escapeHtml(cls.name)}</h2>
+                <div class="class-name-row">
+                  <h2 class="class-name">${escapeHtml(cls.name)}</h2>
+                  ${heroRoleBadgeHtml(cls.id)}
+                </div>
                 <div class="class-title">${escapeHtml(cls.title)}</div>
                 <div class="hero-detail-best-line">${bestSummary}</div>
               </div>
@@ -1185,7 +1245,7 @@ export class UIManager {
 
           <div class="hero-abilities-section">
             <div class="hero-abilities-header">
-              <span>Class Abilities (5 × 2)</span>
+              <span>Class Abilities</span>
               <span class="px-pill">${classAbilities.length} ABILITIES</span>
             </div>
             <div class="hero-abilities-grid">
@@ -1224,6 +1284,7 @@ export class UIManager {
             <canvas class="class-preview-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
           </div>
           <div class="hero-tile-name">${escapeHtml(cls.name)}</div>
+          ${heroRoleBadgeHtml(cls.id)}
           <div class="hero-tile-title">${escapeHtml(cls.title)}</div>
           <div class="hero-tile-meta">
             ${best.runsPlayed > 0 ? `Best ${formatTime(best.bestTimeSec)} • LV ${best.bestLevel}` : 'Tap to inspect'}
@@ -1405,6 +1466,7 @@ export class UIManager {
   private renderSettingsView(): void {
     const muted = this.game.audio.isMuted();
     const aimMode = this.game.input.getAimMode();
+    const graphics = this.game.getGraphicsQuality();
 
     const resetSection = this.confirmResetSave
       ? `
@@ -1445,6 +1507,16 @@ export class UIManager {
 
           <div class="settings-row">
             <div class="settings-row-text">
+              <div class="settings-row-title">Graphics Quality</div>
+              <div class="settings-row-desc">Adjusts canvas particle density & VFX budget (Low / Medium / High).</div>
+            </div>
+            <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-menu-graphics>
+              GRAPHICS: ${formatGraphicsLabel(graphics)}
+            </button>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
               <div class="settings-row-title">Sound Effects</div>
               <div class="settings-row-desc">Procedural Web Audio pastel chiptune SFX for hits, XP, and level-ups.</div>
             </div>
@@ -1472,6 +1544,13 @@ export class UIManager {
       this.updateAimButtons(next);
     });
 
+    this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-graphics]')?.addEventListener('click', () => {
+      this.game.audio.unlock();
+      this.game.audio.playClick();
+      const next = this.game.cycleGraphicsQuality();
+      this.updateGraphicsButtons(next);
+    });
+
     this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-mute]')?.addEventListener('click', () => {
       this.game.audio.toggleMute();
       this.updateMuteButtons(this.game.audio.isMuted());
@@ -1495,8 +1574,10 @@ export class UIManager {
       resetSaveData();
       this.game.audio.setMuted(false);
       this.game.input.setAimMode('auto');
+      this.game.setGraphicsQuality('medium');
       this.updateMuteButtons(false);
       this.updateAimButtons('auto');
+      this.updateGraphicsButtons('medium');
       this.confirmResetSave = false;
       this.renderMainMenu();
     });
@@ -1762,6 +1843,21 @@ export class UIManager {
     btn.classList.toggle('px-btn-mint', mode === 'full');
     btn.classList.toggle('px-btn-lavender', mode === 'dimmed');
     btn.classList.toggle('px-btn-coral', mode === 'off');
+  }
+
+  private updateGraphicsButtons(quality: GraphicsQuality): void {
+    const label = `GRAPHICS: ${formatGraphicsLabel(quality)}`;
+    const btns = [
+      this.pauseLayer.querySelector<HTMLButtonElement>('[data-pause-graphics]'),
+      this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-graphics]'),
+    ];
+    for (const btn of btns) {
+      if (!btn) continue;
+      btn.textContent = label;
+      btn.classList.toggle('px-btn-coral', quality === 'low');
+      btn.classList.toggle('px-btn-lavender', quality === 'medium');
+      btn.classList.toggle('px-btn-mint', quality === 'high');
+    }
   }
 
   private updateHud(force = false): void {
@@ -2058,6 +2154,22 @@ export class UIManager {
           ? `<span class="live-upgrade-desc">${escapeHtml(choice.description)}</span>`
           : '';
 
+        let recipeHintHtml = '';
+        if (!isEvolutionFork && choice.kind === 'ability' && choice.abilityId) {
+          const syn = findSynergyForAbility(choice.abilityId);
+          if (syn) {
+            const partnerId =
+              syn.requires[0] === choice.abilityId ? syn.requires[1] : syn.requires[0];
+            const partner = ABILITIES[partnerId];
+            const partnerLv = this.game.getAbilityLevel(partnerId);
+            recipeHintHtml = `
+              <span class="live-upgrade-recipe-hint ${partnerLv > 0 ? 'partner-owned' : ''}">
+                +${escapeHtml(partner.name)} → ${escapeHtml(syn.name)}
+              </span>
+            `;
+          }
+        }
+
         return `
           <button
             type="button"
@@ -2083,6 +2195,7 @@ export class UIManager {
                       )}</span>`
                 }
               </span>
+              ${recipeHintHtml}
               ${descHtml}
             </span>
           </button>
@@ -2202,6 +2315,20 @@ export class UIManager {
             badgeBg = 'var(--baby-blue)';
           }
           badgeHtml = `<span class="px-pill" style="background:${badgeBg}">${escapeHtml(badgeText)}</span>`;
+          const pairSyn = findSynergyForAbility(choice.abilityId);
+          if (pairSyn) {
+            const partnerId =
+              pairSyn.requires[0] === choice.abilityId ? pairSyn.requires[1] : pairSyn.requires[0];
+            const partner = ABILITIES[partnerId];
+            const partnerLv = this.game.getAbilityLevel(partnerId);
+            recipeHtml = `
+              <div class="choice-recipe-hint ${partnerLv > 0 ? 'partner-owned' : ''}">
+                <span class="choice-recipe-hint-tag">FUSES W/</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[partner.iconId]}" alt="${escapeHtml(partner.name)}" />
+                <span class="choice-recipe-hint-text">${escapeHtml(partner.name)} → ${escapeHtml(pairSyn.name)}</span>
+              </div>
+            `;
+          }
         } else {
           // Endless Mastery fallback
           iconUrl = this.game.sprites.iconUrls.ascended_relic;
@@ -2373,6 +2500,14 @@ export class UIManager {
     const muted = this.game.audio.isMuted();
     const aimMode = this.game.input.getAimMode();
     const teammateFx = this.game.getTeammateEffectsMode();
+    const graphics = this.game.getGraphicsQuality();
+    const activeSlots = this.game.getActiveSlots();
+    const activeBranchBySyn = new Map<SynergyId, EvolutionBranchId>();
+    for (const slot of activeSlots) {
+      if (slot.kind === 'synergy' && slot.branchId) {
+        activeBranchBySyn.set(slot.id as SynergyId, slot.branchId);
+      }
+    }
 
     const cdrPct = Math.round((1 - stats.cooldownMult) * 100);
     const statRows: Array<[string, string]> = [
@@ -2479,9 +2614,10 @@ export class UIManager {
               </span>
             </div>
             <div class="syn-meta-row">
-              <span>${escapeHtml(syn.evolvedSpec.summary)} • ${escapeHtml(syn.bonusPassive.label)}</span>
+              <span>${escapeHtml(syn.description)}</span>
               <span class="syn-status-badge ${statusClass}">${statusText}</span>
             </div>
+            ${this.renderSynergyBranchesHtml(syn, activeBranchBySyn.get(syn.id))}
           </div>
         `;
       })
@@ -2527,6 +2663,9 @@ export class UIManager {
                 : 'px-btn-coral'
             }" data-pause-teammate-fx title="Toggle Co-op Teammate Projectile & Ability Opacity (Full / Dimmed / Off)">
               TEAMMATE EFFECTS: ${this.formatTeammateEffectsLabel(teammateFx)}
+            </button>
+            <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-pause-graphics title="Toggle Canvas Graphics Tier (Low / Medium / High)">
+              GRAPHICS: ${formatGraphicsLabel(graphics)}
             </button>
             <button type="button" class="px-btn ${muted ? 'px-btn-coral' : 'px-btn-butter'}" data-pause-mute>
               ${muted ? 'SFX: OFF' : 'SFX: ON'}
@@ -2720,6 +2859,13 @@ export class UIManager {
       this.game.audio.playClick();
       const next = this.game.cycleTeammateEffectsMode();
       this.updateTeammateEffectsButton(next);
+    });
+
+    this.pauseLayer.querySelector('[data-pause-graphics]')?.addEventListener('click', () => {
+      this.game.audio.unlock();
+      this.game.audio.playClick();
+      const next = this.game.cycleGraphicsQuality();
+      this.updateGraphicsButtons(next);
     });
 
     this.pauseLayer.querySelector('[data-pause-mute]')?.addEventListener('click', () => {

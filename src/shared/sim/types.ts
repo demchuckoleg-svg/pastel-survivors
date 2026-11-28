@@ -745,6 +745,8 @@ export interface ActiveStrikeOrRain {
   seismicAftershock?: boolean;
   lifestealOnMultiKill?: boolean;
   screenShake?: number;
+  /** Visual-only: caster's `area` stat multiplier, used to scale falling meteor sprites. */
+  areaScale?: number;
 }
 
 export interface ActiveChainArc {

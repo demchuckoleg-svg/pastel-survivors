@@ -70,10 +70,13 @@ import { InputManager } from './input';
 import { AbilityRenderer } from './renderer/abilityRenderer';
 import { BossRenderer } from './renderer/bossRenderer';
 import {
+  getGraphicsQualityPreference,
   getTeammateEffectsPreference,
   recordRunResult,
+  setGraphicsQualityPreference,
   setTeammateEffectsPreference,
   type AimMode,
+  type GraphicsQuality,
   type TeammateEffectsMode,
 } from './storage';
 
@@ -177,6 +180,18 @@ const CAMERA_SMOOTHNESS = 8.5;
 const MAX_PARTICLES = 450;
 const MAX_FLOATING_NUMBERS = 140;
 
+/** Graphics tier → particle cap & burst density multiplier (read via `getGraphicsQuality()`). */
+const GRAPHICS_PARTICLE_CAP: Record<GraphicsQuality, number> = {
+  low: 180,
+  medium: MAX_PARTICLES,
+  high: 720,
+};
+const GRAPHICS_PARTICLE_DENSITY: Record<GraphicsQuality, number> = {
+  low: 0.45,
+  medium: 1,
+  high: 1.4,
+};
+
 const DECOR_KEYS: readonly GroundSpriteId[] = [
   'flower_pink',
   'flower_blue',
@@ -251,6 +266,7 @@ export class GameEngine {
 
   public floatingNumbers: FloatingNumber[] = [];
   public particles: Particle[] = [];
+  private graphicsQuality: GraphicsQuality = getGraphicsQualityPreference();
 
   private readonly abilityRenderer = new AbilityRenderer();
   private readonly bossRenderer = new BossRenderer();
@@ -368,6 +384,27 @@ export class GameEngine {
     const next: TeammateEffectsMode =
       curr === 'full' ? 'dimmed' : curr === 'dimmed' ? 'off' : 'full';
     this.setTeammateEffectsMode(next);
+    return next;
+  }
+
+  /** Current canvas graphics tier (`low` / `medium` / `high`), persisted in `localStorage`. */
+  public getGraphicsQuality(): GraphicsQuality {
+    return this.graphicsQuality;
+  }
+
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.graphicsQuality = quality;
+    setGraphicsQualityPreference(quality);
+    const cap = GRAPHICS_PARTICLE_CAP[quality];
+    if (this.particles.length > cap) {
+      this.particles.splice(0, this.particles.length - cap);
+    }
+  }
+
+  public cycleGraphicsQuality(): GraphicsQuality {
+    const curr = this.graphicsQuality;
+    const next: GraphicsQuality = curr === 'low' ? 'medium' : curr === 'medium' ? 'high' : 'low';
+    this.setGraphicsQuality(next);
     return next;
   }
 
@@ -1020,8 +1057,13 @@ export class GameEngine {
       const ev = events[i];
       switch (ev.type) {
         case 'AbilityFired': {
-          this.coopVfx.spawnFromAbilityFired(ev, players, enemies);
           const selfSlotId = this.coopWorld?.selfSlotId ?? this.net.getSlotId();
+          this.coopVfx.spawnFromAbilityFired(
+            ev,
+            players,
+            enemies,
+            ev.playerId === selfSlotId ? this.coopProgression.computedStats.areaMult : 1
+          );
           if (
             ev.isDoubleCast &&
             (ev.playerId === selfSlotId || this.coopVfx.getTeammateEffectsMode() !== 'off')
@@ -1618,9 +1660,12 @@ export class GameEngine {
     const lifeMax = opts.lifeMax ?? 0.48;
     const shape = opts.shape ?? 'square';
     const gravity = opts.gravity ?? 0;
+    const cap = GRAPHICS_PARTICLE_CAP[this.graphicsQuality];
+    const scaledCount =
+      count <= 0 ? 0 : Math.max(1, Math.round(count * GRAPHICS_PARTICLE_DENSITY[this.graphicsQuality]));
 
-    for (let i = 0; i < count; i++) {
-      if (this.particles.length >= MAX_PARTICLES) {
+    for (let i = 0; i < scaledCount; i++) {
+      if (this.particles.length >= cap) {
         this.particles.shift();
       }
       const angle = Math.random() * Math.PI * 2;
@@ -1648,7 +1693,7 @@ export class GameEngine {
     maxRadius: number,
     duration = 0.3
   ): void {
-    if (this.particles.length >= MAX_PARTICLES) {
+    if (this.particles.length >= GRAPHICS_PARTICLE_CAP[this.graphicsQuality]) {
       this.particles.shift();
     }
     this.particles.push({

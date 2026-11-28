@@ -24,10 +24,14 @@ export interface RunSummaryInput {
 
 export type TeammateEffectsMode = 'full' | 'dimmed' | 'off';
 
+/** Canvas renderer quality tier (persisted, defaults to `medium`). */
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
 export interface GameSettings {
   muted: boolean;
   aimMode: AimMode;
   teammateEffects: TeammateEffectsMode;
+  graphicsQuality: GraphicsQuality;
   nickname: string;
   serverUrlOverride: string;
 }
@@ -59,6 +63,7 @@ function createDefaultSaveData(): SaveData {
       muted: false,
       aimMode: 'auto',
       teammateEffects: 'full',
+      graphicsQuality: 'medium',
       nickname: '',
       serverUrlOverride: '',
     },
@@ -143,6 +148,10 @@ export function loadSaveData(): SaveData {
           rawSettings.teammateEffects === 'dimmed' || rawSettings.teammateEffects === 'off'
             ? rawSettings.teammateEffects
             : 'full',
+        graphicsQuality:
+          rawSettings.graphicsQuality === 'low' || rawSettings.graphicsQuality === 'high'
+            ? rawSettings.graphicsQuality
+            : 'medium',
         nickname:
           typeof rawSettings.nickname === 'string'
             ? rawSettings.nickname.trim().slice(0, 20)
@@ -257,6 +266,17 @@ export function setTeammateEffectsPreference(mode: TeammateEffectsMode): void {
   const data = loadSaveData();
   if (data.settings.teammateEffects === mode) return;
   data.settings.teammateEffects = mode;
+  persistSaveData(data);
+}
+
+export function getGraphicsQualityPreference(): GraphicsQuality {
+  return loadSaveData().settings.graphicsQuality;
+}
+
+export function setGraphicsQualityPreference(quality: GraphicsQuality): void {
+  const data = loadSaveData();
+  if (data.settings.graphicsQuality === quality) return;
+  data.settings.graphicsQuality = quality;
   persistSaveData(data);
 }
 
