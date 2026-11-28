@@ -615,7 +615,7 @@ export class UIManager {
           data-coop-pick-hero="${cls.id}"
           style="--hero-accent:${cls.accentColor}"
         >
-          <canvas class="coop-hero-pill-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
+          <canvas class="coop-hero-pill-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
           <span>${escapeHtml(cls.name)}</span>
         </button>
       `;
@@ -846,7 +846,7 @@ export class UIManager {
         slotsHtml.push(`
           <div class="lobby-slot filled ${isMe ? 'is-me' : ''} ${player.ready ? 'is-ready' : ''}">
             <div class="lobby-slot-avatar" style="background:${cls.accentColor}">
-              <canvas class="lobby-slot-canvas pixel-art" width="16" height="16" data-hero-preview="${player.heroId}"></canvas>
+              <canvas class="lobby-slot-canvas pixel-art" width="32" height="32" data-hero-preview="${player.heroId}"></canvas>
             </div>
             <div class="lobby-slot-info">
               <div class="lobby-slot-name-row">
@@ -881,7 +881,7 @@ export class UIManager {
           data-lobby-class="${cls.id}"
           style="--hero-accent:${cls.accentColor}"
         >
-          <canvas class="coop-hero-pill-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
+          <canvas class="coop-hero-pill-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
           <span>${escapeHtml(cls.name)}</span>
         </button>
       `;
@@ -1210,7 +1210,7 @@ export class UIManager {
           <div class="hero-detail-header">
             <div class="class-card-top">
               <div class="class-preview-box" style="background:${cls.accentColor}">
-                <canvas class="class-preview-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
+                <canvas class="class-preview-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
               </div>
               <div class="class-name-wrap">
                 <div class="class-name-row">
@@ -1281,7 +1281,7 @@ export class UIManager {
           data-select-hero="${cls.id}"
         >
           <div class="hero-tile-avatar" style="background:${cls.accentColor}">
-            <canvas class="class-preview-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
+            <canvas class="class-preview-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
           </div>
           <div class="hero-tile-name">${escapeHtml(cls.name)}</div>
           ${heroRoleBadgeHtml(cls.id)}
@@ -1424,7 +1424,7 @@ export class UIManager {
         <div class="record-card">
           <div class="class-card-top">
             <div class="class-preview-box" style="background:${cls.accentColor}">
-              <canvas class="class-preview-canvas pixel-art" width="16" height="16" data-hero-preview="${cls.id}"></canvas>
+              <canvas class="class-preview-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
             </div>
             <div class="class-name-wrap">
               <h2 class="class-name">${escapeHtml(cls.name)}</h2>
@@ -1649,7 +1649,7 @@ export class UIManager {
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const sprite = this.game.sprites.heroes[heroId][frame];
-      ctx.drawImage(sprite, 0, frame === 1 ? -1 : 0, 16, 16);
+      ctx.drawImage(sprite, 0, frame === 1 ? -1 : 0, canvas.width, canvas.height);
     }
   }
 
@@ -1671,7 +1671,7 @@ export class UIManager {
         <div class="hud-top-row">
           <div class="hud-left-col">
             <div class="hud-hero-bar">
-              <canvas class="hud-hero-canvas pixel-art" width="16" height="16" data-hud-hero-canvas></canvas>
+              <canvas class="hud-hero-canvas pixel-art" width="32" height="32" data-hud-hero-canvas></canvas>
               <div class="hud-hp-wrap">
                 <div class="hud-hp-text">
                   <span data-hud-hero-name>MAGE</span>
@@ -1900,8 +1900,14 @@ export class UIManager {
       const hctx = this.hudHeroCanvas.getContext('2d');
       if (hctx) {
         hctx.imageSmoothingEnabled = false;
-        hctx.clearRect(0, 0, 16, 16);
-        hctx.drawImage(this.game.sprites.heroes[heroId][walkFrame], 0, 0, 16, 16);
+        hctx.clearRect(0, 0, this.hudHeroCanvas.width, this.hudHeroCanvas.height);
+        hctx.drawImage(
+          this.game.sprites.heroes[heroId][walkFrame],
+          0,
+          0,
+          this.hudHeroCanvas.width,
+          this.hudHeroCanvas.height
+        );
       }
     }
 

@@ -1,5 +1,12 @@
 import { PALETTE } from '../art/palette';
 import {
+  drawPixelSegment,
+  drawPixelShadow,
+  drawPixelSprite,
+  drawTintedPixelRing,
+  getSprites,
+} from '../art/sprites';
+import {
   getAimModePreference,
   setAimModePreference,
   type AimMode,
@@ -151,65 +158,21 @@ export class InputManager {
     if (!this.joystick.active) return;
 
     const { originX, originY, knobX, knobY, magnitude } = this.joystick;
+    const vfx = getSprites().vfx;
 
-    ctx.save();
+    // Outer translucent pastel pixel base & ring
+    drawTintedPixelRing(ctx, vfx.zoneFill, originX, originY, JOYSTICK_MAX_RADIUS, PALETTE.cream, 0.28);
+    drawTintedPixelRing(ctx, vfx.joystickRing, originX, originY, JOYSTICK_MAX_RADIUS, PALETTE.lavender, 0.85);
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, originX, originY, JOYSTICK_DEADZONE, PALETTE.outline, 0.25);
 
-    // Outer translucent pastel base fill
-    ctx.beginPath();
-    ctx.arc(originX, originY, JOYSTICK_MAX_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(253, 246, 227, 0.28)';
-    ctx.fill();
-
-    // Outer pastel lavender ring + crisp dark plum border
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(197, 180, 227, 0.85)';
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(originX, originY, JOYSTICK_MAX_RADIUS + 2, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(58, 50, 69, 0.45)';
-    ctx.stroke();
-
-    // Subtle deadzone guide ring
-    ctx.beginPath();
-    ctx.arc(originX, originY, JOYSTICK_DEADZONE, 0, Math.PI * 2);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(58, 50, 69, 0.2)';
-    ctx.stroke();
-
-    // Soft tether line between origin and thumb knob when outside deadzone
+    // Pixel tether line between origin and thumb knob when outside deadzone
     if (magnitude > 0) {
-      ctx.beginPath();
-      ctx.moveTo(originX, originY);
-      ctx.lineTo(knobX, knobY);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(247, 197, 168, 0.7)';
-      ctx.stroke();
+      drawPixelSegment(ctx, vfx.beamCore, originX, originY, knobX, knobY, 4, PALETTE.peach, 0.72);
     }
 
-    // Inner thumb knob shadow
-    ctx.beginPath();
-    ctx.arc(knobX, knobY + 2, JOYSTICK_KNOB_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = PALETTE.shadow;
-    ctx.fill();
-
-    // Inner pastel peach/cream knob
-    ctx.beginPath();
-    ctx.arc(knobX, knobY, JOYSTICK_KNOB_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = magnitude > 0 ? PALETTE.peach : PALETTE.cream;
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.stroke();
-
-    // Small highlight dot on knob
-    ctx.beginPath();
-    ctx.arc(knobX - 6, knobY - 6, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.fill();
-
-    ctx.restore();
+    // Pixel shadow & thumb knob sprite
+    drawPixelShadow(ctx, 'medium', knobX, knobY + 4, 2.5, 1.2);
+    drawPixelSprite(ctx, vfx.joystickKnob, knobX, knobY, (JOYSTICK_KNOB_RADIUS * 2) / 14);
   }
 
   public destroy(): void {

@@ -54,7 +54,12 @@ import type {
   UpgradeChoiceIndex,
 } from '@shared/sim/types';
 import {
+  drawPixelShadow,
   drawPixelSprite,
+  drawRotatedPixelSprite,
+  drawTintedPixelRing,
+  getEnemyVariantSprite,
+  getTintedSprite,
   initSprites,
   type SpriteAtlas,
 } from '../art/sprites';
@@ -148,8 +153,19 @@ export interface Particle {
   size: number;
   maxRadius?: number;
   color: string;
-  shape: 'square' | 'circle' | 'spark' | 'ring';
+  shape: 'square' | 'circle' | 'spark' | 'ring' | 'puff' | 'debris' | 'trail';
   gravity: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface GroundDecal {
+  x: number;
+  y: number;
+  kind: 'scorch' | 'frosting';
+  color: string;
+  scale: number;
+  rotation: number;
   life: number;
   maxLife: number;
 }
@@ -175,21 +191,24 @@ export interface GameEngineCallbacks {
 
 const MAX_DT = 0.05;
 const PIXEL_SCALE = 3;
+/** Integer 2x scale for 32x32 playable heroes (64px crisp pixel-art frame). */
+const HERO_SCALE = 2;
 const TILE_PX = 16 * PIXEL_SCALE;
 const CAMERA_SMOOTHNESS = 8.5;
 const MAX_PARTICLES = 450;
+const MAX_GROUND_DECALS = 48;
 const MAX_FLOATING_NUMBERS = 140;
 
 /** Graphics tier → particle cap & burst density multiplier (read via `getGraphicsQuality()`). */
 const GRAPHICS_PARTICLE_CAP: Record<GraphicsQuality, number> = {
-  low: 180,
+  low: 120,
   medium: MAX_PARTICLES,
-  high: 720,
+  high: 760,
 };
 const GRAPHICS_PARTICLE_DENSITY: Record<GraphicsQuality, number> = {
-  low: 0.45,
+  low: 0.35,
   medium: 1,
-  high: 1.4,
+  high: 1.45,
 };
 
 const DECOR_KEYS: readonly GroundSpriteId[] = [
@@ -266,6 +285,9 @@ export class GameEngine {
 
   public floatingNumbers: FloatingNumber[] = [];
   public particles: Particle[] = [];
+  private groundDecals: GroundDecal[] = [];
+  private readonly heroAttackTimers = new Map<string | number, number>();
+  private trailEmitAccum = 0;
   private graphicsQuality: GraphicsQuality = getGraphicsQualityPreference();
 
   private readonly abilityRenderer = new AbilityRenderer();
@@ -399,6 +421,15 @@ export class GameEngine {
     if (this.particles.length > cap) {
       this.particles.splice(0, this.particles.length - cap);
     }
+    if (quality === 'low') {
+      this.camera.shakeIntensity = 0;
+      this.camera.shakeTimeLeft = 0;
+      this.camera.shakeOffsetX = 0;
+      this.camera.shakeOffsetY = 0;
+    }
+    if (quality !== 'high') {
+      this.groundDecals.length = 0;
+    }
   }
 
   public cycleGraphicsQuality(): GraphicsQuality {
@@ -463,6 +494,8 @@ export class GameEngine {
     this.coopVfx.reset();
     this.floatingNumbers.length = 0;
     this.particles.length = 0;
+    this.groundDecals.length = 0;
+    this.heroAttackTimers.clear();
     this.bossAlertTimer = 0;
     this.sessionMode = 'solo';
     this.coopState = 'menu';
@@ -790,6 +823,8 @@ export class GameEngine {
 
     this.floatingNumbers.length = 0;
     this.particles.length = 0;
+    this.groundDecals.length = 0;
+    this.heroAttackTimers.clear();
     this.bossAlertTimer = 0;
 
     this.sim.setArenaViewport(this.viewportWidth, this.viewportHeight);
@@ -877,8 +912,10 @@ export class GameEngine {
   }
 
   public addScreenShake(intensity: number, durationSec: number): void {
-    if (intensity >= this.camera.shakeIntensity) {
-      this.camera.shakeIntensity = intensity;
+    if (this.graphicsQuality === 'low') return;
+    const scaled = this.graphicsQuality === 'medium' ? intensity * 0.72 : intensity;
+    if (scaled >= this.camera.shakeIntensity) {
+      this.camera.shakeIntensity = scaled;
     }
     this.camera.shakeTimeLeft = Math.max(this.camera.shakeTimeLeft, durationSec);
   }
@@ -933,6 +970,8 @@ export class GameEngine {
     this.coopVfx.reset();
     this.floatingNumbers.length = 0;
     this.particles.length = 0;
+    this.groundDecals.length = 0;
+    this.heroAttackTimers.clear();
     this.bossAlertTimer = 0;
 
     this.camera.x = 0;
@@ -1058,6 +1097,9 @@ export class GameEngine {
       switch (ev.type) {
         case 'AbilityFired': {
           const selfSlotId = this.coopWorld?.selfSlotId ?? this.net.getSlotId();
+          if (ev.playerId > 0) {
+            this.triggerHeroAttack(ev.playerId);
+          }
           this.coopVfx.spawnFromAbilityFired(
             ev,
             players,
@@ -1069,6 +1111,17 @@ export class GameEngine {
             (ev.playerId === selfSlotId || this.coopVfx.getTeammateEffectsMode() !== 'off')
           ) {
             this.spawnRingParticle(ev.x, ev.y, PALETTE.babyBlue, 38, 0.25);
+          }
+          if (
+            this.graphicsQuality === 'high' &&
+            (ev.abilityId === 'cataclysm' ||
+              ev.abilityId === 'ground_slam' ||
+              ev.abilityId === 'earth_spike' ||
+              ev.abilityId === 'divine_judgment' ||
+              ev.abilityId.includes('meteor'))
+          ) {
+            this.spawnGroundDecal(ev.x, ev.y, 'scorch', PALETTE.outline, 2.4, 4.8);
+            this.addScreenShake(2.6, 0.14);
           }
           break;
         }
@@ -1089,17 +1142,12 @@ export class GameEngine {
             );
           }
           if (isOwnHit || this.coopVfx.getTeammateEffectsMode() !== 'off') {
-            this.spawnParticles(
+            this.spawnHitBurst(
               ev.x,
               ev.y,
               ev.shattered ? PALETTE.babyBlueLight : PALETTE.cream,
-              isOwnHit ? (ev.isCrit || ev.shattered ? 6 : 3) : 2,
-              {
-                speedMin: 35,
-                speedMax: 110,
-                sizeMin: 3,
-                sizeMax: 5,
-              }
+              ev.isCrit || ev.shattered,
+              isOwnHit
             );
           }
           if (!ev.silent) {
@@ -1119,27 +1167,33 @@ export class GameEngine {
           if (ev.isBoss) {
             this.spawnRingParticle(ev.x, ev.y, accent, 165, 0.55);
             this.spawnRingParticle(ev.x, ev.y, PALETTE.butter, 115, 0.45);
-            this.spawnParticles(ev.x, ev.y, accent, 30, {
+            this.spawnDeathPuff(ev.x, ev.y, accent, 3);
+            this.spawnParticles(ev.x, ev.y, accent, 24, {
               speedMin: 60,
               speedMax: 250,
-              sizeMin: 4,
-              sizeMax: 8,
+              sizeMin: 5,
+              sizeMax: 9,
+              shape: 'spark',
             });
-            this.spawnParticles(ev.x, ev.y, PALETTE.butter, 16, {
+            this.spawnParticles(ev.x, ev.y, PALETTE.butter, 14, {
               speedMin: 50,
               speedMax: 190,
-              sizeMin: 3,
-              sizeMax: 6,
+              sizeMin: 4,
+              sizeMax: 7,
+              shape: 'debris',
             });
+            this.spawnGroundDecal(ev.x, ev.y, 'frosting', accent, 4.2, 6.5);
             this.spawnFloatingText(ev.x, ev.y - 44, 'BOSS DEFEATED!', PALETTE.butter, true);
             this.addScreenShake(8.0, 0.4);
             this.audio.playPickup();
           } else {
-            this.spawnParticles(ev.x, ev.y, accent, 9, {
+            this.spawnDeathPuff(ev.x, ev.y, accent, 1);
+            this.spawnParticles(ev.x, ev.y, accent, 7, {
               speedMin: 48,
               speedMax: 140,
-              sizeMin: 3,
-              sizeMax: 6,
+              sizeMin: 4,
+              sizeMax: 7,
+              shape: 'debris',
             });
           }
           break;
@@ -1147,6 +1201,20 @@ export class GameEngine {
 
         case 'BossTelegraph': {
           this.coopVfx.recordBossTelegraphEvent(ev);
+          if (
+            this.graphicsQuality === 'high' &&
+            (ev.attackId === 'mochi_leap_slam' || ev.attackId === 'macaron_mint_slam')
+          ) {
+            this.spawnGroundDecal(
+              ev.x,
+              ev.y,
+              'frosting',
+              ev.attackId === 'macaron_mint_slam' ? PALETTE.mint : PALETTE.rose,
+              3.2,
+              5.5
+            );
+            this.addScreenShake(3.2, 0.16);
+          }
           break;
         }
 
@@ -1392,8 +1460,10 @@ export class GameEngine {
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       switch (ev.type) {
-        case 'AbilityFired':
+        case 'AbilityFired': {
+          this.triggerHeroAttack(ev.playerId);
           break;
+        }
 
         case 'DamageDealt': {
           this.spawnFloatingText(
@@ -1403,12 +1473,7 @@ export class GameEngine {
             ev.shattered ? PALETTE.babyBlueLight : ev.isCrit ? PALETTE.butter : PALETTE.cream,
             ev.isCrit || ev.shattered
           );
-          this.spawnParticles(ev.x, ev.y, ev.color, ev.isCrit || ev.shattered ? 7 : 4, {
-            speedMin: 35,
-            speedMax: 120,
-            sizeMin: 3,
-            sizeMax: 5,
-          });
+          this.spawnHitBurst(ev.x, ev.y, ev.color, ev.isCrit || ev.shattered, true);
           if (!ev.silent) {
             this.audio.playHit(ev.isCrit);
           }
@@ -1419,18 +1484,22 @@ export class GameEngine {
           if (ev.isBoss) {
             this.spawnRingParticle(ev.x, ev.y, ev.accentColor, 165, 0.55);
             this.spawnRingParticle(ev.x, ev.y, PALETTE.butter, 115, 0.45);
-            this.spawnParticles(ev.x, ev.y, ev.accentColor, 30, {
+            this.spawnDeathPuff(ev.x, ev.y, ev.accentColor, 3);
+            this.spawnParticles(ev.x, ev.y, ev.accentColor, 24, {
               speedMin: 60,
               speedMax: 250,
-              sizeMin: 4,
-              sizeMax: 8,
+              sizeMin: 5,
+              sizeMax: 9,
+              shape: 'spark',
             });
-            this.spawnParticles(ev.x, ev.y, PALETTE.butter, 16, {
+            this.spawnParticles(ev.x, ev.y, PALETTE.butter, 14, {
               speedMin: 50,
               speedMax: 190,
-              sizeMin: 3,
-              sizeMax: 6,
+              sizeMin: 4,
+              sizeMax: 7,
+              shape: 'debris',
             });
+            this.spawnGroundDecal(ev.x, ev.y, 'frosting', ev.accentColor, 4.2, 6.5);
             this.spawnFloatingText(
               ev.x,
               ev.y - ev.radius - 16,
@@ -1441,11 +1510,13 @@ export class GameEngine {
             this.addScreenShake(8.0, 0.4);
             this.audio.playPickup();
           } else {
-            this.spawnParticles(ev.x, ev.y, ev.accentColor, 10, {
+            this.spawnDeathPuff(ev.x, ev.y, ev.accentColor, 1);
+            this.spawnParticles(ev.x, ev.y, ev.accentColor, 8, {
               speedMin: 50,
               speedMax: 145,
               sizeMin: 4,
               sizeMax: 7,
+              shape: 'debris',
             });
           }
           break;
@@ -1587,6 +1658,21 @@ export class GameEngine {
 
         case 'VfxRing': {
           this.spawnRingParticle(ev.x, ev.y, ev.color, ev.maxRadius, ev.duration);
+          if (this.graphicsQuality === 'high' && ev.maxRadius >= 65) {
+            const isWarm =
+              ev.color === PALETTE.coral ||
+              ev.color === PALETTE.peach ||
+              ev.color === PALETTE.butter;
+            this.spawnGroundDecal(
+              ev.x,
+              ev.y,
+              isWarm ? 'scorch' : 'frosting',
+              ev.color,
+              Math.max(2, Math.min(4, ev.maxRadius / 38)),
+              5.0
+            );
+            this.addScreenShake(2.8, 0.14);
+          }
           break;
         }
 
@@ -1650,7 +1736,7 @@ export class GameEngine {
     y: number,
     color: string,
     count: number,
-    opts: ParticleBurstOptions = {}
+    opts: Omit<ParticleBurstOptions, 'shape'> & { shape?: Particle['shape'] } = {}
   ): void {
     const speedMin = opts.speedMin ?? 45;
     const speedMax = opts.speedMax ?? 145;
@@ -1804,6 +1890,164 @@ export class GameEngine {
     };
   }
 
+  private triggerHeroAttack(playerId: string | number): void {
+    this.heroAttackTimers.set(playerId, 0.2);
+  }
+
+  private updateHeroAttackTimers(dt: number): void {
+    for (const [id, remaining] of this.heroAttackTimers) {
+      const next = remaining - dt;
+      if (next <= 0) {
+        this.heroAttackTimers.delete(id);
+      } else {
+        this.heroAttackTimers.set(id, next);
+      }
+    }
+  }
+
+  private spawnHitBurst(
+    x: number,
+    y: number,
+    color: string,
+    isCrit: boolean,
+    isOwnHit: boolean
+  ): void {
+    if (this.graphicsQuality === 'low') {
+      if (isOwnHit && isCrit) {
+        this.spawnParticles(x, y, color, 2, {
+          speedMin: 35,
+          speedMax: 90,
+          sizeMin: 4,
+          sizeMax: 6,
+          shape: 'spark',
+        });
+      }
+      return;
+    }
+
+    if (this.graphicsQuality === 'medium') {
+      this.spawnParticles(x, y, color, isOwnHit ? (isCrit ? 5 : 3) : 2, {
+        speedMin: 35,
+        speedMax: 115,
+        sizeMin: 4,
+        sizeMax: 6,
+        shape: isCrit ? 'spark' : 'debris',
+      });
+      return;
+    }
+
+    // High: burst pixel sparks + debris on hit and crit
+    this.spawnParticles(x, y, isCrit ? PALETTE.butter : color, isOwnHit ? (isCrit ? 7 : 4) : 2, {
+      speedMin: 45,
+      speedMax: isCrit ? 165 : 120,
+      sizeMin: 5,
+      sizeMax: isCrit ? 9 : 7,
+      shape: 'spark',
+    });
+    this.spawnParticles(x, y, color, isOwnHit ? (isCrit ? 5 : 3) : 1, {
+      speedMin: 35,
+      speedMax: 135,
+      sizeMin: 4,
+      sizeMax: 7,
+      gravity: 160,
+      shape: 'debris',
+    });
+  }
+
+  private spawnDeathPuff(x: number, y: number, color: string, count: number): void {
+    if (this.graphicsQuality === 'low') return;
+    const cap = GRAPHICS_PARTICLE_CAP[this.graphicsQuality];
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length >= cap) {
+        this.particles.shift();
+      }
+      const ox = count > 1 ? (Math.random() - 0.5) * 28 : 0;
+      const oy = count > 1 ? (Math.random() - 0.5) * 28 : 0;
+      const life = 0.28 + Math.random() * 0.12;
+      this.particles.push({
+        x: x + ox,
+        y: y + oy,
+        vx: (Math.random() - 0.5) * 22,
+        vy: -12 - Math.random() * 14,
+        size: count > 1 ? 24 : 18,
+        color,
+        shape: 'puff',
+        gravity: 0,
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
+  private spawnGroundDecal(
+    x: number,
+    y: number,
+    kind: 'scorch' | 'frosting',
+    color: string,
+    scale = 2.4,
+    duration = 5.0
+  ): void {
+    if (this.graphicsQuality !== 'high') return;
+    if (this.groundDecals.length >= MAX_GROUND_DECALS) {
+      this.groundDecals.shift();
+    }
+    this.groundDecals.push({
+      x,
+      y,
+      kind,
+      color,
+      scale,
+      rotation: Math.floor(Math.random() * 4) * (Math.PI * 0.5),
+      life: duration,
+      maxLife: duration,
+    });
+  }
+
+  private updateGroundDecals(dt: number): void {
+    for (let i = this.groundDecals.length - 1; i >= 0; i--) {
+      const d = this.groundDecals[i];
+      d.life -= dt;
+      if (d.life <= 0) {
+        this.groundDecals.splice(i, 1);
+      }
+    }
+  }
+
+  private emitProjectileTrails(
+    dt: number,
+    projectiles: ReadonlyArray<{ x: number; y: number; color: string }>
+  ): void {
+    if (this.graphicsQuality === 'low' || projectiles.length === 0) return;
+    const interval = this.graphicsQuality === 'high' ? 0.038 : 0.075;
+    this.trailEmitAccum += dt;
+    if (this.trailEmitAccum < interval) return;
+    this.trailEmitAccum = 0;
+
+    const cap = GRAPHICS_PARTICLE_CAP[this.graphicsQuality];
+    const maxPerStep = this.graphicsQuality === 'high' ? 18 : 8;
+    const stride = Math.max(1, Math.ceil(projectiles.length / maxPerStep));
+    const life = this.graphicsQuality === 'high' ? 0.22 : 0.14;
+
+    for (let i = 0; i < projectiles.length; i += stride) {
+      const p = projectiles[i];
+      if (this.particles.length >= cap) {
+        this.particles.shift();
+      }
+      this.particles.push({
+        x: p.x + (Math.random() - 0.5) * 4,
+        y: p.y + (Math.random() - 0.5) * 4,
+        vx: 0,
+        vy: 0,
+        size: this.graphicsQuality === 'high' ? 12 : 9,
+        color: p.color,
+        shape: 'trail',
+        gravity: 0,
+        life,
+        maxLife: life,
+      });
+    }
+  }
+
   private updateSolo(dt: number): void {
     if (this.bossAlertTimer > 0) {
       this.bossAlertTimer = Math.max(0, this.bossAlertTimer - dt);
@@ -1814,6 +2058,14 @@ export class GameEngine {
     this.processSimEvents(events);
     this.syncStateCallback();
 
+    if (this.graphicsQuality !== 'low') {
+      for (const runner of this.sim.abilityRunners.values()) {
+        this.emitProjectileTrails(dt, runner.getRenderState().projectiles);
+      }
+    }
+
+    this.updateHeroAttackTimers(dt);
+    this.updateGroundDecals(dt);
     this.updateParticles(dt);
     this.updateFloatingNumbers(dt);
     this.updateCameraToward(this.player.x, this.player.y, dt);
@@ -1858,6 +2110,7 @@ export class GameEngine {
         : undefined;
       this.coopVfx.syncBossState(this.coopWorld.boss, bossEnemy, dt);
       this.coopVfx.update(dt, this.coopWorld.players, this.coopWorld.enemies);
+      this.emitProjectileTrails(dt, this.coopVfx.getActiveProjectiles());
 
       const selfPlayer = this.getCoopLocalPlayer();
       if (selfPlayer) {
@@ -1865,6 +2118,8 @@ export class GameEngine {
       }
     }
 
+    this.updateHeroAttackTimers(dt);
+    this.updateGroundDecals(dt);
     this.updateParticles(dt);
     this.updateFloatingNumbers(dt);
   }
@@ -1940,13 +2195,14 @@ export class GameEngine {
     ctx.fillStyle = PALETTE.groundBase;
     ctx.fillRect(0, 0, width, height);
 
-    // Layer 1: Ground / arena floor & XP crystals / pickups
+    // Layer 1: Ground / arena floor, High-tier scorch/frosting decals & XP crystals / pickups
     this.renderGround(ctx, camX, camY, width, height);
 
     const state = this.sim.getState();
     if (state === 'menu') {
       return;
     }
+    this.renderGroundDecals(ctx);
     this.renderPickups(ctx);
 
     // Layer 2: Player ground zones / auras (Healing Mist, pools, novas, trails, strike ground marks)
@@ -1977,7 +2233,7 @@ export class GameEngine {
     // Layer 4: Regular enemies, companion turrets/totems, players, and orbitals
     this.renderEnemies(ctx, 'regular');
     for (const runner of this.sim.abilityRunners.values()) {
-      this.abilityRenderer.renderCompanions(runner.getRenderState(), ctx, toScreen);
+      this.abilityRenderer.renderCompanions(runner.getRenderState(), ctx, toScreen, this.sprites);
     }
     for (const p of this.sim.players.values()) {
       if (p.alive) {
@@ -2053,12 +2309,13 @@ export class GameEngine {
     ctx.fillStyle = PALETTE.groundBase;
     ctx.fillRect(0, 0, width, height);
 
-    // Layer 1: Ground / arena floor & XP crystals / pickups
+    // Layer 1: Ground / arena floor, High-tier scorch/frosting decals & XP crystals / pickups
     this.renderGround(ctx, camX, camY, width, height);
 
     if (this.coopState === 'menu' || !this.coopWorld) {
       return;
     }
+    this.renderGroundDecals(ctx);
 
     const world = this.coopWorld;
     const selfSlotId = world.selfSlotId;
@@ -2182,6 +2439,8 @@ export class GameEngine {
   ): void {
     const pad = 44;
     const pickups = world.pickups;
+    const vfx = this.sprites.vfx;
+
     for (let i = 0; i < pickups.length; i++) {
       const item = pickups[i];
       const screen = this.worldToScreen(item.x, item.y);
@@ -2206,35 +2465,29 @@ export class GameEngine {
             ? PALETTE.rose
             : PALETTE.periwinkle;
         const glowR = item.kind === 'chest' ? 24 + pulse * 6 : 14 + pulse * 3;
-        ctx.save();
-        ctx.globalAlpha = item.kind === 'chest' ? 0.34 + pulse * 0.16 : 0.24 + pulse * 0.12;
-        ctx.fillStyle = glowColor;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y + 2, glowR, 0, Math.PI * 2);
-        ctx.fill();
+        drawTintedPixelRing(
+          ctx,
+          vfx.pickupGlow,
+          screen.x,
+          screen.y + 2,
+          glowR,
+          glowColor,
+          item.kind === 'chest' ? 0.36 + pulse * 0.18 : 0.28 + pulse * 0.14,
+          item.age * 1.4
+        );
         if (item.kind === 'chest') {
-          ctx.globalAlpha = 0.78;
-          ctx.strokeStyle = PALETTE.cream;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(screen.x, screen.y + 2, glowR + 2, 0, Math.PI * 2);
-          ctx.stroke();
+          drawTintedPixelRing(ctx, vfx.zoneRingSolid, screen.x, screen.y + 2, glowR + 2, PALETTE.cream, 0.78);
         }
-        ctx.restore();
       }
 
-      ctx.fillStyle = PALETTE.shadow;
-      ctx.beginPath();
-      ctx.ellipse(
+      drawPixelShadow(
+        ctx,
+        item.kind === 'chest' ? 'medium' : 'small',
         screen.x,
         screen.y + 10,
-        item.kind === 'chest' ? 15 : 7,
-        3.5,
-        0,
-        0,
-        Math.PI * 2
+        item.kind === 'chest' ? 2.2 : 1.4,
+        0.7
       );
-      ctx.fill();
 
       drawPixelSprite(
         ctx,
@@ -2256,6 +2509,8 @@ export class GameEngine {
     const pad = 120;
     const enemies = world.enemies;
     const bossState: WireBossState | null = world.boss;
+    const vfx = this.sprites.vfx;
+    const allowFlash = this.graphicsQuality !== 'low';
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -2281,42 +2536,43 @@ export class GameEngine {
       const radius = isBoss
         ? BOSSES[e.type as BossId].radius
         : ENEMIES[e.type as EnemySpriteId].radius;
-      const frame = Math.floor(e.walkTime * 6) % 2;
-      const bob = frame === 1 ? -1.5 : 0;
+      const walkFrame = (Math.floor(e.walkTime * 6) % 2) as 0 | 1;
+      const bob = walkFrame === 1 ? -1.5 : 0;
       const scale = isBoss ? 3 : e.type === 'minislime' ? 2.2 : PIXEL_SCALE;
-      const sprite = isBoss
-        ? this.sprites.bosses[e.type as BossId][frame]
-        : this.sprites.enemies[e.type as EnemySpriteId][frame];
 
       const bossRt = isBoss ? this.coopVfx.getBossRuntime(e.id) : undefined;
+      const bossAttacking =
+        isBoss && bossRt !== undefined && (bossRt.state === 'telegraph' || bossRt.state === 'execute');
+      const sprite = isBoss
+        ? this.sprites.bosses[e.type as BossId][bossAttacking ? 2 : walkFrame]
+        : getEnemyVariantSprite(this.sprites, e.type as EnemySpriteId, e.id, walkFrame);
+
       const jumpHeight = bossRt ? bossRt.jumpHeight : 0;
       const shadowScale = Math.max(0.45, 1 - jumpHeight / 220);
 
-      // Ground shadow
-      ctx.fillStyle = PALETTE.shadow;
-      ctx.beginPath();
-      ctx.ellipse(
+      // Pixel-art ground shadow
+      drawPixelShadow(
+        ctx,
+        isBoss ? 'boss' : e.type === 'minislime' ? 'small' : 'medium',
         screen.x,
         screen.y + radius + 4,
-        radius * 0.9 * shadowScale,
-        5 * shadowScale,
-        0,
-        0,
-        Math.PI * 2
+        (radius * 0.13) * shadowScale,
+        0.75 * shadowScale
       );
-      ctx.fill();
 
-      // Boss enraged pulsing aura
+      // Boss enraged pulsing pixel aura
       if (isBoss && bossState && bossState.enemyId === e.id && bossState.enraged) {
         const pulse = 0.5 + 0.5 * Math.sin(this.coopVisualTimeSec * 8);
-        ctx.save();
-        ctx.globalAlpha = 0.28 + pulse * 0.16;
-        ctx.strokeStyle = BOSSES[e.type as BossId].accentColor;
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y - jumpHeight, radius + 10 + pulse * 4, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawTintedPixelRing(
+          ctx,
+          vfx.novaRing,
+          screen.x,
+          screen.y - jumpHeight,
+          radius + 10 + pulse * 4,
+          BOSSES[e.type as BossId].accentColor,
+          0.32 + pulse * 0.18,
+          this.coopVisualTimeSec * 1.6
+        );
       }
 
       drawPixelSprite(
@@ -2326,41 +2582,29 @@ export class GameEngine {
         screen.y + bob - jumpHeight,
         scale,
         facingLeft,
-        e.hitFlashTimer > 0
+        allowFlash && e.hitFlashTimer > 0
       );
 
       if (isElite && !isBoss) {
-        ctx.save();
-        ctx.globalAlpha = 0.58;
-        ctx.strokeStyle = PALETTE.butter;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, radius + 4, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawTintedPixelRing(ctx, vfx.statusElite, screen.x, screen.y, radius + 4, PALETTE.butter, 0.72);
       }
 
-      // Chilled enemy pastel ice tint + frost rim
+      // Chilled enemy pastel pixel ice crystal overlay
       if (isChilled) {
         ctx.save();
-        ctx.fillStyle = 'rgba(182, 226, 248, 0.36)';
-        ctx.strokeStyle = PALETTE.babyBlueLight;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y - jumpHeight, radius + 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.globalAlpha = 0.62;
+        drawPixelSprite(
+          ctx,
+          vfx.statusFrost,
+          screen.x,
+          screen.y - jumpHeight,
+          Math.max(1.6, (radius * 2) / 14)
+        );
         ctx.restore();
       }
 
       if (isTaunted && !isBoss) {
-        ctx.save();
-        ctx.strokeStyle = PALETTE.coral;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y - radius - 8, 4.5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawPixelSprite(ctx, vfx.statusTaunt, screen.x, screen.y - radius - 10, 1.25);
       }
     }
   }
@@ -2369,6 +2613,8 @@ export class GameEngine {
     ctx: CanvasRenderingContext2D,
     world: InterpolatedWorldState
   ): void {
+    const vfx = this.sprites.vfx;
+    const allowFlash = this.graphicsQuality !== 'low';
     // Draw teammates first, local player on top so local hero is always crystal clear
     const sorted = [...world.players].sort((a, b) => (a.isLocal ? 1 : 0) - (b.isLocal ? 1 : 0));
 
@@ -2385,27 +2631,27 @@ export class GameEngine {
         continue;
       }
 
+      const isAttacking = (this.heroAttackTimers.get(p.id) ?? 0) > 0;
       const walkFrame = p.isMoving ? Math.floor(p.walkTime * 7) % 2 : 0;
+      const heroFrame = isAttacking ? 2 : walkFrame;
       const bobOffset = p.isMoving && walkFrame === 1 ? -2 : 0;
       const classColor = CLASSES[p.classId].accentColor;
 
-      // Ground shadow
-      ctx.fillStyle = PALETTE.shadow;
-      ctx.beginPath();
-      ctx.ellipse(screen.x, screen.y + 20, 14, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Pixel-art ground shadow
+      drawPixelShadow(ctx, 'medium', screen.x, screen.y + 21, 2.2, 0.85);
 
-      // Subtle class-colored ring beneath teammates (and crisp ring under self)
-      ctx.save();
-      ctx.globalAlpha = p.isLocal ? 0.55 : 0.4;
-      ctx.strokeStyle = p.isLocal ? PALETTE.cream : classColor;
-      ctx.lineWidth = p.isLocal ? 2.5 : 2;
-      ctx.beginPath();
-      ctx.ellipse(screen.x, screen.y + 19, 17, 7, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      // Subtle class-colored pixel ring beneath teammates (and crisp ring under self)
+      drawTintedPixelRing(
+        ctx,
+        vfx.zoneRingSolid,
+        screen.x,
+        screen.y + 19,
+        16,
+        p.isLocal ? PALETTE.cream : classColor,
+        p.isLocal ? 0.55 : 0.42
+      );
 
-      // Hero sprite (with invulnerability shimmer/flicker or disconnected fade)
+      // 32x32 Hero sprite (with invulnerability shimmer/flicker or disconnected fade)
       ctx.save();
       if (isDisconnected) {
         ctx.globalAlpha = 0.55;
@@ -2414,16 +2660,16 @@ export class GameEngine {
       }
       drawPixelSprite(
         ctx,
-        this.sprites.heroes[p.classId][walkFrame],
+        this.sprites.heroes[p.classId][heroFrame],
         screen.x,
         screen.y + bobOffset,
-        PIXEL_SCALE,
+        HERO_SCALE,
         facingLeft,
-        p.hitFlashTimer > 0
+        allowFlash && p.hitFlashTimer > 0
       );
       ctx.restore();
 
-      // Clear translucent pastel shield ring while invulnerable (e.g., 2s post-level-up / revive grace)
+      // Clear translucent pastel pixel shield ring while invulnerable
       if (isInvuln && !isDisconnected) {
         this.renderPlayerInvulnShield(ctx, screen.x, screen.y, this.coopVisualTimeSec);
       }
@@ -2431,7 +2677,7 @@ export class GameEngine {
   }
 
   /**
-   * Layer 4: Renders a downed teammate's ethereal Pastel Ghost sprite & halo.
+   * Layer 4: Renders a downed teammate's ethereal Pastel Ghost sprite & pixel halo.
    * The revive standing zone, progress ring, and label render on Layer 6 so they
    * are never obscured by enemies or projectiles.
    */
@@ -2445,20 +2691,24 @@ export class GameEngine {
     const pulse = 0.5 + 0.5 * Math.sin(this.coopVisualTimeSec * 5.2);
     const ghostBob = Math.sin(this.coopVisualTimeSec * 3.8) * 4;
 
-    ctx.save();
-    ctx.globalAlpha = 0.35 + pulse * 0.15;
-    ctx.fillStyle = PALETTE.lavenderLight;
-    ctx.beginPath();
-    ctx.arc(sx, sy + ghostBob, 24, 0, Math.PI * 2);
-    ctx.fill();
+    drawTintedPixelRing(
+      ctx,
+      this.sprites.vfx.ghostHalo,
+      sx,
+      sy + ghostBob,
+      24,
+      PALETTE.lavenderLight,
+      0.35 + pulse * 0.15
+    );
 
+    ctx.save();
     ctx.globalAlpha = 0.62;
     drawPixelSprite(
       ctx,
       this.sprites.heroes[p.classId][0],
       sx,
       sy + ghostBob,
-      PIXEL_SCALE,
+      HERO_SCALE,
       facingLeft,
       true
     );
@@ -2474,6 +2724,7 @@ export class GameEngine {
     world: InterpolatedWorldState
   ): void {
     const pad = 120;
+    const vfx = this.sprites.vfx;
 
     // 1. Enemy & Boss HP bars
     const enemies = world.enemies;
@@ -2539,56 +2790,52 @@ export class GameEngine {
         const sx = screen.x;
         const sy = screen.y;
 
-        ctx.save();
-        // Revive standing zone circle
-        ctx.globalAlpha = isBeingRevived ? 0.24 + pulse * 0.1 : 0.14 + pulse * 0.08;
-        ctx.fillStyle = isBeingRevived ? PALETTE.mint : PALETTE.coral;
-        ctx.beginPath();
-        ctx.arc(sx, sy, REVIVE_CIRCLE_RADIUS, 0, Math.PI * 2);
-        ctx.fill();
+        // Pixel revive standing zone circle
+        drawTintedPixelRing(
+          ctx,
+          vfx.zoneFill,
+          sx,
+          sy,
+          REVIVE_CIRCLE_RADIUS,
+          isBeingRevived ? PALETTE.mint : PALETTE.coral,
+          isBeingRevived ? 0.24 + pulse * 0.1 : 0.14 + pulse * 0.08
+        );
+        drawTintedPixelRing(
+          ctx,
+          vfx.zoneRingDashed,
+          sx,
+          sy,
+          REVIVE_CIRCLE_RADIUS,
+          isBeingRevived ? PALETTE.mintDark : PALETTE.coral,
+          0.88,
+          this.coopVisualTimeSec * 0.6
+        );
 
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = isBeingRevived ? PALETTE.mintDark : PALETTE.coral;
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([7, 5]);
-        ctx.beginPath();
-        ctx.arc(sx, sy, REVIVE_CIRCLE_RADIUS, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Circular revive progress ring tightly framing the Pastel Ghost
-        const ringR = 32;
-        ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = 'rgba(58, 50, 69, 0.55)';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(253, 246, 227, 0.55)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-
+        // Pixel revive halo framing the Pastel Ghost + crisp pixel progress bar
+        drawTintedPixelRing(
+          ctx,
+          vfx.novaRing,
+          sx,
+          sy,
+          32,
+          isBeingRevived ? PALETTE.mint : PALETTE.cream,
+          0.75
+        );
         if (progress > 0.005) {
-          const startA = -Math.PI * 0.5;
-          const endA = startA + Math.PI * 2 * progress;
-          ctx.strokeStyle = PALETTE.outline;
-          ctx.lineWidth = 7.5;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(sx, sy, ringR, startA, endA);
-          ctx.stroke();
-
-          ctx.strokeStyle = PALETTE.mint;
-          ctx.lineWidth = 4.5;
-          ctx.beginPath();
-          ctx.arc(sx, sy, ringR, startA, endA);
-          ctx.stroke();
+          const bw = 48;
+          const bh = 6;
+          const bx = Math.round(sx - bw / 2);
+          const by = Math.round(sy + 30);
+          ctx.fillStyle = PALETTE.outline;
+          ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+          ctx.fillStyle = PALETTE.creamDark;
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = PALETTE.mint;
+          ctx.fillRect(bx, by, Math.round(bw * progress), bh);
         }
 
         // Label above ghost
+        ctx.save();
         ctx.globalAlpha = 1;
         ctx.font = 'bold 10px ui-monospace, monospace';
         ctx.textAlign = 'center';
@@ -2619,22 +2866,22 @@ export class GameEngine {
         const tag = isDisconnected ? `${p.name} (DC)` : p.name;
         ctx.lineWidth = 3;
         ctx.strokeStyle = PALETTE.outline;
-        ctx.strokeText(tag, Math.round(screen.x), Math.round(screen.y - 31));
+        ctx.strokeText(tag, Math.round(screen.x), Math.round(screen.y - 34));
         ctx.fillStyle = classColor;
-        ctx.fillText(tag, Math.round(screen.x), Math.round(screen.y - 31));
+        ctx.fillText(tag, Math.round(screen.x), Math.round(screen.y - 34));
         ctx.restore();
       }
 
-      // Floating scroll/up-arrow icon above teammates currently picking an upgrade
+      // Floating scroll/up-arrow pixel icon above teammates currently picking an upgrade
       if (!p.isLocal && isUpgrading) {
-        this.renderUpgradingBadge(ctx, screen.x, screen.y - 48);
+        this.renderUpgradingBadge(ctx, screen.x, screen.y - 52);
       }
 
       // HP bar below hero
       const barW = p.isLocal ? 40 : 34;
       const barH = p.isLocal ? 6 : 5;
       const bx = Math.round(screen.x - barW / 2);
-      const by = Math.round(screen.y + 28);
+      const by = Math.round(screen.y + 30);
       const hpRatio = Math.max(0, Math.min(1, p.hpPct / 100));
 
       ctx.fillStyle = PALETTE.outline;
@@ -2647,7 +2894,7 @@ export class GameEngine {
   }
 
   /**
-   * Draws a subtle floating pastel scroll + up-arrow icon above a teammate
+   * Draws a subtle floating 16x16 pixel scroll + up-arrow icon above a teammate
    * whose `upgrading` flag is active so allies know to cover them.
    */
   private renderUpgradingBadge(
@@ -2656,40 +2903,13 @@ export class GameEngine {
     y: number
   ): void {
     const bob = Math.sin(this.coopVisualTimeSec * 5.5) * 3;
-    const bx = Math.round(x);
-    const by = Math.round(y + bob);
-
-    ctx.save();
-    // Little parchment scroll card
-    ctx.fillStyle = PALETTE.cream;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2;
-    ctx.fillRect(bx - 10, by - 9, 20, 17);
-    ctx.strokeRect(bx - 10, by - 9, 20, 17);
-
-    // Butter top roll edge
-    ctx.fillStyle = PALETTE.butter;
-    ctx.fillRect(bx - 9, by - 8, 18, 4);
-
-    // Crisp upward arrow icon inside scroll
-    ctx.fillStyle = PALETTE.lavenderDark;
-    ctx.beginPath();
-    ctx.moveTo(bx, by - 4);
-    ctx.lineTo(bx + 5, by + 2);
-    ctx.lineTo(bx + 2, by + 2);
-    ctx.lineTo(bx + 2, by + 6);
-    ctx.lineTo(bx - 2, by + 6);
-    ctx.lineTo(bx - 2, by + 2);
-    ctx.lineTo(bx - 5, by + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    drawPixelSprite(ctx, this.sprites.vfx.upgradeScroll, x, y + bob, 1.5);
   }
 
   /**
-   * Edge-of-screen directional arrows for Co-op:
+   * Edge-of-screen pixel directional arrows for Co-op:
    * - Living teammates (class-colored)
-   * - Downed teammates (pulsing coral/white arrow + revive cross icon)
+   * - Downed teammates (pulsing coral/white arrow + revive cross sprite)
    * - Active Bosses
    * - Unopened Boss Chests
    */
@@ -2701,6 +2921,7 @@ export class GameEngine {
   ): void {
     const margin = 30;
     const pulse = 0.5 + 0.5 * Math.sin(this.coopVisualTimeSec * 8);
+    const vfx = this.sprites.vfx;
 
     const drawArrow = (
       wx: number,
@@ -2732,61 +2953,30 @@ export class GameEngine {
       const px = cx + cos * t;
       const py = cy + sin * t;
 
-      ctx.save();
-      ctx.translate(px, py);
-
-      // Pulsing halo for downed teammate revive arrows
+      // Pulsing pixel halo for downed teammate revive arrows
       if (isRevive) {
-        ctx.save();
-        ctx.globalAlpha = 0.35 + pulse * 0.35;
-        ctx.fillStyle = PALETTE.coral;
-        ctx.beginPath();
-        ctx.arc(0, 0, 15 + pulse * 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        drawTintedPixelRing(ctx, vfx.zoneFill, px, py, 15 + pulse * 4, PALETTE.coral, 0.35 + pulse * 0.35);
+      }
+
+      const arrowColor = isRevive && pulse > 0.55 ? PALETTE.white : fillColor;
+      drawRotatedPixelSprite(ctx, getTintedSprite(vfx.pointerArrow, arrowColor), px, py, angle, 1.6);
+
+      if (isRevive) {
+        const ix = px - cos * 18;
+        const iy = py - sin * 18;
+        drawPixelSprite(ctx, vfx.reviveCross, ix, iy, 1.25);
       }
 
       ctx.save();
-      ctx.rotate(angle);
-      ctx.fillStyle = isRevive && pulse > 0.55 ? PALETTE.white : fillColor;
-      ctx.strokeStyle = PALETTE.outline;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(12, 0);
-      ctx.lineTo(-8, -8.5);
-      ctx.lineTo(-4, 0);
-      ctx.lineTo(-8, 8.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      if (isRevive) {
-        // Crisp medical/revive cross icon badge next to arrow
-        const ix = -cos * 18;
-        const iy = -sin * 18;
-        ctx.fillStyle = PALETTE.cream;
-        ctx.strokeStyle = PALETTE.outline;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ix, iy, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = PALETTE.coral;
-        ctx.fillRect(Math.round(ix - 1.5), Math.round(iy - 4.5), 3, 9);
-        ctx.fillRect(Math.round(ix - 4.5), Math.round(iy - 1.5), 9, 3);
-      }
-
       ctx.font = 'bold 10px ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = PALETTE.outline;
       ctx.lineWidth = 3;
-      const ly = py < 52 ? 18 : -17;
-      ctx.strokeText(label, 0, ly);
+      const ly = py < 52 ? py + 18 : py - 17;
+      ctx.strokeText(label, Math.round(px), Math.round(ly));
       ctx.fillStyle = isRevive ? PALETTE.coralLight : PALETTE.cream;
-      ctx.fillText(label, 0, ly);
+      ctx.fillText(label, Math.round(px), Math.round(ly));
       ctx.restore();
     };
 
@@ -2850,9 +3040,42 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Layer 1 (High tier): Renders lingering 16x16 pixel scorch & frosting decals on heavy impacts.
+   */
+  private renderGroundDecals(ctx: CanvasRenderingContext2D): void {
+    if (this.groundDecals.length === 0) return;
+    const vfx = this.sprites.vfx;
+    const pad = 96;
+
+    for (let i = 0; i < this.groundDecals.length; i++) {
+      const d = this.groundDecals[i];
+      const screen = this.worldToScreen(d.x, d.y);
+      if (
+        screen.x < -pad ||
+        screen.x > this.viewportWidth + pad ||
+        screen.y < -pad ||
+        screen.y > this.viewportHeight + pad
+      ) {
+        continue;
+      }
+      const alpha = Math.min(0.68, (d.life / d.maxLife) * 0.9);
+      const sprite =
+        d.kind === 'scorch'
+          ? vfx.decalScorch
+          : getTintedSprite(vfx.decalFrosting, d.color);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      drawRotatedPixelSprite(ctx, sprite, screen.x, screen.y, d.rotation, d.scale);
+      ctx.restore();
+    }
+  }
+
   private renderPickups(ctx: CanvasRenderingContext2D): void {
     const pad = 44;
     const pickups = this.sim.pickups;
+    const vfx = this.sprites.vfx;
+
     for (let i = 0; i < pickups.length; i++) {
       const item = pickups[i];
       const screen = this.worldToScreen(item.x, item.y);
@@ -2877,35 +3100,29 @@ export class GameEngine {
             ? PALETTE.rose
             : PALETTE.periwinkle;
         const glowR = item.kind === 'chest' ? 24 + pulse * 6 : 14 + pulse * 3;
-        ctx.save();
-        ctx.globalAlpha = item.kind === 'chest' ? 0.34 + pulse * 0.16 : 0.24 + pulse * 0.12;
-        ctx.fillStyle = glowColor;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y + 2, glowR, 0, Math.PI * 2);
-        ctx.fill();
+        drawTintedPixelRing(
+          ctx,
+          vfx.pickupGlow,
+          screen.x,
+          screen.y + 2,
+          glowR,
+          glowColor,
+          item.kind === 'chest' ? 0.36 + pulse * 0.18 : 0.28 + pulse * 0.14,
+          item.age * 1.4
+        );
         if (item.kind === 'chest') {
-          ctx.globalAlpha = 0.75;
-          ctx.strokeStyle = PALETTE.cream;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(screen.x, screen.y + 2, glowR + 2, 0, Math.PI * 2);
-          ctx.stroke();
+          drawTintedPixelRing(ctx, vfx.zoneRingSolid, screen.x, screen.y + 2, glowR + 2, PALETTE.cream, 0.78);
         }
-        ctx.restore();
       }
 
-      ctx.fillStyle = PALETTE.shadow;
-      ctx.beginPath();
-      ctx.ellipse(
+      drawPixelShadow(
+        ctx,
+        item.kind === 'chest' ? 'medium' : 'small',
         screen.x,
         screen.y + 10,
-        item.kind === 'chest' ? 15 : 7,
-        3.5,
-        0,
-        0,
-        Math.PI * 2
+        item.kind === 'chest' ? 2.2 : 1.4,
+        0.7
       );
-      ctx.fill();
 
       drawPixelSprite(
         ctx,
@@ -2926,6 +3143,8 @@ export class GameEngine {
     const pad = 120;
     const enemies = this.sim.enemies;
     const elapsedRunSec = this.sim.getElapsedRunSec();
+    const vfx = this.sprites.vfx;
+    const allowFlash = this.graphicsQuality !== 'low';
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -2943,59 +3162,64 @@ export class GameEngine {
         continue;
       }
 
-      const frame = Math.floor(e.walkTime * 6) % 2;
-      const bob = frame === 1 ? -1.5 : 0;
+      const walkFrame = (Math.floor(e.walkTime * 6) % 2) as 0 | 1;
+      const bob = walkFrame === 1 ? -1.5 : 0;
       const scale = e.isBoss ? 3 : e.archetypeId === 'minislime' ? 2.2 : PIXEL_SCALE;
+
+      const bossRt = e.isBoss ? this.sim.bossAI.getRuntime(e.id) : undefined;
+      const bossAttacking =
+        e.isBoss && bossRt !== undefined && (bossRt.state === 'telegraph' || bossRt.state === 'execute');
       const sprite =
         e.isBoss && e.bossId
-          ? this.sprites.bosses[e.bossId][frame]
-          : this.sprites.enemies[e.archetypeId][frame];
+          ? this.sprites.bosses[e.bossId][bossAttacking ? 2 : walkFrame]
+          : getEnemyVariantSprite(this.sprites, e.archetypeId, e.id, walkFrame);
 
       const bossVis = e.isBoss ? this.sim.bossAI.getVisualState(e.id) : null;
       const jumpHeight = bossVis ? bossVis.jumpHeight : 0;
       const shadowScale = Math.max(0.45, 1 - jumpHeight / 220);
 
-      ctx.fillStyle = PALETTE.shadow;
-      ctx.beginPath();
-      ctx.ellipse(
+      // Pixel-art ground shadow
+      drawPixelShadow(
+        ctx,
+        e.isBoss ? 'boss' : e.archetypeId === 'minislime' ? 'small' : 'medium',
         screen.x,
         screen.y + e.radius + 4,
-        e.radius * 0.9 * shadowScale,
-        5 * shadowScale,
-        0,
-        0,
-        Math.PI * 2
+        (e.radius * 0.13) * shadowScale,
+        0.75 * shadowScale
       );
-      ctx.fill();
 
       if (bossVis && bossVis.enraged) {
         const pulse = 0.5 + 0.5 * Math.sin(elapsedRunSec * 8);
-        ctx.save();
-        ctx.globalAlpha = 0.28 + pulse * 0.16;
-        ctx.strokeStyle = bossVis.accentColor;
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y - jumpHeight, e.radius + 10 + pulse * 4, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawTintedPixelRing(
+          ctx,
+          vfx.novaRing,
+          screen.x,
+          screen.y - jumpHeight,
+          e.radius + 10 + pulse * 4,
+          bossVis.accentColor,
+          0.32 + pulse * 0.18,
+          elapsedRunSec * 1.6
+        );
       }
 
       if (!e.isBoss && e.aiState === 'windup') {
-        ctx.save();
-        ctx.globalAlpha = 0.7;
-        ctx.strokeStyle = e.archetypeId === 'wisp' ? PALETTE.lavenderLight : PALETTE.peachLight;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, e.radius + 5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawTintedPixelRing(
+          ctx,
+          vfx.statusWindup,
+          screen.x,
+          screen.y,
+          e.radius + 5,
+          e.archetypeId === 'wisp' ? PALETTE.lavenderLight : PALETTE.peachLight,
+          0.75
+        );
       }
 
+      const flash = allowFlash && e.hitFlashTimer > 0;
       if (bossVis && (bossVis.scaleX !== 1 || bossVis.scaleY !== 1)) {
         ctx.save();
-        ctx.translate(screen.x, screen.y + bob - jumpHeight);
+        ctx.translate(Math.round(screen.x), Math.round(screen.y + bob - jumpHeight));
         ctx.scale(bossVis.scaleX, bossVis.scaleY);
-        drawPixelSprite(ctx, sprite, 0, 0, scale, e.facingLeft, e.hitFlashTimer > 0);
+        drawPixelSprite(ctx, sprite, 0, 0, scale, e.facingLeft, flash);
         ctx.restore();
       } else {
         drawPixelSprite(
@@ -3005,59 +3229,30 @@ export class GameEngine {
           screen.y + bob - jumpHeight,
           scale,
           e.facingLeft,
-          e.hitFlashTimer > 0
+          flash
         );
       }
 
       if (e.isElite && !e.isBoss) {
-        ctx.save();
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = PALETTE.butter;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, e.radius + 4, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawTintedPixelRing(ctx, vfx.statusElite, screen.x, screen.y, e.radius + 4, PALETTE.butter, 0.72);
       }
 
       if (e.freezeTimer > 0) {
         ctx.save();
-        ctx.fillStyle = 'rgba(168, 216, 240, 0.45)';
-        ctx.strokeStyle = PALETTE.babyBlueLight;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, e.radius + 3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.globalAlpha = 0.82;
+        drawPixelSprite(ctx, vfx.statusFrost, screen.x, screen.y, Math.max(1.75, (e.radius * 2) / 14));
         ctx.restore();
       } else if (e.chilled || e.slowTimer > 0) {
         ctx.save();
-        ctx.fillStyle = 'rgba(182, 226, 248, 0.32)';
-        ctx.strokeStyle = PALETTE.babyBlueLight;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, e.radius + 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.globalAlpha = 0.55;
+        drawPixelSprite(ctx, vfx.statusFrost, screen.x, screen.y, Math.max(1.6, (e.radius * 2) / 14));
         ctx.restore();
       } else if (e.stunTimer > 0) {
-        ctx.save();
-        ctx.strokeStyle = PALETTE.butter;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y - e.radius - 6, 6, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawPixelSprite(ctx, vfx.statusStun, screen.x, screen.y - e.radius - 6, 1.4);
       }
 
       if (e.tauntTimer > 0 && !e.isBoss) {
-        ctx.save();
-        ctx.strokeStyle = PALETTE.coral;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y - e.radius - 8, 4.5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        drawPixelSprite(ctx, vfx.statusTaunt, screen.x, screen.y - e.radius - 10, 1.25);
       }
     }
   }
@@ -3116,7 +3311,7 @@ export class GameEngine {
       const barW = 40;
       const barH = 6;
       const bx = Math.round(screen.x - barW / 2);
-      const by = Math.round(screen.y + 28);
+      const by = Math.round(screen.y + 30);
       const hpRatio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
 
       ctx.fillStyle = PALETTE.outline;
@@ -3131,6 +3326,8 @@ export class GameEngine {
   private renderEnemyProjectiles(ctx: CanvasRenderingContext2D): void {
     const pad = 28;
     const projectiles = this.sim.enemyProjectiles;
+    const vfx = this.sprites.vfx;
+
     for (let i = 0; i < projectiles.length; i++) {
       const proj = projectiles[i];
       const screen = this.worldToScreen(proj.x, proj.y);
@@ -3143,13 +3340,7 @@ export class GameEngine {
         continue;
       }
 
-      ctx.save();
-      ctx.globalAlpha = 0.42;
-      ctx.fillStyle = proj.color;
-      ctx.beginPath();
-      ctx.arc(screen.x, screen.y, proj.radius + 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawTintedPixelRing(ctx, vfx.zoneFill, screen.x, screen.y, proj.radius + 4, proj.color, 0.42);
 
       const scale = Math.max(1.6, (proj.radius / 7) * 1.9);
       drawPixelSprite(
@@ -3170,6 +3361,7 @@ export class GameEngine {
     height: number
   ): void {
     const margin = 28;
+    const vfx = this.sprites.vfx;
 
     const drawPointer = (wx: number, wy: number, color: string, label: string): void => {
       const screen = this.worldToScreen(wx, wy);
@@ -3195,31 +3387,17 @@ export class GameEngine {
       const px = cx + cos * t;
       const py = cy + sin * t;
 
+      drawRotatedPixelSprite(ctx, getTintedSprite(vfx.pointerArrow, color), px, py, angle, 1.5);
+
       ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(angle);
-
-      ctx.fillStyle = color;
-      ctx.strokeStyle = PALETTE.outline;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(11, 0);
-      ctx.lineTo(-8, -8);
-      ctx.lineTo(-4, 0);
-      ctx.lineTo(-8, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.rotate(-angle);
       ctx.font = 'bold 10px ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = PALETTE.outline;
       ctx.lineWidth = 3;
-      ctx.strokeText(label, 0, -16);
+      ctx.strokeText(label, Math.round(px), Math.round(py - 16));
       ctx.fillStyle = PALETTE.cream;
-      ctx.fillText(label, 0, -16);
+      ctx.fillText(label, Math.round(px), Math.round(py - 16));
       ctx.restore();
     };
 
@@ -3249,13 +3427,12 @@ export class GameEngine {
 
     ctx.save();
     ctx.globalAlpha = alpha * 0.94;
+    ctx.fillStyle = PALETTE.outline;
+    ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
     ctx.fillStyle = PALETTE.cream;
     ctx.fillRect(bx, by, bw, bh);
     ctx.fillStyle = this.bossAlertColor;
     ctx.fillRect(bx, by, bw, 6);
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(bx, by, bw, bh);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -3270,25 +3447,19 @@ export class GameEngine {
 
   private renderPlayer(ctx: CanvasRenderingContext2D, p: PlayerState): void {
     const screen = this.worldToScreen(p.x, p.y);
+    const isAttacking = (this.heroAttackTimers.get(p.id) ?? 0) > 0;
     const walkFrame = p.isMoving ? Math.floor(p.walkTime * 7) % 2 : 0;
+    const heroFrame = isAttacking ? 2 : walkFrame;
     const bobOffset = p.isMoving && walkFrame === 1 ? -2 : 0;
     const nowSec = this.sim.getElapsedRunSec();
+    const allowFlash = this.graphicsQuality !== 'low';
 
     if (p.retributionBuffTimer > 0) {
-      ctx.save();
-      ctx.globalAlpha = 0.35;
-      ctx.strokeStyle = PALETTE.coral;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(screen.x, screen.y, 26, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      drawTintedPixelRing(ctx, this.sprites.vfx.novaRing, screen.x, screen.y, 26, PALETTE.coral, 0.42);
     }
 
-    ctx.fillStyle = PALETTE.shadow;
-    ctx.beginPath();
-    ctx.ellipse(screen.x, screen.y + 20, 14, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Pixel-art ground shadow
+    drawPixelShadow(ctx, 'medium', screen.x, screen.y + 21, 2.2, 0.85);
 
     ctx.save();
     if (p.invulnTimer > 0) {
@@ -3297,12 +3468,12 @@ export class GameEngine {
     }
     drawPixelSprite(
       ctx,
-      this.sprites.heroes[p.heroId][walkFrame],
+      this.sprites.heroes[p.heroId][heroFrame],
       screen.x,
       screen.y + bobOffset,
-      PIXEL_SCALE,
+      HERO_SCALE,
       p.facingLeft,
-      p.hitFlashTimer > 0
+      allowFlash && p.hitFlashTimer > 0
     );
     ctx.restore();
 
@@ -3312,7 +3483,7 @@ export class GameEngine {
   }
 
   /**
-   * Renders a soft pastel translucent shield ring & rotating shimmer arc around an
+   * Renders a soft pastel pixel-art shield bubble & rotating shimmer ring around an
    * invulnerable player (e.g., 2.0s post-level-up or revive grace period).
    */
   private renderPlayerInvulnShield(
@@ -3322,69 +3493,76 @@ export class GameEngine {
     timeSec: number,
     remainingSec?: number
   ): void {
+    const vfx = this.sprites.vfx;
     const expiringSoon = remainingSec !== undefined && remainingSec < 0.6;
     const pulse = 0.5 + 0.5 * Math.sin(timeSec * (expiringSoon ? 24 : 10));
     const fade = remainingSec !== undefined ? Math.min(1, remainingSec / 0.25) : 1;
-    const radius = 25 + pulse * 2.5;
+    const radius = 26 + pulse * 2.5;
+
+    drawTintedPixelRing(ctx, vfx.zoneFill, sx, sy, radius, PALETTE.babyBlueLight, (0.14 + pulse * 0.1) * fade);
 
     ctx.save();
-    // Soft translucent pastel shield fill
-    ctx.globalAlpha = (0.14 + pulse * 0.1) * fade;
-    ctx.fillStyle = PALETTE.babyBlueLight;
-    ctx.beginPath();
-    ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp outer pastel ring
-    ctx.globalAlpha = (0.68 + pulse * 0.24) * fade;
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Rotating shimmer highlight arc
-    const spin = timeSec * 4.2;
-    ctx.globalAlpha = (0.78 + pulse * 0.2) * fade;
-    ctx.strokeStyle = PALETTE.butter;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([10, 8]);
-    ctx.beginPath();
-    ctx.arc(sx, sy, radius + 3, spin, spin + Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.globalAlpha = (0.72 + pulse * 0.22) * fade;
+    drawPixelSprite(ctx, vfx.shieldBubble, sx, sy, (radius * 2) / 16);
     ctx.restore();
+
+    drawTintedPixelRing(
+      ctx,
+      vfx.zoneRingDashed,
+      sx,
+      sy,
+      radius + 3,
+      PALETTE.butter,
+      (0.78 + pulse * 0.2) * fade,
+      timeSec * 4.2
+    );
   }
 
   private renderParticles(ctx: CanvasRenderingContext2D): void {
+    const vfx = this.sprites.vfx;
+
     for (let i = 0; i < this.particles.length; i++) {
       const pt = this.particles[i];
       const screen = this.worldToScreen(pt.x, pt.y);
       const alpha = Math.max(0, pt.life / pt.maxLife);
+      const progress = 1 - alpha;
 
-      ctx.save();
-      ctx.globalAlpha = alpha;
       if (pt.shape === 'ring') {
-        ctx.strokeStyle = pt.color;
-        ctx.lineWidth = 3 * alpha + 1;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, pt.size, 0, Math.PI * 2);
-        ctx.stroke();
-      } else if (pt.shape === 'circle') {
-        ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(screen.x, screen.y, pt.size * 0.5, 0, Math.PI * 2);
-        ctx.fill();
+        drawTintedPixelRing(ctx, vfx.particleRing, screen.x, screen.y, pt.size, pt.color, alpha * 0.9);
+      } else if (pt.shape === 'puff') {
+        const frame = progress > 0.55 ? 1 : 0;
+        const scale = Math.max(1, (pt.size / 16) * (0.85 + progress * 0.65));
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.85;
+        drawPixelSprite(ctx, getTintedSprite(vfx.particlePuff[frame], pt.color), screen.x, screen.y, scale);
+        ctx.restore();
+      } else if (pt.shape === 'trail') {
+        const frame = this.graphicsQuality === 'high' && progress > 0.45 ? 1 : 0;
+        const scale = Math.max(0.6, (pt.size / 16) * (0.5 + alpha * 0.6));
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.72;
+        drawPixelSprite(ctx, getTintedSprite(vfx.particleTrail[frame], pt.color), screen.x, screen.y, scale);
+        ctx.restore();
+      } else if (pt.shape === 'spark') {
+        const scale = Math.max(0.5, (pt.size / 10) * (0.45 + 0.55 * alpha));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawPixelSprite(ctx, getTintedSprite(vfx.particleSpark, pt.color), screen.x, screen.y, scale);
+        ctx.restore();
+      } else if (pt.shape === 'debris' || pt.shape === 'circle') {
+        const scale = Math.max(0.45, (pt.size / 10) * (0.5 + 0.5 * alpha));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawPixelSprite(ctx, getTintedSprite(vfx.particleDebris, pt.color), screen.x, screen.y, scale);
+        ctx.restore();
       } else {
-        const s = Math.max(2, Math.round(pt.size * (0.4 + 0.6 * alpha)));
-        const sx = Math.round(screen.x - s / 2);
-        const sy = Math.round(screen.y - s / 2);
-        ctx.fillStyle = PALETTE.outline;
-        ctx.fillRect(sx - 1, sy - 1, s + 2, s + 2);
-        ctx.fillStyle = pt.color;
-        ctx.fillRect(sx, sy, s, s);
+        // Crisp 16x16 pixel debris/square fallback
+        const scale = Math.max(0.45, (pt.size / 10) * (0.45 + 0.55 * alpha));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawPixelSprite(ctx, getTintedSprite(vfx.particleDebris, pt.color), screen.x, screen.y, scale);
+        ctx.restore();
       }
-      ctx.restore();
     }
   }
 
@@ -3414,26 +3592,7 @@ export class GameEngine {
 
   private renderMouseReticle(ctx: CanvasRenderingContext2D): void {
     const { x, y } = this.input.getMouseScreen();
-    ctx.save();
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 8, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = PALETTE.lavender;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x - 12, y);
-    ctx.lineTo(x - 5, y);
-    ctx.moveTo(x + 5, y);
-    ctx.lineTo(x + 12, y);
-    ctx.moveTo(x, y - 12);
-    ctx.lineTo(x, y - 5);
-    ctx.moveTo(x, y + 5);
-    ctx.lineTo(x, y + 12);
-    ctx.stroke();
-    ctx.restore();
+    drawPixelSprite(ctx, this.sprites.vfx.reticle, x, y, 1.5);
   }
 }
 

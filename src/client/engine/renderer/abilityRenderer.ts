@@ -1,10 +1,19 @@
 import { PALETTE } from '@shared/data/palette';
 import type { AbilityRenderState } from '@shared/sim/types';
-import { drawPixelSprite, type SpriteAtlas } from '../../art/sprites';
+import {
+  drawPixelSegment,
+  drawPixelShadow,
+  drawPixelSprite,
+  drawRotatedPixelSprite,
+  drawTintedPixelRing,
+  getSprites,
+  getTintedSprite,
+  type SpriteAtlas,
+} from '../../art/sprites';
 
 /**
- * Client-only Canvas 2D renderer for AbilityRunner combat effects
- * (ground layer + foreground layer).
+ * Client-only Canvas 2D pixel-art renderer for AbilityRunner combat effects
+ * (ground layer + foreground layer). Zero vector arcs/paths/strokes.
  */
 export class AbilityRenderer {
   // ==========================================================================
@@ -12,7 +21,8 @@ export class AbilityRenderer {
   // ==========================================================================
 
   /**
-   * Layer 2: Renders player ground zones, auras, novas, trails, and strike ground marks.
+   * Layer 2: Renders player ground zones, auras, novas, trails, and strike ground marks
+   * using 16x16 pixel-art sprites.
    */
   public renderPlayerGroundZones(
     state: AbilityRenderState,
@@ -20,6 +30,8 @@ export class AbilityRenderer {
     worldToScreen: (wx: number, wy: number) => { x: number; y: number },
     sprites: SpriteAtlas
   ): void {
+    const vfx = sprites.vfx;
+
     // 1. Lingering Alchemist Zones (Healing Mist, Acid Pool, Gravity Vortex, Sanctuary Choir, Caustic Singularity)
     for (let i = 0; i < state.zones.length; i++) {
       const z = state.zones[i];
@@ -30,44 +42,22 @@ export class AbilityRenderer {
       const pulse = 1 + Math.sin(z.age * 5.2 + i) * 0.04;
       const r = z.radius * pulse;
 
-      ctx2d.save();
-      // Soft pastel cloud / pool body
-      ctx2d.globalAlpha = alpha * (z.visualKind === 'healing_mist' || z.visualKind === 'sanctuary_choir' ? 0.24 : 0.28);
-      ctx2d.fillStyle = z.color;
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-      ctx2d.fill();
+      // Soft pastel pixel cloud / pool fill
+      const fillAlpha =
+        alpha * (z.visualKind === 'healing_mist' || z.visualKind === 'sanctuary_choir' ? 0.24 : 0.28);
+      drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, r, z.color, fillAlpha);
 
-      // Inner swirling or bubbling ring
+      // Inner swirling vortex or bubbling pixel ring
       if (z.visualKind === 'gravity_vortex' || z.visualKind === 'caustic_singularity') {
-        ctx2d.globalAlpha = alpha * 0.65;
-        ctx2d.strokeStyle = z.ringColor;
-        ctx2d.lineWidth = 2.5;
         const spin = z.age * 3.8;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, r * 0.62, spin, spin + Math.PI * 1.25);
-        ctx2d.stroke();
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, r * 0.32, -spin * 1.4, -spin * 1.4 + Math.PI * 1.25);
-        ctx2d.stroke();
+        drawTintedPixelRing(ctx2d, vfx.zoneVortex, pos.x, pos.y, r * 0.68, z.ringColor, alpha * 0.72, spin);
+        drawTintedPixelRing(ctx2d, vfx.zoneVortex, pos.x, pos.y, r * 0.36, PALETTE.cream, alpha * 0.65, -spin * 1.4);
       } else {
-        ctx2d.globalAlpha = alpha * 0.45;
-        ctx2d.fillStyle = z.ringColor;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, r * 0.55, 0, Math.PI * 2);
-        ctx2d.fill();
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, r * 0.55, z.ringColor, alpha * 0.38);
       }
 
-      // Crisp pastel dashed boundary
-      ctx2d.globalAlpha = alpha * 0.82;
-      ctx2d.strokeStyle = z.ringColor;
-      ctx2d.lineWidth = 2.5;
-      ctx2d.setLineDash([7, 5]);
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-      ctx2d.stroke();
-      ctx2d.setLineDash([]);
-      ctx2d.restore();
+      // Crisp pastel dashed pixel boundary
+      drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, pos.x, pos.y, r, z.ringColor, alpha * 0.85, z.age * 0.35);
     }
 
     // 2. Deployed Alchemist Totem Support / Revive Aura Rings
@@ -75,23 +65,11 @@ export class AbilityRenderer {
       const t = state.totems[i];
       const pos = worldToScreen(t.x, t.y);
       const pulse = 1 + Math.sin(t.age * 4.5) * 0.04;
+      const fillColor = t.isAegisLantern ? PALETTE.butter : PALETTE.mintLight;
+      const ringColor = t.isAegisLantern ? PALETTE.butter : PALETTE.mint;
 
-      ctx2d.save();
-      ctx2d.globalAlpha = 0.14;
-      ctx2d.fillStyle = t.isAegisLantern ? PALETTE.butter : PALETTE.mintLight;
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, t.radius * pulse, 0, Math.PI * 2);
-      ctx2d.fill();
-
-      ctx2d.globalAlpha = 0.72;
-      ctx2d.strokeStyle = t.isAegisLantern ? PALETTE.butter : PALETTE.mint;
-      ctx2d.lineWidth = 2;
-      ctx2d.setLineDash([6, 4]);
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, t.radius * pulse, 0, Math.PI * 2);
-      ctx2d.stroke();
-      ctx2d.setLineDash([]);
-      ctx2d.restore();
+      drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, t.radius * pulse, fillColor, 0.14);
+      drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, pos.x, pos.y, t.radius * pulse, ringColor, 0.78, t.age * 0.4);
     }
 
     // 3. Expanding Novas
@@ -100,26 +78,9 @@ export class AbilityRenderer {
       const pos = worldToScreen(n.x, n.y);
       const alpha = Math.max(0, 1 - n.age / n.maxLife);
 
-      ctx2d.save();
-      ctx2d.globalAlpha = alpha * 0.34;
-      ctx2d.fillStyle = n.color;
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, n.currentRadius, 0, Math.PI * 2);
-      ctx2d.fill();
-
-      ctx2d.globalAlpha = alpha * 0.92;
-      ctx2d.strokeStyle = n.ringColor;
-      ctx2d.lineWidth = 4;
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, n.currentRadius, 0, Math.PI * 2);
-      ctx2d.stroke();
-
-      ctx2d.strokeStyle = PALETTE.outline;
-      ctx2d.lineWidth = 1.5;
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, n.currentRadius + 2, 0, Math.PI * 2);
-      ctx2d.stroke();
-      ctx2d.restore();
+      drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, n.currentRadius, n.color, alpha * 0.32);
+      drawTintedPixelRing(ctx2d, vfx.novaRing, pos.x, pos.y, n.currentRadius + 2, PALETTE.outline, alpha * 0.72);
+      drawTintedPixelRing(ctx2d, vfx.novaRing, pos.x, pos.y, n.currentRadius, n.ringColor, alpha * 0.92);
     }
 
     // 4. Ground Trails & Afterimages
@@ -128,35 +89,24 @@ export class AbilityRenderer {
       const alpha = Math.max(0, 1 - tr.age / tr.maxLife);
       const s1 = worldToScreen(tr.x, tr.y);
 
-      ctx2d.save();
       if (tr.kind === 'afterimage' && tr.heroId) {
+        ctx2d.save();
         ctx2d.globalAlpha = alpha * 0.55;
         drawPixelSprite(
           ctx2d,
           sprites.heroes[tr.heroId][0],
           s1.x,
           s1.y,
-          3,
+          2,
           Boolean(tr.facingLeft),
           true
         );
+        ctx2d.restore();
       } else {
         const s2 = worldToScreen(tr.x2, tr.y2);
-        ctx2d.globalAlpha = alpha * 0.65;
-        ctx2d.strokeStyle = tr.color;
-        ctx2d.lineCap = 'round';
-        ctx2d.lineWidth = tr.radius * 1.4;
-        ctx2d.beginPath();
-        ctx2d.moveTo(s1.x, s1.y);
-        ctx2d.lineTo(s2.x, s2.y);
-        ctx2d.stroke();
-
-        ctx2d.globalAlpha = alpha * 0.9;
-        ctx2d.strokeStyle = PALETTE.white;
-        ctx2d.lineWidth = Math.max(2, tr.radius * 0.45);
-        ctx2d.stroke();
+        drawPixelSegment(ctx2d, vfx.trailSegment, s1.x, s1.y, s2.x, s2.y, tr.radius * 1.4, tr.color, alpha * 0.68);
+        drawPixelSegment(ctx2d, vfx.beamCore, s1.x, s1.y, s2.x, s2.y, Math.max(4, tr.radius * 0.65), PALETTE.white, alpha * 0.88);
       }
-      ctx2d.restore();
     }
 
     // 5. Strikes & Rain Telegraphs / Ground Craters
@@ -164,116 +114,67 @@ export class AbilityRenderer {
       const s = state.strikes[i];
       const pos = worldToScreen(s.x, s.y);
 
-      ctx2d.save();
       if (!s.impacted) {
         const progress = Math.min(1, s.elapsed / Math.max(0.01, s.delay));
-        // Soft pastel telegraph ring
-        ctx2d.globalAlpha = 0.25 + progress * 0.25;
-        ctx2d.fillStyle = s.color;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, s.radius * progress, 0, Math.PI * 2);
-        ctx2d.fill();
-
-        ctx2d.globalAlpha = 0.78;
-        ctx2d.strokeStyle = s.color;
-        ctx2d.lineWidth = 2;
-        ctx2d.setLineDash([5, 4]);
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, s.radius, 0, Math.PI * 2);
-        ctx2d.stroke();
-        ctx2d.setLineDash([]);
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, Math.max(4, s.radius * progress), s.color, 0.25 + progress * 0.25);
+        drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, pos.x, pos.y, s.radius, s.color, 0.82);
       } else {
         const lingerAlpha = Math.max(0, 1 - (s.elapsed - s.delay) / Math.max(0.01, s.lingerTime));
-        ctx2d.globalAlpha = lingerAlpha * 0.42;
-        ctx2d.fillStyle = s.color;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, s.radius, 0, Math.PI * 2);
-        ctx2d.fill();
-
-        ctx2d.globalAlpha = lingerAlpha * 0.9;
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = 2;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, s.radius, 0, Math.PI * 2);
-        ctx2d.stroke();
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, s.radius, s.color, lingerAlpha * 0.42);
+        drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pos.x, pos.y, s.radius, PALETTE.outline, lingerAlpha * 0.88);
       }
-      ctx2d.restore();
     }
   }
 
   /**
-   * Layer 4: Renders deployed companion turrets and Alchemist totem lantern bodies.
+   * Layer 4: Renders deployed companion turrets and Alchemist totem lantern bodies
+   * using 16x16 pixel-art sprites and pixel-art ground shadows.
    */
   public renderCompanions(
     state: AbilityRenderState,
     ctx2d: CanvasRenderingContext2D,
-    worldToScreen: (wx: number, wy: number) => { x: number; y: number }
+    worldToScreen: (wx: number, wy: number) => { x: number; y: number },
+    sprites: SpriteAtlas = getSprites()
   ): void {
+    const vfx = sprites.vfx;
+
     // 1. Deployed Turrets
     for (let i = 0; i < state.turrets.length; i++) {
       const t = state.turrets[i];
       const pos = worldToScreen(t.x, t.y);
 
-      ctx2d.save();
-      // Shadow
-      ctx2d.fillStyle = PALETTE.shadow;
-      ctx2d.beginPath();
-      ctx2d.ellipse(pos.x, pos.y + 11, 13, 5, 0, 0, Math.PI * 2);
-      ctx2d.fill();
-
-      // Base chassis
-      ctx2d.fillStyle = t.isArtillery ? PALETTE.mintDark : PALETTE.sage;
-      ctx2d.strokeStyle = PALETTE.outline;
-      ctx2d.lineWidth = 2;
-      ctx2d.beginPath();
-      ctx2d.arc(pos.x, pos.y, t.isArtillery ? 12 : 10, 0, Math.PI * 2);
-      ctx2d.fill();
-      ctx2d.stroke();
-
-      // Rotating barrel(s)
-      ctx2d.translate(pos.x, pos.y);
-      ctx2d.rotate(t.angle);
-      ctx2d.fillStyle = PALETTE.cream;
-      if (t.isArtillery) {
-        ctx2d.fillRect(2, -6, 15, 4);
-        ctx2d.strokeRect(2, -6, 15, 4);
-        ctx2d.fillRect(2, 2, 15, 4);
-        ctx2d.strokeRect(2, 2, 15, 4);
-      } else {
-        ctx2d.fillRect(2, -3, 14, 6);
-        ctx2d.strokeRect(2, -3, 14, 6);
-      }
-      ctx2d.restore();
+      drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 11, 2, 0.75);
+      drawPixelSprite(
+        ctx2d,
+        t.isArtillery ? vfx.turretArtillery : vfx.turretBase,
+        pos.x,
+        pos.y,
+        2
+      );
+      drawRotatedPixelSprite(
+        ctx2d,
+        t.isArtillery ? vfx.turretBarrelDual : vfx.turretBarrel,
+        pos.x,
+        pos.y,
+        t.angle,
+        2
+      );
     }
 
     // 2. Deployed Alchemist Totem Lanterns
     for (let i = 0; i < state.totems.length; i++) {
       const t = state.totems[i];
       const pos = worldToScreen(t.x, t.y);
+      const bob = Math.round(Math.sin(t.age * 4.5 + i) * 1.5);
 
-      ctx2d.save();
-      // Shadow
-      ctx2d.fillStyle = PALETTE.shadow;
-      ctx2d.beginPath();
-      ctx2d.ellipse(pos.x, pos.y + 12, 11, 4.5, 0, 0, Math.PI * 2);
-      ctx2d.fill();
-
-      // Pastel Lantern body
-      ctx2d.fillStyle = t.isAegisLantern ? PALETTE.butter : PALETTE.mint;
-      ctx2d.strokeStyle = PALETTE.outline;
-      ctx2d.lineWidth = 2;
-      ctx2d.fillRect(pos.x - 7, pos.y - 10, 14, 18);
-      ctx2d.strokeRect(pos.x - 7, pos.y - 10, 14, 18);
-
-      // Glowing core
-      ctx2d.fillStyle = PALETTE.white;
-      ctx2d.fillRect(pos.x - 3, pos.y - 6, 6, 10);
-
-      // Lantern cap
-      ctx2d.fillStyle = PALETTE.butterDark;
-      ctx2d.fillRect(pos.x - 9, pos.y - 13, 18, 4);
-      ctx2d.strokeRect(pos.x - 9, pos.y - 13, 18, 4);
-      ctx2d.restore();
+      drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 12, 1.75, 0.7);
+      drawPixelSprite(
+        ctx2d,
+        t.isAegisLantern ? vfx.totemAegis : vfx.totemMint,
+        pos.x,
+        pos.y - 2 + bob,
+        2
+      );
     }
   }
 
@@ -318,7 +219,7 @@ export class AbilityRenderer {
 
   /**
    * Layer 3: Renders player projectiles, beams, melee arcs, lightning chains,
-   * and falling meteors/hammers/arrows/spikes.
+   * and falling meteors/hammers/arrows/spikes as 16x16 pixel-art sprites.
    */
   public renderPlayerProjectilesAndBeams(
     state: AbilityRenderState,
@@ -329,38 +230,34 @@ export class AbilityRenderer {
     sprites: SpriteAtlas
   ): void {
     const pScreen = worldToScreen(playerX, playerY);
+    const vfx = sprites.vfx;
 
     // 1. Melee Arcs (Greatsword Cleave & Shield Bash)
     for (let i = 0; i < state.meleeArcs.length; i++) {
       const arc = state.meleeArcs[i];
       const progress = Math.min(1, arc.age / arc.maxLife);
       const alpha = Math.max(0, 1 - progress * 0.85);
-      const half = arc.arcSpread * 0.5;
+      const slashScale = Math.max(2, (arc.radius * 2) / 16);
 
       ctx2d.save();
-      ctx2d.translate(pScreen.x, pScreen.y);
-      ctx2d.globalAlpha = alpha * 0.45;
-      ctx2d.fillStyle = arc.color;
-      ctx2d.beginPath();
-      ctx2d.moveTo(0, 0);
-      ctx2d.arc(0, 0, arc.radius, arc.angle - half, arc.angle + half);
-      ctx2d.closePath();
-      ctx2d.fill();
-
-      // Crisp sweeping rim
+      ctx2d.globalAlpha = alpha * 0.65;
+      drawRotatedPixelSprite(
+        ctx2d,
+        getTintedSprite(vfx.slashArc, arc.color),
+        pScreen.x,
+        pScreen.y,
+        arc.angle,
+        slashScale
+      );
       ctx2d.globalAlpha = alpha;
-      ctx2d.strokeStyle = PALETTE.cream;
-      ctx2d.lineWidth = arc.visualKind === 'shield' ? 9 : 6;
-      ctx2d.lineCap = 'round';
-      ctx2d.beginPath();
-      ctx2d.arc(0, 0, arc.radius - 3, arc.angle - half, arc.angle + half);
-      ctx2d.stroke();
-
-      ctx2d.strokeStyle = PALETTE.outline;
-      ctx2d.lineWidth = 2;
-      ctx2d.beginPath();
-      ctx2d.arc(0, 0, arc.radius + 1, arc.angle - half, arc.angle + half);
-      ctx2d.stroke();
+      drawRotatedPixelSprite(
+        ctx2d,
+        vfx.slashArc,
+        pScreen.x,
+        pScreen.y,
+        arc.angle,
+        slashScale * 0.94
+      );
       ctx2d.restore();
     }
 
@@ -373,81 +270,33 @@ export class AbilityRenderer {
         b.x + Math.cos(b.angle) * b.length,
         b.y + Math.sin(b.angle) * b.length
       );
-      const pulseW = b.width * (0.8 + 0.25 * Math.sin(b.age * 40));
+      const pulseW = Math.max(6, b.width * (0.8 + 0.25 * Math.sin(b.age * 40)));
 
-      ctx2d.save();
-      ctx2d.lineCap = 'round';
-
-      // Outer dark plum outline glow
-      ctx2d.globalAlpha = alpha * 0.6;
-      ctx2d.strokeStyle = PALETTE.outline;
-      ctx2d.lineWidth = pulseW + 4;
-      ctx2d.beginPath();
-      ctx2d.moveTo(s1.x, s1.y);
-      ctx2d.lineTo(s2.x, s2.y);
-      ctx2d.stroke();
-
-      // Main pastel beam body
-      ctx2d.globalAlpha = alpha * 0.88;
-      ctx2d.strokeStyle = b.color;
-      ctx2d.lineWidth = pulseW;
-      ctx2d.beginPath();
-      ctx2d.moveTo(s1.x, s1.y);
-      ctx2d.lineTo(s2.x, s2.y);
-      ctx2d.stroke();
-
-      // Bright core
-      ctx2d.globalAlpha = alpha;
-      ctx2d.strokeStyle = b.coreColor;
-      ctx2d.lineWidth = Math.max(3, pulseW * 0.38);
-      ctx2d.beginPath();
-      ctx2d.moveTo(s1.x, s1.y);
-      ctx2d.lineTo(s2.x, s2.y);
-      ctx2d.stroke();
+      drawPixelSegment(ctx2d, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW + 4, PALETTE.outline, alpha * 0.65);
+      drawPixelSegment(ctx2d, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW, b.color, alpha * 0.9);
+      drawPixelSegment(ctx2d, vfx.beamCore, s1.x, s1.y, s2.x, s2.y, Math.max(4, pulseW * 0.6), b.coreColor, alpha);
 
       // Spear sprite along thrust tip
       if (b.spriteId) {
         const tipFrac = Math.min(1, 0.4 + (b.age / b.maxLife) * 0.6);
         const tx = s1.x + (s2.x - s1.x) * tipFrac;
         const ty = s1.y + (s2.y - s1.y) * tipFrac;
-        this.drawRotatedSprite(ctx2d, sprites.projectiles[b.spriteId], tx, ty, b.angle, 2.4);
+        drawRotatedPixelSprite(ctx2d, sprites.projectiles[b.spriteId], tx, ty, b.angle, 2.4);
       }
-      ctx2d.restore();
     }
 
     // 3. Chain Lightning Arcs
     for (let i = 0; i < state.chains.length; i++) {
       const arc = state.chains[i];
       const alpha = Math.max(0, 1 - arc.age / arc.maxLife);
-
-      ctx2d.save();
-      ctx2d.lineJoin = 'round';
-      ctx2d.lineCap = 'round';
-      ctx2d.globalAlpha = alpha;
+      const thickness = Math.max(10, arc.lineWidth * 3.2);
 
       for (let pIdx = 0; pIdx < arc.points.length - 1; pIdx++) {
         const a = worldToScreen(arc.points[pIdx].x, arc.points[pIdx].y);
         const b = worldToScreen(arc.points[pIdx + 1].x, arc.points[pIdx + 1].y);
-        const midX = (a.x + b.x) * 0.5 + (Math.random() - 0.5) * 18;
-        const midY = (a.y + b.y) * 0.5 + (Math.random() - 0.5) * 18;
-
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = arc.lineWidth + 3;
-        ctx2d.beginPath();
-        ctx2d.moveTo(a.x, a.y);
-        ctx2d.lineTo(midX, midY);
-        ctx2d.lineTo(b.x, b.y);
-        ctx2d.stroke();
-
-        ctx2d.strokeStyle = arc.color;
-        ctx2d.lineWidth = arc.lineWidth;
-        ctx2d.stroke();
-
-        ctx2d.strokeStyle = PALETTE.white;
-        ctx2d.lineWidth = 1.4;
-        ctx2d.stroke();
+        drawPixelSegment(ctx2d, vfx.lightningSegment, a.x, a.y, b.x, b.y, thickness + 2, arc.color, alpha * 0.9, 18);
+        drawPixelSegment(ctx2d, vfx.lightningSegment, a.x, a.y, b.x, b.y, thickness * 0.65, PALETTE.white, alpha, 18);
       }
-      ctx2d.restore();
     }
 
     // 4. Falling Meteors, Holy Hammers, Arrow Rain & Erupting Earth Spikes
@@ -455,7 +304,6 @@ export class AbilityRenderer {
       const s = state.strikes[i];
       const pos = worldToScreen(s.x, s.y);
 
-      ctx2d.save();
       if (!s.impacted) {
         const progress = Math.min(1, s.elapsed / Math.max(0.01, s.delay));
         if (
@@ -475,7 +323,7 @@ export class AbilityRenderer {
             (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.2 : 2.4) *
             areaScale;
           if (s.spriteId) {
-            this.drawRotatedSprite(
+            drawRotatedPixelSprite(
               ctx2d,
               sprites.projectiles[s.spriteId],
               pos.x + dropOffsetX,
@@ -487,7 +335,7 @@ export class AbilityRenderer {
         } else if (s.visualKind === 'arrow_rain') {
           const dropHeight = (1 - progress) * 180;
           for (let k = -1; k <= 1; k++) {
-            this.drawRotatedSprite(
+            drawRotatedPixelSprite(
               ctx2d,
               sprites.projectiles.arrow,
               pos.x + k * 14 + (1 - progress) * 28,
@@ -502,85 +350,63 @@ export class AbilityRenderer {
           0,
           1 - (s.elapsed - s.delay) / Math.max(0.01, s.lingerTime)
         );
+        const spikeScale = Math.max(1.5, (s.radius * 0.9) / 14) * Math.min(1, lingerRatio * 2);
+        ctx2d.save();
         ctx2d.globalAlpha = lingerRatio;
-        const h = s.radius * 0.85 * Math.min(1, lingerRatio * 2);
-        const w = s.radius * 0.42;
-        ctx2d.fillStyle = s.color;
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = 2;
-        ctx2d.beginPath();
-        ctx2d.moveTo(pos.x, pos.y - h);
-        ctx2d.lineTo(pos.x + w, pos.y + 6);
-        ctx2d.lineTo(pos.x - w, pos.y + 6);
-        ctx2d.closePath();
-        ctx2d.fill();
-        ctx2d.stroke();
+        drawPixelSprite(
+          ctx2d,
+          getTintedSprite(vfx.earthSpike, s.color),
+          pos.x,
+          pos.y - spikeScale * 4,
+          spikeScale
+        );
+        ctx2d.restore();
       }
-      ctx2d.restore();
     }
 
-    // 6. Active Projectiles (Linear, Homing, Boomerang, Ricochet, Dash, Spiral)
+    // 5. Active Projectiles (Linear, Homing, Boomerang, Ricochet, Dash, Spiral)
     for (let i = 0; i < state.projectiles.length; i++) {
       const proj = state.projectiles[i];
       const pos = worldToScreen(proj.x, proj.y);
 
-      ctx2d.save();
-
-      // Reaper's Pendulum chain tether
+      // Reaper's Pendulum pixel chain tether
       if (proj.tetherToPlayer) {
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = 2.5;
-        ctx2d.setLineDash([5, 5]);
-        ctx2d.beginPath();
-        ctx2d.moveTo(pScreen.x, pScreen.y);
-        ctx2d.lineTo(pos.x, pos.y);
-        ctx2d.stroke();
-        ctx2d.setLineDash([]);
+        drawPixelSegment(ctx2d, vfx.chainLink, pScreen.x, pScreen.y, pos.x, pos.y, 10, undefined, 0.9, 14);
       }
 
-      // Firestorm swirling cyclone halo
+      // Firestorm swirling pixel cyclone halo
       if (proj.sourceId === 'firestorm') {
-        ctx2d.globalAlpha = 0.32;
-        ctx2d.fillStyle = PALETTE.coral;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, proj.radius * 1.25, 0, Math.PI * 2);
-        ctx2d.fill();
-        ctx2d.globalAlpha = 0.85;
-        ctx2d.strokeStyle = PALETTE.butter;
-        ctx2d.lineWidth = 2.5;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, proj.radius, proj.rotation, proj.rotation + Math.PI * 1.4);
-        ctx2d.stroke();
-        ctx2d.globalAlpha = 1;
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, proj.radius * 1.25, PALETTE.coral, 0.3);
+        drawRotatedPixelSprite(
+          ctx2d,
+          vfx.projFirestormHalo,
+          pos.x,
+          pos.y,
+          proj.rotation,
+          Math.max(1.5, (proj.radius * 2) / 16)
+        );
       }
 
-      // Wind Blade pastel crescent
       if (proj.sourceId === 'wind_blade') {
-        ctx2d.translate(pos.x, pos.y);
-        ctx2d.rotate(proj.rotation);
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = 6;
-        ctx2d.lineCap = 'round';
-        ctx2d.beginPath();
-        ctx2d.arc(0, 0, proj.radius * 0.78, -1.1, 1.1);
-        ctx2d.stroke();
-
-        ctx2d.strokeStyle = PALETTE.mint;
-        ctx2d.lineWidth = 3.5;
-        ctx2d.stroke();
+        drawRotatedPixelSprite(
+          ctx2d,
+          vfx.projWindBlade,
+          pos.x,
+          pos.y,
+          proj.rotation,
+          Math.max(1.5, (proj.radius * 2.1) / 16)
+        );
       } else if (proj.kind === 'dash' && !proj.spriteId) {
-        // Blade Dash crescent slash
-        ctx2d.translate(pos.x, pos.y);
-        ctx2d.rotate(proj.rotation);
-        ctx2d.fillStyle = proj.color;
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = 2;
-        ctx2d.beginPath();
-        ctx2d.ellipse(0, 0, proj.radius * 0.9, proj.radius * 0.42, 0, 0, Math.PI * 2);
-        ctx2d.fill();
-        ctx2d.stroke();
+        drawRotatedPixelSprite(
+          ctx2d,
+          getTintedSprite(vfx.projDashSlash, proj.color),
+          pos.x,
+          pos.y,
+          proj.rotation,
+          Math.max(1.5, (proj.radius * 2) / 16)
+        );
       } else if (proj.spriteId) {
-        this.drawRotatedSprite(
+        drawRotatedPixelSprite(
           ctx2d,
           sprites.projectiles[proj.spriteId],
           pos.x,
@@ -589,22 +415,20 @@ export class AbilityRenderer {
           proj.scale
         );
       } else {
-        ctx2d.fillStyle = proj.color;
-        ctx2d.strokeStyle = PALETTE.outline;
-        ctx2d.lineWidth = 2;
-        ctx2d.beginPath();
-        ctx2d.arc(pos.x, pos.y, proj.radius, 0, Math.PI * 2);
-        ctx2d.fill();
-        ctx2d.stroke();
+        drawPixelSprite(
+          ctx2d,
+          getTintedSprite(vfx.projOrbGeneric, proj.color),
+          pos.x,
+          pos.y,
+          Math.max(1.2, (proj.radius * 2) / 14)
+        );
       }
-
-      ctx2d.restore();
     }
   }
 
   /**
    * Layer 4: Renders orbiting weapons around the player (Arcane Orb, Orbiting Blades,
-   * Chain Flail, Protective Ward, Eclipse Singularity, Whirlwind Tempest).
+   * Chain Flail, Protective Ward, Eclipse Singularity, Whirlwind Tempest) as 16x16 sprites.
    */
   public renderOrbitals(
     state: AbilityRenderState,
@@ -615,6 +439,7 @@ export class AbilityRenderer {
     sprites: SpriteAtlas
   ): void {
     const pScreen = worldToScreen(playerX, playerY);
+    const vfx = sprites.vfx;
 
     for (let i = 0; i < state.orbiters.length; i++) {
       const orb = state.orbiters[i];
@@ -624,114 +449,59 @@ export class AbilityRenderer {
         const iy = playerY + Math.sin(a) * orb.orbitRadius;
         const pos = worldToScreen(ix, iy);
 
-        ctx2d.save();
         if (orb.visualKind === 'flail') {
-          ctx2d.strokeStyle = PALETTE.outline;
-          ctx2d.lineWidth = 3;
-          ctx2d.setLineDash([4, 4]);
-          ctx2d.beginPath();
-          ctx2d.moveTo(pScreen.x, pScreen.y);
-          ctx2d.lineTo(pos.x, pos.y);
-          ctx2d.stroke();
-          ctx2d.setLineDash([]);
-
-          ctx2d.fillStyle = PALETTE.slateLight;
-          ctx2d.strokeStyle = PALETTE.outline;
-          ctx2d.lineWidth = 2;
-          ctx2d.beginPath();
-          ctx2d.arc(pos.x, pos.y, orb.itemRadius * 0.72, 0, Math.PI * 2);
-          ctx2d.fill();
-          ctx2d.stroke();
-
-          ctx2d.fillStyle = PALETTE.cream;
-          ctx2d.beginPath();
-          ctx2d.arc(pos.x - 3, pos.y - 3, 3.5, 0, Math.PI * 2);
-          ctx2d.fill();
+          drawPixelSegment(ctx2d, vfx.chainLink, pScreen.x, pScreen.y, pos.x, pos.y, 10, undefined, 0.9, 14);
+          drawRotatedPixelSprite(
+            ctx2d,
+            vfx.orbitalFlail,
+            pos.x,
+            pos.y,
+            a * 2,
+            Math.max(1.5, (orb.itemRadius * 1.6) / 16)
+          );
         } else if (orb.visualKind === 'blade' || orb.visualKind === 'greatsword') {
           const isGreat = orb.visualKind === 'greatsword';
-          const len = isGreat ? 32 : 22;
-          const wid = isGreat ? 10 : 7;
-          ctx2d.translate(pos.x, pos.y);
-          ctx2d.rotate(a + Math.PI / 2);
-
-          ctx2d.fillStyle = orb.color;
-          ctx2d.strokeStyle = PALETTE.outline;
-          ctx2d.lineWidth = 2;
-          ctx2d.beginPath();
-          ctx2d.moveTo(len * 0.65, 0);
-          ctx2d.lineTo(-len * 0.35, -wid * 0.5);
-          ctx2d.lineTo(-len * 0.55, 0);
-          ctx2d.lineTo(-len * 0.35, wid * 0.5);
-          ctx2d.closePath();
-          ctx2d.fill();
-          ctx2d.stroke();
-
-          ctx2d.fillStyle = PALETTE.cream;
-          ctx2d.fillRect(-len * 0.2, -1.5, len * 0.65, 3);
+          drawRotatedPixelSprite(
+            ctx2d,
+            isGreat ? vfx.orbitalGreatsword : vfx.orbitalBlade,
+            pos.x,
+            pos.y,
+            a + Math.PI / 2,
+            isGreat ? 2.2 : 1.7
+          );
         } else if (orb.visualKind === 'ward') {
-          ctx2d.fillStyle = 'rgba(252, 244, 210, 0.35)';
-          ctx2d.beginPath();
-          ctx2d.arc(pos.x, pos.y, orb.itemRadius * 1.15, 0, Math.PI * 2);
-          ctx2d.fill();
-
-          ctx2d.fillStyle = PALETTE.butterLight;
-          ctx2d.strokeStyle = PALETTE.outline;
-          ctx2d.lineWidth = 2;
-          ctx2d.beginPath();
-          ctx2d.arc(pos.x, pos.y, orb.itemRadius * 0.72, 0, Math.PI * 2);
-          ctx2d.fill();
-          ctx2d.stroke();
-
-          ctx2d.fillStyle = PALETTE.mint;
-          ctx2d.beginPath();
-          ctx2d.arc(pos.x, pos.y, orb.itemRadius * 0.35, 0, Math.PI * 2);
-          ctx2d.fill();
+          drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, orb.itemRadius * 1.15, PALETTE.butterLight, 0.32);
+          drawPixelSprite(
+            ctx2d,
+            vfx.orbitalWard,
+            pos.x,
+            pos.y,
+            Math.max(1.5, (orb.itemRadius * 1.6) / 16)
+          );
         } else {
           if (orb.visualKind === 'singularity') {
-            ctx2d.fillStyle = 'rgba(157, 136, 196, 0.35)';
-            ctx2d.beginPath();
-            ctx2d.arc(pos.x, pos.y, orb.itemRadius * 1.2, 0, Math.PI * 2);
-            ctx2d.fill();
-          }
-          if (orb.spriteId) {
-            this.drawRotatedSprite(
+            drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, orb.itemRadius * 1.2, PALETTE.lavender, 0.35);
+            drawRotatedPixelSprite(ctx2d, vfx.orbitalSingularity, pos.x, pos.y, a * 2, 2.4);
+          } else if (orb.spriteId) {
+            drawRotatedPixelSprite(
               ctx2d,
               sprites.projectiles[orb.spriteId],
               pos.x,
               pos.y,
               a * 2,
-              orb.visualKind === 'singularity' ? 2.5 : 2.1
+              2.1
             );
           } else {
-            ctx2d.fillStyle = orb.color;
-            ctx2d.strokeStyle = PALETTE.outline;
-            ctx2d.lineWidth = 2;
-            ctx2d.beginPath();
-            ctx2d.arc(pos.x, pos.y, orb.itemRadius * 0.7, 0, Math.PI * 2);
-            ctx2d.fill();
-            ctx2d.stroke();
+            drawPixelSprite(
+              ctx2d,
+              getTintedSprite(vfx.projOrbGeneric, orb.color),
+              pos.x,
+              pos.y,
+              Math.max(1.4, (orb.itemRadius * 1.5) / 16)
+            );
           }
         }
-        ctx2d.restore();
       }
     }
-  }
-
-  private drawRotatedSprite(
-    ctx2d: CanvasRenderingContext2D,
-    sprite: HTMLCanvasElement,
-    x: number,
-    y: number,
-    angle: number,
-    scale: number
-  ): void {
-    const w = sprite.width * scale;
-    const h = sprite.height * scale;
-    ctx2d.save();
-    ctx2d.imageSmoothingEnabled = false;
-    ctx2d.translate(Math.round(x), Math.round(y));
-    ctx2d.rotate(angle);
-    ctx2d.drawImage(sprite, Math.round(-w / 2), Math.round(-h / 2), w, h);
-    ctx2d.restore();
   }
 }

@@ -1,0 +1,1202 @@
+import { bakeMatrix, bakeMirrored } from './spriteCache';
+
+/**
+ * Unified 16x16 pixel-art VFX, companion, orbital, beam, slash, zone, telegraph,
+ * particle, decal, status, and HUD sprite atlas.
+ *
+ * Symmetrical sprites use compact 8x16 half-grids via `bakeMirrored(..., 8)`.
+ * White (`w`) silhouettes are tintable on demand via `getTintedSprite()`.
+ */
+
+export interface VfxSpriteAtlas {
+  // Companions
+  turretBase: HTMLCanvasElement;
+  turretArtillery: HTMLCanvasElement;
+  turretBarrel: HTMLCanvasElement;
+  turretBarrelDual: HTMLCanvasElement;
+  totemMint: HTMLCanvasElement;
+  totemAegis: HTMLCanvasElement;
+
+  // Orbitals & Special Projectiles
+  orbitalFlail: HTMLCanvasElement;
+  orbitalBlade: HTMLCanvasElement;
+  orbitalGreatsword: HTMLCanvasElement;
+  orbitalWard: HTMLCanvasElement;
+  orbitalSingularity: HTMLCanvasElement;
+  projWindBlade: HTMLCanvasElement;
+  projDashSlash: HTMLCanvasElement;
+  projFirestormHalo: HTMLCanvasElement;
+  projOrbGeneric: HTMLCanvasElement;
+  earthSpike: HTMLCanvasElement;
+
+  // Beams, Chains, Slashes, Trails
+  beamBody: HTMLCanvasElement;
+  beamCore: HTMLCanvasElement;
+  tetherSegment: HTMLCanvasElement;
+  lightningSegment: HTMLCanvasElement;
+  chainLink: HTMLCanvasElement;
+  trailSegment: HTMLCanvasElement;
+  slashArc: HTMLCanvasElement;
+
+  // Ground Zones, Novas, Telegraphs & Shields
+  zoneFill: HTMLCanvasElement;
+  zoneRingDashed: HTMLCanvasElement;
+  zoneRingSolid: HTMLCanvasElement;
+  zoneVortex: HTMLCanvasElement;
+  novaRing: HTMLCanvasElement;
+  telegraphLane: HTMLCanvasElement;
+  telegraphChevron: HTMLCanvasElement;
+  telegraphCone: HTMLCanvasElement;
+  telegraphRotArrow: HTMLCanvasElement;
+  shieldBubble: HTMLCanvasElement;
+  pickupGlow: HTMLCanvasElement;
+  ghostHalo: HTMLCanvasElement;
+
+  // Status Overlays
+  statusFrost: HTMLCanvasElement;
+  statusStun: HTMLCanvasElement;
+  statusTaunt: HTMLCanvasElement;
+  statusElite: HTMLCanvasElement;
+  statusWindup: HTMLCanvasElement;
+
+  // Particles, Trails & Ground Decals
+  particleSpark: HTMLCanvasElement;
+  particleDebris: HTMLCanvasElement;
+  particlePuff: [HTMLCanvasElement, HTMLCanvasElement];
+  particleTrail: [HTMLCanvasElement, HTMLCanvasElement];
+  particleRing: HTMLCanvasElement;
+  decalScorch: HTMLCanvasElement;
+  decalFrosting: HTMLCanvasElement;
+
+  // Canvas HUD & Input Indicators
+  pointerArrow: HTMLCanvasElement;
+  reviveCross: HTMLCanvasElement;
+  upgradeScroll: HTMLCanvasElement;
+  reticle: HTMLCanvasElement;
+  joystickRing: HTMLCanvasElement;
+  joystickKnob: HTMLCanvasElement;
+}
+
+// ============================================================================
+// 1. COMPANIONS (16x16)
+// ============================================================================
+
+const TURRET_BASE_HALF = [
+  '................',
+  '................',
+  '.....kkk',
+  '...kkggg',
+  '..kggnng',
+  '..kggngg',
+  '.kggkggk',
+  '.kggkcck',
+  '.kggkcck',
+  '.kggkggk',
+  '..kggGGg',
+  '..kGGGGg',
+  '...kkGGk',
+  '.....kkk',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const TURRET_ARTILLERY_HALF = [
+  '................',
+  '....kkkk',
+  '..kkMMMm',
+  '.kMMnnMM',
+  '.kMmnnMM',
+  'kMMkMMkM',
+  'kMMkyykM',
+  'kMMkyykM',
+  'kMMkMMkM',
+  'kMMkMMkM',
+  '.kMMMMMM',
+  '.kMttttM',
+  '..kkttkk',
+  '....kkkk',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const TURRET_BARREL = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '......kkkkkkkk..',
+  '......kcccccckk.',
+  '......kwwwwwwck.',
+  '......kCCCCCCck.',
+  '......kcccccckk.',
+  '......kkkkkkkk..',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const TURRET_BARREL_DUAL = [
+  '................',
+  '................',
+  '................',
+  '......kkkkkkkkk.',
+  '......kwwwwwwwk.',
+  '......kCCCCCCck.',
+  '......kkkkkkkkk.',
+  '................',
+  '................',
+  '......kkkkkkkkk.',
+  '......kwwwwwwwk.',
+  '......kCCCCCCck.',
+  '......kkkkkkkkk.',
+  '................',
+  '................',
+  '................',
+];
+
+const TOTEM_MINT_HALF = [
+  '......kk',
+  '.....kYk',
+  '...kkYYY',
+  '..kYYYYY',
+  '..kkkkkk',
+  '...kmmwm',
+  '...kmnww',
+  '...kmmww',
+  '...kmmww',
+  '...kmnww',
+  '...kmmwm',
+  '...kMMmM',
+  '..kkYYYY',
+  '..kYYYYY',
+  '...kkkkk',
+  '........',
+];
+
+const TOTEM_AEGIS_HALF = [
+  '......kk',
+  '.....kYk',
+  '...kkYYY',
+  '..kYYYYY',
+  '..kkkkkk',
+  '...kyywy',
+  '...kyzww',
+  '...kyyww',
+  '...kyyww',
+  '...kyzww',
+  '...kyywy',
+  '...kYYyY',
+  '..kkYYYY',
+  '..kYYYYY',
+  '...kkkkk',
+  '........',
+];
+
+// ============================================================================
+// 2. ORBITALS & SPECIAL PROJECTILES (16x16)
+// ============================================================================
+
+const ORBITAL_FLAIL_HALF = [
+  '.......k',
+  '......kS',
+  '....k.kS',
+  '...kSkSS',
+  '..kkSSSS',
+  '...kSwwS',
+  'kk.kSwSS',
+  'kSSkSSSS',
+  'kSSkSSSS',
+  'kk.kSSss',
+  '...kSsss',
+  '..kkssss',
+  '...kSkss',
+  '....k.ks',
+  '......ks',
+  '.......k',
+];
+
+const ORBITAL_BLADE = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '........kk......',
+  '......kkwwkk....',
+  '....kkwwiiwwkk..',
+  '..kkbbwwwwwwwwk.',
+  '..kkbbwwwwwwwwk.',
+  '....kkbbiibbkk..',
+  '......kkbbkk....',
+  '........kk......',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const ORBITAL_GREATSWORD = [
+  '................',
+  '................',
+  '..........kk....',
+  '........kkwwkk..',
+  '......kkwwiiwwk.',
+  '....kkbbwwwwwwwk',
+  '..kkbbwwwwwwwwww',
+  '.kbbwwwwwwwwwwww',
+  '.kbbwwwwwwwwwwww',
+  '..kkbbiiiiiiwwwk',
+  '....kkbbbbbbwwk.',
+  '......kkbbbbkk..',
+  '........kkbk....',
+  '..........kk....',
+  '................',
+  '................',
+];
+
+const ORBITAL_WARD_HALF = [
+  '................',
+  '................',
+  '.....kkk',
+  '...kkyzz',
+  '..kyzzww',
+  '.kyzwwmm',
+  '.kyzwmnn',
+  '.kyzwmnw',
+  '.kyzwmnw',
+  '.kyzwmnn',
+  '.kyzwwmm',
+  '..kyzzyy',
+  '...kkyyy',
+  '.....kkk',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const ORBITAL_SINGULARITY_HALF = [
+  '................',
+  '.....kkk',
+  '...kkllv',
+  '..kllvvL',
+  '.klvvLLk',
+  '.klvLkkv',
+  '.klLkkww',
+  '.klLkkww',
+  '.klLkkww',
+  '.klLkkww',
+  '.klvLkkv',
+  '.klvvLLk',
+  '..kllvvL',
+  '...kkllv',
+  '.....kkk',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const PROJ_WIND_BLADE = [
+  '................',
+  '......kk........',
+  '......kmnk......',
+  '.......kmnk.....',
+  '........kmwk....',
+  '.........kmwk...',
+  '.........kmnwk..',
+  '..........kmnwk.',
+  '..........kmnwk.',
+  '.........kmnwk..',
+  '.........kmwk...',
+  '........kmwk....',
+  '.......kmnk.....',
+  '......kmnk......',
+  '......kk........',
+  '................',
+];
+
+const PROJ_DASH_SLASH = [
+  '................',
+  '................',
+  '................',
+  '.....kkkkkk.....',
+  '...kkwwwwwwkk...',
+  '..kwwmmmmmmwwk..',
+  '.kwmmwwwwwwmmwk.',
+  '.kmmwwwwwwwwmmk.',
+  '.kmmwwwwwwwwmmk.',
+  '.kwmmwwwwwwmmwk.',
+  '..kwwmmmmmmwwk..',
+  '...kkwwwwwwkk...',
+  '.....kkkkkk.....',
+  '................',
+  '................',
+  '................',
+];
+
+const PROJ_FIRESTORM_HALO_HALF = [
+  '....kkkk',
+  '..kkrryy',
+  '.krryy..',
+  '.kry....',
+  'kry.....',
+  'kry.....',
+  'kry.....',
+  'kry.....',
+  'kry.....',
+  'kry.....',
+  'kry.....',
+  'kry.....',
+  '.kry....',
+  '.krryy..',
+  '..kkrryy',
+  '....kkkk',
+];
+
+const PROJ_ORB_GENERIC_HALF = [
+  '................',
+  '................',
+  '.....kkk',
+  '...kkwww',
+  '..kwwwww',
+  '..kwwwww',
+  '.kwwwwww',
+  '.kwwwwww',
+  '.kwwwwww',
+  '.kwwwwww',
+  '..kwwwww',
+  '..kwwwww',
+  '...kkwww',
+  '.....kkk',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const EARTH_SPIKE_HALF = [
+  '.......k',
+  '......kw',
+  '......kw',
+  '.....kww',
+  '.....kww',
+  '....kwww',
+  '....kwww',
+  '...kwwww',
+  '...kwwww',
+  '..kwwwww',
+  '..kwwwww',
+  '.kwwwwww',
+  '.kwwwwww',
+  'kwwwwwww',
+  'kkkkkkkk',
+  '........',
+];
+
+// ============================================================================
+// 3. BEAMS, CHAINS, SLASHES, TRAILS (16x16)
+// ============================================================================
+
+const BEAM_BODY = [
+  '................',
+  '................',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  '................',
+  '................',
+];
+
+const BEAM_CORE = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const TETHER_SEGMENT = [
+  '................',
+  'kkkkkkkkkkkkkkkk',
+  'mmmmmmcccooooooo',
+  'mmmnnncccoooorro',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmnwwwwwwwwwwroo',
+  'mmmnnncccoooorro',
+  'mmmmmmcccooooooo',
+  'kkkkkkkkkkkkkkkk',
+  '................',
+];
+
+const LIGHTNING_SEGMENT = [
+  '................',
+  '................',
+  '................',
+  '....kkk.........',
+  '...kwwwk........',
+  '..kwwwwwk...kkk.',
+  'kkww...wwkkkwwwk',
+  'www.....wwwwww..',
+  'kk.......kwww...',
+  '..........kwwkk.',
+  '...........kwwwk',
+  '............kkk.',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const CHAIN_LINK = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '..kkkkk..kkkkk..',
+  '.kScccSkkScccSk.',
+  '.kSkkkSwwSkkkSk.',
+  '.kSkkkSwwSkkkSk.',
+  '.kScccSkkScccSk.',
+  '..kkkkk..kkkkk..',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const TRAIL_SEGMENT = [
+  '................',
+  '................',
+  '................',
+  '..w..w..w..w..w.',
+  '.wwwwwwwwwwwwww.',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  '.wwwwwwwwwwwwww.',
+  '..w..w..w..w..w.',
+  '................',
+  '................',
+  '................',
+];
+
+const SLASH_ARC = [
+  '................',
+  '.....kkk........',
+  '......kwwk......',
+  '.......kwwwk....',
+  '........kwwwk...',
+  '.........kwwwk..',
+  '..........kwwwk.',
+  '..........kwwwwk',
+  '..........kwwwwk',
+  '..........kwwwk.',
+  '.........kwwwk..',
+  '........kwwwk...',
+  '.......kwwwk....',
+  '......kwwk......',
+  '.....kkk........',
+  '................',
+];
+
+// ============================================================================
+// 4. GROUND ZONES, NOVAS, TELEGRAPHS & SHIELDS (16x16)
+// ============================================================================
+
+const ZONE_FILL_HALF = [
+  '.....www',
+  '...wwwww',
+  '..wwwwww',
+  '.wwwwwww',
+  '.wwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  '.wwwwwww',
+  '.wwwwwww',
+  '..wwwwww',
+  '...wwwww',
+  '.....www',
+];
+
+const ZONE_RING_DASHED_HALF = [
+  '.....ww.',
+  '...ww...',
+  '..w.....',
+  '.w......',
+  '........',
+  'w.......',
+  'w.......',
+  '........',
+  '........',
+  'w.......',
+  'w.......',
+  '........',
+  '.w......',
+  '..w.....',
+  '...ww...',
+  '.....ww.',
+];
+
+const ZONE_RING_SOLID_HALF = [
+  '.....www',
+  '...ww...',
+  '..w.....',
+  '.w......',
+  '.w......',
+  'w.......',
+  'w.......',
+  'w.......',
+  'w.......',
+  'w.......',
+  'w.......',
+  '.w......',
+  '.w......',
+  '..w.....',
+  '...ww...',
+  '.....www',
+];
+
+const ZONE_VORTEX = [
+  '....wwwwww......',
+  '..ww......ww....',
+  '.w..........w...',
+  'w....wwww....w..',
+  'w..ww....w......',
+  'w.w.............',
+  'w.w.............',
+  'w...............',
+  '...............w',
+  '.............w.w',
+  '.............w.w',
+  '......w....ww..w',
+  '..w....wwww....w',
+  '...w..........w.',
+  '....ww......ww..',
+  '......wwwwww....',
+];
+
+const NOVA_RING_HALF = [
+  '....wwww',
+  '..wwwwww',
+  '.www....',
+  '.ww.....',
+  'ww......',
+  'ww......',
+  'ww......',
+  'ww......',
+  'ww......',
+  'ww......',
+  'ww......',
+  'ww......',
+  '.ww.....',
+  '.www....',
+  '..wwwwww',
+  '....wwww',
+];
+
+const TELEGRAPH_LANE = [
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+];
+
+const TELEGRAPH_CHEVRON = [
+  '................',
+  '................',
+  '....ww..........',
+  '.....ww.........',
+  '......ww........',
+  '.......ww.......',
+  '........ww......',
+  '.........ww.....',
+  '.........ww.....',
+  '........ww......',
+  '.......ww.......',
+  '......ww........',
+  '.....ww.........',
+  '....ww..........',
+  '................',
+  '................',
+];
+
+const TELEGRAPH_CONE = [
+  '................',
+  '............wwww',
+  '..........wwwwww',
+  '........wwwwwwww',
+  '......wwwwwwwwww',
+  '....wwwwwwwwwwww',
+  '..wwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwww',
+  '..wwwwwwwwwwwwww',
+  '....wwwwwwwwwwww',
+  '......wwwwwwwwww',
+  '........wwwwwwww',
+  '..........wwwwww',
+  '............wwww',
+  '................',
+];
+
+const TELEGRAPH_ROT_ARROW = [
+  '................',
+  '.....kkkkk......',
+  '...kkwwwwwkk....',
+  '..kwwkkkkkwwk...',
+  '.kwwk.....kwwk..',
+  '.kwk.......kwwk.',
+  '.kwk......kkwwwk',
+  '.kk.......kwwwwk',
+  '...........kwwk.',
+  '............kk..',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const SHIELD_BUBBLE_HALF = [
+  '.....ccc',
+  '...cciii',
+  '..ciww..',
+  '.ciw....',
+  '.ci.....',
+  'ci......',
+  'ci......',
+  'ci......',
+  'ci......',
+  'ci......',
+  'ci......',
+  '.ci.....',
+  '.ci.....',
+  '..cii...',
+  '...cciii',
+  '.....ccc',
+];
+
+const PICKUP_GLOW_HALF = [
+  '.......w',
+  '.......w',
+  '......ww',
+  '...w..ww',
+  '....wwww',
+  '.....www',
+  '..wwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  '..wwwwww',
+  '.....www',
+  '....wwww',
+  '...w..ww',
+  '......ww',
+  '.......w',
+  '.......w',
+];
+
+const GHOST_HALO_HALF = [
+  '.....vvv',
+  '...vvwww',
+  '..vwwwww',
+  '.vwwwwww',
+  '.vwwwwww',
+  'vwwwwwww',
+  'vwwwwwww',
+  'vwwwwwww',
+  'vwwwwwww',
+  'vwwwwwww',
+  'vwwwwwww',
+  '.vwwwwww',
+  '.vwwwwww',
+  '..vwwwww',
+  '...vvwww',
+  '.....vvv',
+];
+
+// ============================================================================
+// 5. STATUS OVERLAYS (16x16)
+// ============================================================================
+
+const STATUS_FROST_HALF = [
+  '.......i',
+  '....i..i',
+  '.....iii',
+  '..i...iw',
+  '...i.iww',
+  '..i.iww.',
+  '...iww..',
+  'iiiww...',
+  'iiiww...',
+  '...iww..',
+  '..i.iww.',
+  '...i.iww',
+  '..i...iw',
+  '.....iii',
+  '....i..i',
+  '.......i',
+];
+
+const STATUS_STUN_HALF = [
+  '................',
+  '................',
+  '................',
+  '......ky',
+  '....k.ky',
+  '..kkyyk.',
+  '.kywyy..',
+  '..kky...',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+].map((r) => r.slice(0, 8));
+
+const STATUS_TAUNT_HALF = [
+  '................',
+  '......kk',
+  '.....krr',
+  '.....krw',
+  '.....krr',
+  '.....krr',
+  '.....krr',
+  '......kr',
+  '......kk',
+  '........',
+  '......kk',
+  '.....krr',
+  '......kk',
+  '........',
+  '........',
+  '........',
+].map((r) => r.slice(0, 8));
+
+const STATUS_ELITE_HALF = [
+  '.....yyy',
+  '...yy..y',
+  '..y.....',
+  '.y......',
+  '.y......',
+  'y.......',
+  'y.......',
+  'y.......',
+  'y.......',
+  'y.......',
+  'y.......',
+  '.y......',
+  '.y......',
+  '..y.....',
+  '...yy...',
+  '.....yyy',
+];
+
+const STATUS_WINDUP_HALF = [
+  '.....www',
+  '...ww...',
+  '..w.....',
+  '.w......',
+  '........',
+  'w.......',
+  'w.......',
+  'w.......',
+  'w.......',
+  'w.......',
+  'w.......',
+  '........',
+  '.w......',
+  '..w.....',
+  '...ww...',
+  '.....www',
+];
+
+// ============================================================================
+// 6. PARTICLES, TRAILS & GROUND DECALS (16x16)
+// ============================================================================
+
+const PARTICLE_SPARK_HALF = [
+  '.......w',
+  '.......w',
+  '......ww',
+  '......ww',
+  '.....www',
+  '....wwww',
+  '..wwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  '..wwwwww',
+  '....wwww',
+  '.....www',
+  '......ww',
+  '......ww',
+  '.......w',
+  '.......w',
+];
+
+const PARTICLE_DEBRIS_HALF = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '.....kkk',
+  '....kwww',
+  '...kwwww',
+  '...kwwww',
+  '...kwwww',
+  '...kwwww',
+  '....kwww',
+  '.....kkk',
+  '................',
+  '................',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const PARTICLE_PUFF_0_HALF = [
+  '................',
+  '................',
+  '.....www',
+  '...wwwww',
+  '..wwwwww',
+  '.wwwwwww',
+  '.wwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  '.wwwwwww',
+  '.wwwwwww',
+  '..wwwwww',
+  '...wwwww',
+  '.....www',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const PARTICLE_PUFF_1_HALF = [
+  '................',
+  '.....w..',
+  '...ww.ww',
+  '..w..w..',
+  '.w......',
+  '..w..ww.',
+  '....w...',
+  '.w......',
+  '.w......',
+  '....w...',
+  '..w..ww.',
+  '.w......',
+  '..w..w..',
+  '...ww.ww',
+  '.....w..',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const PARTICLE_TRAIL_0_HALF = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '......ww',
+  '.....www',
+  '....wwww',
+  '....wwww',
+  '....wwww',
+  '....wwww',
+  '.....www',
+  '......ww',
+  '................',
+  '................',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const PARTICLE_TRAIL_1_HALF = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '......ww',
+  '.....www',
+  '.....www',
+  '.....www',
+  '.....www',
+  '......ww',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const DECAL_SCORCH_HALF = [
+  '................',
+  '.....k..',
+  '...kk.kk',
+  '..kttttt',
+  '.kttdddt',
+  '.ktddddd',
+  'ktddkkdd',
+  'ktdkkkdd',
+  'ktdkkkdd',
+  'ktddkkdd',
+  '.ktddddd',
+  '.kttdddt',
+  '..kttttt',
+  '...kk.kk',
+  '.....k..',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const DECAL_FROSTING_HALF = [
+  '................',
+  '....ww..',
+  '...wwww.',
+  '.w.wwwww',
+  '..wwwwww',
+  '.wwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  'wwwwwwww',
+  '.wwwwwww',
+  '..wwwwww',
+  '.w.wwwww',
+  '...wwww.',
+  '....ww..',
+  '................',
+].map((r) => r.slice(0, 8));
+
+// ============================================================================
+// 7. CANVAS HUD & INPUT INDICATORS (16x16)
+// ============================================================================
+
+const POINTER_ARROW = [
+  '................',
+  '................',
+  '....kk..........',
+  '....kwwk........',
+  '.....kwwwk......',
+  '.....kwwwwkk....',
+  '......kwwwwwkk..',
+  '......kwwwwwwwk.',
+  '......kwwwwwwwk.',
+  '......kwwwwwkk..',
+  '.....kwwwwkk....',
+  '.....kwwwk......',
+  '....kwwk........',
+  '....kk..........',
+  '................',
+  '................',
+];
+
+const REVIVE_CROSS_HALF = [
+  '................',
+  '.....kkk',
+  '...kkccc',
+  '..kccccr',
+  '.kcccccr',
+  '.kcccccr',
+  '.kccrrrr',
+  '.kccrrrr',
+  '.kccrrrr',
+  '.kccrrrr',
+  '.kcccccr',
+  '.kcccccr',
+  '..kccccr',
+  '...kkccc',
+  '.....kkk',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const UPGRADE_SCROLL_HALF = [
+  '................',
+  '..kkkkkk',
+  '.kyyyyyy',
+  '.kyyyyyy',
+  '.kcccccc',
+  '.kcccccL',
+  '.kccccLL',
+  '.kcccLLL',
+  '.kccLLLL',
+  '.kccccLL',
+  '.kccccLL',
+  '.kccccLL',
+  '.kcccccc',
+  '..kkkkkk',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+const RETICLE_HALF = [
+  '.......k',
+  '.......l',
+  '.....kkl',
+  '...kk..l',
+  '..k....k',
+  '.k......',
+  '.k......',
+  'klllk...',
+  'klllk...',
+  '.k......',
+  '.k......',
+  '..k....k',
+  '...kk..l',
+  '.....kkl',
+  '.......l',
+  '.......k',
+];
+
+const JOYSTICK_RING_HALF = [
+  '....kkkk',
+  '..kkcccc',
+  '.kcc....',
+  '.kc.....',
+  'kc......',
+  'kc......',
+  'kc......',
+  'kc......',
+  'kc......',
+  'kc......',
+  'kc......',
+  'kc......',
+  '.kc.....',
+  '.kcc....',
+  '..kkcccc',
+  '....kkkk',
+];
+
+const JOYSTICK_KNOB_HALF = [
+  '................',
+  '................',
+  '.....kkk',
+  '...kklll',
+  '..kllvvv',
+  '..klvvww',
+  '.kllvwww',
+  '.kllvwww',
+  '.kllvwww',
+  '.kllvwww',
+  '..kllvvl',
+  '..kllLLl',
+  '...kkLLl',
+  '.....kkk',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
+export function bakeVfxSprites(): VfxSpriteAtlas {
+  return {
+    turretBase: bakeMirrored(TURRET_BASE_HALF, 8),
+    turretArtillery: bakeMirrored(TURRET_ARTILLERY_HALF, 8),
+    turretBarrel: bakeMatrix(TURRET_BARREL),
+    turretBarrelDual: bakeMatrix(TURRET_BARREL_DUAL),
+    totemMint: bakeMirrored(TOTEM_MINT_HALF, 8),
+    totemAegis: bakeMirrored(TOTEM_AEGIS_HALF, 8),
+
+    orbitalFlail: bakeMirrored(ORBITAL_FLAIL_HALF, 8),
+    orbitalBlade: bakeMatrix(ORBITAL_BLADE),
+    orbitalGreatsword: bakeMatrix(ORBITAL_GREATSWORD),
+    orbitalWard: bakeMirrored(ORBITAL_WARD_HALF, 8),
+    orbitalSingularity: bakeMirrored(ORBITAL_SINGULARITY_HALF, 8),
+    projWindBlade: bakeMatrix(PROJ_WIND_BLADE),
+    projDashSlash: bakeMatrix(PROJ_DASH_SLASH),
+    projFirestormHalo: bakeMirrored(PROJ_FIRESTORM_HALO_HALF, 8),
+    projOrbGeneric: bakeMirrored(PROJ_ORB_GENERIC_HALF, 8),
+    earthSpike: bakeMirrored(EARTH_SPIKE_HALF, 8),
+
+    beamBody: bakeMatrix(BEAM_BODY),
+    beamCore: bakeMatrix(BEAM_CORE),
+    tetherSegment: bakeMatrix(TETHER_SEGMENT),
+    lightningSegment: bakeMatrix(LIGHTNING_SEGMENT),
+    chainLink: bakeMatrix(CHAIN_LINK),
+    trailSegment: bakeMatrix(TRAIL_SEGMENT),
+    slashArc: bakeMatrix(SLASH_ARC),
+
+    zoneFill: bakeMirrored(ZONE_FILL_HALF, 8),
+    zoneRingDashed: bakeMirrored(ZONE_RING_DASHED_HALF, 8),
+    zoneRingSolid: bakeMirrored(ZONE_RING_SOLID_HALF, 8),
+    zoneVortex: bakeMatrix(ZONE_VORTEX),
+    novaRing: bakeMirrored(NOVA_RING_HALF, 8),
+    telegraphLane: bakeMatrix(TELEGRAPH_LANE),
+    telegraphChevron: bakeMatrix(TELEGRAPH_CHEVRON),
+    telegraphCone: bakeMatrix(TELEGRAPH_CONE),
+    telegraphRotArrow: bakeMatrix(TELEGRAPH_ROT_ARROW),
+    shieldBubble: bakeMirrored(SHIELD_BUBBLE_HALF, 8),
+    pickupGlow: bakeMirrored(PICKUP_GLOW_HALF, 8),
+    ghostHalo: bakeMirrored(GHOST_HALO_HALF, 8),
+
+    statusFrost: bakeMirrored(STATUS_FROST_HALF, 8),
+    statusStun: bakeMirrored(STATUS_STUN_HALF, 8),
+    statusTaunt: bakeMirrored(STATUS_TAUNT_HALF, 8),
+    statusElite: bakeMirrored(STATUS_ELITE_HALF, 8),
+    statusWindup: bakeMirrored(STATUS_WINDUP_HALF, 8),
+
+    particleSpark: bakeMirrored(PARTICLE_SPARK_HALF, 8),
+    particleDebris: bakeMirrored(PARTICLE_DEBRIS_HALF, 8),
+    particlePuff: [
+      bakeMirrored(PARTICLE_PUFF_0_HALF, 8),
+      bakeMirrored(PARTICLE_PUFF_1_HALF, 8),
+    ],
+    particleTrail: [
+      bakeMirrored(PARTICLE_TRAIL_0_HALF, 8),
+      bakeMirrored(PARTICLE_TRAIL_1_HALF, 8),
+    ],
+    particleRing: bakeMirrored(NOVA_RING_HALF, 8),
+    decalScorch: bakeMirrored(DECAL_SCORCH_HALF, 8),
+    decalFrosting: bakeMirrored(DECAL_FROSTING_HALF, 8),
+
+    pointerArrow: bakeMatrix(POINTER_ARROW),
+    reviveCross: bakeMirrored(REVIVE_CROSS_HALF, 8),
+    upgradeScroll: bakeMirrored(UPGRADE_SCROLL_HALF, 8),
+    reticle: bakeMirrored(RETICLE_HALF, 8),
+    joystickRing: bakeMirrored(JOYSTICK_RING_HALF, 8),
+    joystickKnob: bakeMirrored(JOYSTICK_KNOB_HALF, 8),
+  };
+}

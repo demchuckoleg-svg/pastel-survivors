@@ -10,7 +10,23 @@ import type {
   ProjectileSpriteId,
   SynergyIconId,
 } from '@shared/data/types';
-import { PALETTE, PIXEL_CHARS } from './palette';
+import { PALETTE } from './palette';
+import {
+  bakeMatrix,
+  bakeMirrored,
+  drawPixelSegment,
+  drawPixelShadow,
+  drawPixelSprite,
+  drawRotatedPixelSprite,
+  drawTintedPixelRing,
+  getFlashSprite,
+  getSpriteDataUrl,
+  getTintedSprite,
+  mirrorHorizontal,
+  type ShadowSize,
+} from './spriteCache';
+import { bakeHeroes32, type HeroSpriteFrames } from './heroSprites';
+import { bakeVfxSprites, type VfxSpriteAtlas } from './vfxSprites';
 
 export type {
   AbilityIconId,
@@ -19,435 +35,74 @@ export type {
   EnemySpriteId,
   GroundSpriteId,
   HeroId,
+  HeroSpriteFrames,
   IconId,
   PickupSpriteId,
   ProjectileSpriteId,
+  ShadowSize,
   SynergyIconId,
+  VfxSpriteAtlas,
 };
 
+export {
+  drawPixelSegment,
+  drawPixelShadow,
+  drawPixelSprite,
+  drawRotatedPixelSprite,
+  drawTintedPixelRing,
+  getFlashSprite,
+  getSpriteDataUrl,
+  getTintedSprite,
+  mirrorHorizontal,
+};
+
+export type BossSpriteFrames = [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
+
 export interface SpriteAtlas {
-  heroes: Record<HeroId, [HTMLCanvasElement, HTMLCanvasElement]>;
+  /** 32x32 playable heroes: [idle, walk, attack] */
+  heroes: Record<HeroId, HeroSpriteFrames>;
+  /** 16x16 regular mobs (variant 0 fallback): [walk0, walk1] */
   enemies: Record<EnemySpriteId, [HTMLCanvasElement, HTMLCanvasElement]>;
-  bosses: Record<BossId, [HTMLCanvasElement, HTMLCanvasElement]>;
+  /** 16x16 regular mobs in 4 cohesive pastel variants (strawberry, mint, blueberry, lavender) */
+  enemyVariants: Record<EnemySpriteId, Array<[HTMLCanvasElement, HTMLCanvasElement]>>;
+  /** 32x32 bosses: [idle, walk, attack] */
+  bosses: Record<BossId, BossSpriteFrames>;
   pickups: Record<PickupSpriteId, HTMLCanvasElement>;
   projectiles: Record<ProjectileSpriteId, HTMLCanvasElement>;
   ground: Record<GroundSpriteId, HTMLCanvasElement>;
+  vfx: VfxSpriteAtlas;
   icons: Record<IconId, HTMLCanvasElement>;
   iconUrls: Record<IconId, string>;
 }
 
-function createCanvas(w: number, h: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  return canvas;
-}
-
 /**
- * Bakes a pixel-matrix string array onto an offscreen canvas.
- */
-function bakeMatrix(rows: string[], overrides?: Record<string, string>): HTMLCanvasElement {
-  const h = rows.length;
-  const w = rows[0]?.length ?? 16;
-  const canvas = createCanvas(w, h);
-  const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-
-  for (let y = 0; y < h; y++) {
-    const row = rows[y];
-    for (let x = 0; x < row.length; x++) {
-      const ch = row[x];
-      const color = overrides?.[ch] ?? PIXEL_CHARS[ch];
-      if (color) {
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-  return canvas;
-}
-
-/**
- * Mirrors a 16-column half-matrix horizontally into a 32x32 boss sprite,
- * then applies optional asymmetric pixel overlays.
+ * Mirrors a 16-column half-matrix horizontally into a 32x32 boss sprite
+ * via `mirrorHorizontal()`, applying optional asymmetric pixel overlays.
  */
 function bakeMirrored32(
-  halfRows: string[],
-  overlays?: Array<[number, number, string]>
+  halfRows: readonly string[],
+  overlays?: ReadonlyArray<readonly [number, number, string]>
 ): HTMLCanvasElement {
-  const fullRows = halfRows.map((row) => {
-    const padded = row.padEnd(16, '.').slice(0, 16);
-    const reversed = padded.split('').reverse().join('');
-    return padded + reversed;
-  });
-  const canvas = bakeMatrix(fullRows);
-  if (overlays && overlays.length > 0) {
-    const ctx = canvas.getContext('2d')!;
-    for (const [x, y, ch] of overlays) {
-      const color = PIXEL_CHARS[ch];
-      if (color) {
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-  return canvas;
+  return bakeMirrored(halfRows, 16, undefined, overlays);
 }
 
 /**
- * Creates a white/cream silhouette version of a sprite for hit-flash feedback.
+ * Deterministically picks one of the 4 baked pastel palette variants for a regular mob.
  */
-const flashCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-export function getFlashSprite(src: HTMLCanvasElement): HTMLCanvasElement {
-  const cached = flashCache.get(src);
-  if (cached) return cached;
-  const c = createCanvas(src.width, src.height);
-  const ctx = c.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(src, 0, 0);
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = PALETTE.cream;
-  ctx.fillRect(0, 0, c.width, c.height);
-  flashCache.set(src, c);
-  return c;
+export function getEnemyVariantSprite(
+  atlas: SpriteAtlas,
+  spriteId: EnemySpriteId,
+  entityId: number,
+  frame: 0 | 1
+): HTMLCanvasElement {
+  const variants = atlas.enemyVariants[spriteId];
+  const idx = ((entityId % variants.length) + variants.length) % variants.length;
+  return variants[idx][frame];
 }
 
-/**
- * Helper to draw a pixel-art sprite centered at (x, y) with optional horizontal flip and hit flash.
- */
-export function drawPixelSprite(
-  ctx: CanvasRenderingContext2D,
-  sprite: HTMLCanvasElement,
-  x: number,
-  y: number,
-  scale = 2,
-  flipX = false,
-  flash = false
-): void {
-  const img = flash ? getFlashSprite(sprite) : sprite;
-  const w = img.width * scale;
-  const h = img.height * scale;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(x), Math.round(y));
-  if (flipX) {
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(img, Math.round(-w / 2), Math.round(-h / 2), w, h);
-  ctx.restore();
-}
+// Heroes (32x32 3-frame) live in ./heroSprites.ts
 
-// ============================================================================
-// 1. HEROES (16x16, 2-frame walk)
-// ============================================================================
-
-const HERO_MAGE_0 = [
-  '.......kk.......',
-  '......kllk......',
-  '.....klvllk.....',
-  '....kllllLlk....',
-  '...klyyyyllk....',
-  '..kkllllllkk....',
-  '....kppppk..k...',
-  '....kpkpkp.kyk..',
-  '....kppppk..k...',
-  '...kkllllkk.k...',
-  '..kllcyycllkP...',
-  '..kllccccLlkP...',
-  '...kllllLlk.P...',
-  '...kll..llk.P...',
-  '...kk....kk.....',
-  '................',
-];
-
-const HERO_MAGE_1 = [
-  '................',
-  '.......kk.......',
-  '......kllk......',
-  '.....klvllk.....',
-  '....kllllLlk....',
-  '...klyyyyllk....',
-  '..kkllllllkk.k..',
-  '....kppppk..kyk.',
-  '....kpkpkp...k..',
-  '....kppppk...k..',
-  '...kkllllkk..P..',
-  '..kllcyycllk.P..',
-  '..kllccccLlk.P..',
-  '...kll..llk..P..',
-  '..kk......kk....',
-  '................',
-];
-
-const HERO_RANGER_0 = [
-  '.....kkkkkk.....',
-  '....kmmmmmmk....',
-  '...kmnmmmmMmk...',
-  '...kmmppppmmk...',
-  '...kmpkpkpmk....',
-  '...kmpppppmk....',
-  '...krrrrrrrk....',
-  '..kmmrrrrrmmk...',
-  '..kmymmmmmymk...',
-  '..kmymmmmmymk...',
-  '...kmmMMmmmk....',
-  '...kmm..mmk.....',
-  '...kPP..PPk.....',
-  '...kPP..PPk.....',
-  '...kk....kk.....',
-  '................',
-];
-
-const HERO_RANGER_1 = [
-  '................',
-  '.....kkkkkk.....',
-  '....kmmmmmmk....',
-  '...kmnmmmmMmk...',
-  '...kmmppppmmk...',
-  '...kmpkpkpmk....',
-  '...kmpppppmk....',
-  '...krrrrrrrk....',
-  '..kmmrrrrrmmk...',
-  '..kmymmmmmymk...',
-  '...kmmMMmmmk....',
-  '..kmm....mmk....',
-  '..kPP....PPk....',
-  '..kk......kk....',
-  '................',
-  '................',
-];
-
-const HERO_KNIGHT_0 = [
-  '......krrk......',
-  '.....krrrrk.....',
-  '....kkbbbbkk....',
-  '...kbbibbbbBk...',
-  '...kbbkkkkbBk...',
-  '...kbbkwwkbBk...',
-  '...kbbbbbbBBk...',
-  '..kkbccccccbkk..',
-  '.kbbkccyycckSSk.',
-  '.kbiScccccckSSk.',
-  '.kbbkccCCcckSSk.',
-  '..kkbbbbbbbbkk..',
-  '...kbbB..Bbbk...',
-  '...kSSk..kSSk...',
-  '...kkk....kkk...',
-  '................',
-];
-
-const HERO_KNIGHT_1 = [
-  '................',
-  '......krrk......',
-  '.....krrrrk.....',
-  '....kkbbbbkk....',
-  '...kbbibbbbBk...',
-  '...kbbkkkkbBk...',
-  '...kbbkwwkbBk...',
-  '...kbbbbbbBBk...',
-  '..kkbccccccbkk..',
-  '.kbbkccyycckSSk.',
-  '.kbiScccccckSSk.',
-  '..kkbbbbbbbbkk..',
-  '..kbbB....Bbbk..',
-  '..kSSk....kSSk..',
-  '..kkk......kkk..',
-  '................',
-];
-
-const HERO_ALCHEMIST_0 = [
-  '.....kkkkkk.....',
-  '....kyyzyyyk....',
-  '...kyyyyyyyYk...',
-  '..kkrrrrrrrrkk..',
-  '....kppppppk....',
-  '....kpkppkpk....',
-  '....kppppppk....',
-  '...kkcccccckk...',
-  '..kcyycyyccyck..',
-  '.kmkcyyYyycckck.',
-  '.knmkyyyyyyckck.',
-  '..kkcyyrrccykk..',
-  '...kyyy..yyyk...',
-  '...kPPk..kPPk...',
-  '...kkk....kkk...',
-  '................',
-];
-
-const HERO_ALCHEMIST_1 = [
-  '................',
-  '.....kkkkkk.....',
-  '....kyyzyyyk....',
-  '...kyyyyyyyYk...',
-  '..kkrrrrrrrrkk..',
-  '....kppppppk....',
-  '....kpkppkpk....',
-  '....kppppppk....',
-  '...kkcccccckk...',
-  '.kmkcyycyyccyck.',
-  '.knmkyyYyycckck.',
-  '..kkcyyrrccykk..',
-  '..kyyy....yyyk..',
-  '..kPPk....kPPk..',
-  '..kkk......kkk..',
-  '................',
-];
-
-// ============================================================================
-// 2. STANDARD ENEMIES + MINI-SLIME (16x16, 2-frame)
-// ============================================================================
-
-const ENEMY_SLIME_0 = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '.....kkkkkk.....',
-  '...kkooooookk...',
-  '..koowwooooook..',
-  '..koowooooooOk..',
-  '.koorooooooOook.',
-  '.koorkoookroOok.',
-  '.kooooooooOOook.',
-  '.koooOooooOOook.',
-  '..kOOOOOOOOOOk..',
-  '...kkkkkkkkkk...',
-  '................',
-  '................',
-];
-
-const ENEMY_SLIME_1 = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '....kkkkkkkk....',
-  '..kkoooooooOkk..',
-  '.koowwooooooOok.',
-  '.koorkoookroOok.',
-  '.koooooooooOOok.',
-  '.kOOOOOOOOOOOOk.',
-  '..kkkkkkkkkkkk..',
-  '................',
-  '................',
-  '................',
-];
-
-const ENEMY_GOLEM_0 = [
-  '....kkkkkkkk....',
-  '...kSSSSSSSSk...',
-  '..kSSssssssSSk..',
-  '..kSskksskkSSk..',
-  '..kSskyssykSSk..',
-  '.kkSSSSSSSSSSkk.',
-  'kSSsSSSSSSSSsSSk',
-  'kSSsSSkyykSSsSSk',
-  'kSSsSSkyykSSsSSk',
-  'kSSsSSSSSSSSsSSk',
-  'kssskssssssskssk',
-  '.kk.kss..ssk.kk.',
-  '....kss..ssk....',
-  '...kttt..tttk...',
-  '...kkkk..kkkk...',
-  '................',
-];
-
-const ENEMY_GOLEM_1 = [
-  '................',
-  '....kkkkkkkk....',
-  '...kSSSSSSSSk...',
-  '..kSSssssssSSk..',
-  '..kSskksskkSSk..',
-  '..kSskyssykSSk..',
-  '.kkSSSSSSSSSSkk.',
-  'kSSsSSSSSSSSsSSk',
-  'kSSsSSkyykSSsSSk',
-  'kSSsSSkyykSSsSSk',
-  'kssskssssssskssk',
-  '.kk.kss..ssk.kk.',
-  '...kss....ssk...',
-  '..kttt....tttk..',
-  '..kkkk....kkkk..',
-  '................',
-];
-
-const ENEMY_WISP_0 = [
-  '.......kk.......',
-  '......kuuk......',
-  '.....kuuuuk.....',
-  '....kuuwwuuk....',
-  '...kuuuuuuuuk...',
-  '...kuukyykuuk...',
-  '...kuukyykuuk...',
-  '...kuuUUUUuuk...',
-  '....kuuUUuuk....',
-  '.....kkuukk.....',
-  '....k.kuuk.k....',
-  '.....k.kk.k.....',
-  '......k..k......',
-  '.......kk.......',
-  '................',
-  '................',
-];
-
-const ENEMY_WISP_1 = [
-  '................',
-  '.......kk.......',
-  '......kuuk......',
-  '.....kuuuuk.....',
-  '....kuuwwuuk....',
-  '...kuuuuuuuuk...',
-  '...kuukyykuuk...',
-  '...kuukyykuuk...',
-  '...kuuUUUUuuk...',
-  '....kuuUUuuk....',
-  '.....kkuukk.....',
-  '...k..kuuk..k...',
-  '....k..kk..k....',
-  '......k..k......',
-  '................',
-  '................',
-];
-
-const ENEMY_MINISLIME_0 = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '......kkkk......',
-  '....kkppppkk....',
-  '...kpwppppPPk...',
-  '...kppkppkPPk...',
-  '...kppppppPPk...',
-  '....kPPPPPPk....',
-  '.....kkkkkk.....',
-  '................',
-  '................',
-  '................',
-];
-
-const ENEMY_MINISLIME_1 = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '.....kkkkkk.....',
-  '...kkppppppkk...',
-  '..kpwppkppkPPk..',
-  '..kppppppppPPk..',
-  '...kPPPPPPPPk...',
-  '....kkkkkkkk....',
-  '................',
-  '................',
-  '................',
-];
+// Regular mobs (16x16, 4 pastel variants via 8x16 mirrorHorizontal half-grids) live near initSprites().
 
 // ============================================================================
 // 3. BOSSES (32x32, 2-frame, mirrored from 16-col half-matrices)
@@ -2774,50 +2429,271 @@ const BOSS_COUNTESS_TIRAMISU_1_HALF = [
 ];
 
 // ============================================================================
+// REGULAR MOB 8x16 HALF-GRIDS & 4 PASTEL PALETTE VARIANTS
+// ============================================================================
+
+const MOB_SLIME_0_HALF = [
+  '........',
+  '........',
+  '........',
+  '........',
+  '.....kkk',
+  '...kkooo',
+  '..koowwo',
+  '..koowoo',
+  '.koorooo',
+  '.koorkoo',
+  '.koooooo',
+  '.koooOoo',
+  '..kOOOOO',
+  '...kkkkk',
+  '........',
+  '........',
+];
+
+const MOB_SLIME_1_HALF = [
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '....kkkk',
+  '..kkoooo',
+  '.koowwoo',
+  '.koorkoo',
+  '.koooooo',
+  '.kOOOOOO',
+  '..kkkkkk',
+  '........',
+  '........',
+  '........',
+];
+
+const MOB_GOLEM_0_HALF = [
+  '....kkkk',
+  '...kSSSS',
+  '..kSSsss',
+  '..kSskks',
+  '..kSskys',
+  '.kkSSSSS',
+  'kSSsSSSS',
+  'kSSsSSky',
+  'kSSsSSky',
+  'kSSsSSSS',
+  'ksssksss',
+  '.kk.kss.',
+  '....kss.',
+  '...kttt.',
+  '...kkkk.',
+  '........',
+];
+
+const MOB_GOLEM_1_HALF = [
+  '........',
+  '....kkkk',
+  '...kSSSS',
+  '..kSSsss',
+  '..kSskks',
+  '..kSskys',
+  '.kkSSSSS',
+  'kSSsSSSS',
+  'kSSsSSky',
+  'kSSsSSky',
+  'ksssksss',
+  '.kk.kss.',
+  '...kss..',
+  '..kttt..',
+  '..kkkk..',
+  '........',
+];
+
+const MOB_WISP_0_HALF = [
+  '.......k',
+  '......ku',
+  '.....kuu',
+  '....kuuw',
+  '...kuuuu',
+  '...kuuky',
+  '...kuuky',
+  '...kuuUU',
+  '....kuuU',
+  '.....kku',
+  '....k.ku',
+  '.....k.k',
+  '......k.',
+  '.......k',
+  '........',
+  '........',
+];
+
+const MOB_WISP_1_HALF = [
+  '........',
+  '.......k',
+  '......ku',
+  '.....kuu',
+  '....kuuw',
+  '...kuuuu',
+  '...kuuky',
+  '...kuuky',
+  '...kuuUU',
+  '....kuuU',
+  '.....kku',
+  '...k..ku',
+  '....k..k',
+  '......k.',
+  '........',
+  '........',
+];
+
+const MOB_MINISLIME_0_HALF = [
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '......kk',
+  '....kkpp',
+  '...kpwpp',
+  '...kppkp',
+  '...kpppp',
+  '....kPPP',
+  '.....kkk',
+  '........',
+  '........',
+  '........',
+];
+
+const MOB_MINISLIME_1_HALF = [
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '........',
+  '.....kkk',
+  '...kkppp',
+  '..kpwkpp',
+  '..kppppp',
+  '...kPPPP',
+  '....kkkk',
+  '........',
+  '........',
+  '........',
+];
+
+/**
+ * 4 cohesive pastel palette variants per regular mob:
+ *   0: Strawberry Pink, 1: Mint Green, 2: Blueberry, 3: Lavender/Lemon
+ */
+const SLIME_VARIANTS: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { o: PALETTE.rose, O: PALETTE.roseDark, r: PALETTE.coral },
+  { o: PALETTE.mint, O: PALETTE.mintDark, r: PALETTE.mintLight },
+  { o: PALETTE.babyBlue, O: PALETTE.babyBlueDark, r: PALETTE.periwinkle },
+  { o: PALETTE.lavender, O: PALETTE.lavenderDark, r: PALETTE.butter },
+];
+
+const GOLEM_VARIANTS: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { S: PALETTE.rose, s: PALETTE.roseDark, t: PALETTE.coralDark, y: PALETTE.butter },
+  { S: PALETTE.mintLight, s: PALETTE.sage, t: PALETTE.sageDark, y: PALETTE.butterLight },
+  { S: PALETTE.babyBlueLight, s: PALETTE.slateLight, t: PALETTE.slateDark, y: PALETTE.butter },
+  { S: PALETTE.lavenderLight, s: PALETTE.lavender, t: PALETTE.lavenderDark, y: PALETTE.butter },
+];
+
+const WISP_VARIANTS: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { u: PALETTE.rose, U: PALETTE.roseDark, y: PALETTE.butterLight },
+  { u: PALETTE.mint, U: PALETTE.mintDark, y: PALETTE.butterLight },
+  { u: PALETTE.periwinkle, U: PALETTE.periwinkleDark, y: PALETTE.butter },
+  { u: PALETTE.butter, U: PALETTE.butterDark, y: PALETTE.lavenderLight },
+];
+
+const MINISLIME_VARIANTS: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { p: PALETTE.peach, P: PALETTE.peachDark },
+  { p: PALETTE.mint, P: PALETTE.mintDark },
+  { p: PALETTE.babyBlue, P: PALETTE.babyBlueDark },
+  { p: PALETTE.lavender, P: PALETTE.lavenderDark },
+];
+
+/** Bright glowing sparkle overlays for 32x32 boss attack frames (frame 2). */
+const BOSS_ATTACK_SPARKLES: ReadonlyArray<readonly [number, number, string]> = [
+  [4, 8, 'w'], [5, 7, 'y'], [3, 9, 'y'],
+  [27, 8, 'w'], [26, 7, 'y'], [28, 9, 'y'],
+  [15, 2, 'w'], [16, 2, 'w'], [15, 3, 'y'], [16, 3, 'y'],
+  [3, 18, 'w'], [28, 18, 'w'],
+];
+
+// ============================================================================
 // SINGLETON ATLAS BAKERY & CACHED DATA URLS
 // ============================================================================
 
 let atlasInstance: SpriteAtlas | null = null;
-const spriteUrlCache = new WeakMap<HTMLCanvasElement, string>();
 
 export function initSprites(): SpriteAtlas {
   if (atlasInstance) return atlasInstance;
 
-  const heroes: Record<HeroId, [HTMLCanvasElement, HTMLCanvasElement]> = {
-    mage: [bakeMatrix(HERO_MAGE_0), bakeMatrix(HERO_MAGE_1)],
-    ranger: [bakeMatrix(HERO_RANGER_0), bakeMatrix(HERO_RANGER_1)],
-    knight: [bakeMatrix(HERO_KNIGHT_0), bakeMatrix(HERO_KNIGHT_1)],
-    alchemist: [bakeMatrix(HERO_ALCHEMIST_0), bakeMatrix(HERO_ALCHEMIST_1)],
+  // 32x32 playable heroes with 3-frame [idle, walk, attack] animations
+  const heroes = bakeHeroes32();
+
+  // 16x16 regular mobs in 4 pastel palette variants via mirrorHorizontal() 8x16 half-grids
+  const enemyVariants: Record<EnemySpriteId, Array<[HTMLCanvasElement, HTMLCanvasElement]>> = {
+    slime: SLIME_VARIANTS.map((pal) => [
+      bakeMirrored(MOB_SLIME_0_HALF, 8, pal),
+      bakeMirrored(MOB_SLIME_1_HALF, 8, pal),
+    ]),
+    golem: GOLEM_VARIANTS.map((pal) => [
+      bakeMirrored(MOB_GOLEM_0_HALF, 8, pal),
+      bakeMirrored(MOB_GOLEM_1_HALF, 8, pal),
+    ]),
+    wisp: WISP_VARIANTS.map((pal) => [
+      bakeMirrored(MOB_WISP_0_HALF, 8, pal),
+      bakeMirrored(MOB_WISP_1_HALF, 8, pal),
+    ]),
+    minislime: MINISLIME_VARIANTS.map((pal) => [
+      bakeMirrored(MOB_MINISLIME_0_HALF, 8, pal),
+      bakeMirrored(MOB_MINISLIME_1_HALF, 8, pal),
+    ]),
   };
 
   const enemies: Record<EnemySpriteId, [HTMLCanvasElement, HTMLCanvasElement]> = {
-    slime: [bakeMatrix(ENEMY_SLIME_0), bakeMatrix(ENEMY_SLIME_1)],
-    golem: [bakeMatrix(ENEMY_GOLEM_0), bakeMatrix(ENEMY_GOLEM_1)],
-    wisp: [bakeMatrix(ENEMY_WISP_0), bakeMatrix(ENEMY_WISP_1)],
-    minislime: [bakeMatrix(ENEMY_MINISLIME_0), bakeMatrix(ENEMY_MINISLIME_1)],
+    slime: enemyVariants.slime[0],
+    golem: enemyVariants.golem[0],
+    wisp: enemyVariants.wisp[0],
+    minislime: enemyVariants.minislime[0],
   };
 
-  const bosses: Record<BossId, [HTMLCanvasElement, HTMLCanvasElement]> = {
+  // 32x32 bosses with 3-frame [idle, walk, attack] animations via mirrorHorizontal() 16x32 half-grids
+  const bosses: Record<BossId, BossSpriteFrames> = {
     king_mochi: [
       bakeMirrored32(BOSS_KING_MOCHI_0_HALF),
       bakeMirrored32(BOSS_KING_MOCHI_1_HALF),
+      bakeMirrored32(BOSS_KING_MOCHI_1_HALF, BOSS_ATTACK_SPARKLES),
     ],
     lady_wisteria: [
       bakeMirrored32(BOSS_LADY_WISTERIA_0_HALF),
       bakeMirrored32(BOSS_LADY_WISTERIA_1_HALF),
+      bakeMirrored32(BOSS_LADY_WISTERIA_1_HALF, BOSS_ATTACK_SPARKLES),
     ],
-    aegis: [bakeMirrored32(BOSS_AEGIS_0_HALF), bakeMirrored32(BOSS_AEGIS_1_HALF)],
+    aegis: [
+      bakeMirrored32(BOSS_AEGIS_0_HALF),
+      bakeMirrored32(BOSS_AEGIS_1_HALF),
+      bakeMirrored32(BOSS_AEGIS_1_HALF, BOSS_ATTACK_SPARKLES),
+    ],
     twin_macaron_mint: [
       bakeMirrored32(BOSS_TWIN_MACARON_MINT_0_HALF),
       bakeMirrored32(BOSS_TWIN_MACARON_MINT_1_HALF),
+      bakeMirrored32(BOSS_TWIN_MACARON_MINT_1_HALF, BOSS_ATTACK_SPARKLES),
     ],
     twin_macaron_rose: [
       bakeMirrored32(BOSS_TWIN_MACARON_ROSE_0_HALF),
       bakeMirrored32(BOSS_TWIN_MACARON_ROSE_1_HALF),
+      bakeMirrored32(BOSS_TWIN_MACARON_ROSE_1_HALF, BOSS_ATTACK_SPARKLES),
     ],
     countess_tiramisu: [
       bakeMirrored32(BOSS_COUNTESS_TIRAMISU_0_HALF),
       bakeMirrored32(BOSS_COUNTESS_TIRAMISU_1_HALF),
+      bakeMirrored32(BOSS_COUNTESS_TIRAMISU_1_HALF, BOSS_ATTACK_SPARKLES),
     ],
   };
 
@@ -2875,6 +2751,8 @@ export function initSprites(): SpriteAtlas {
     tuft: bakeMatrix(DECOR_TUFT),
   };
 
+  const vfx = bakeVfxSprites();
+
   const icons = {} as Record<IconId, HTMLCanvasElement>;
   const iconUrls = {} as Record<IconId, string>;
 
@@ -2887,10 +2765,12 @@ export function initSprites(): SpriteAtlas {
   atlasInstance = {
     heroes,
     enemies,
+    enemyVariants,
     bosses,
     pickups,
     projectiles,
     ground,
+    vfx,
     icons,
     iconUrls,
   };
@@ -2904,12 +2784,4 @@ export function getSprites(): SpriteAtlas {
 
 export function getIconDataUrl(id: IconId): string {
   return initSprites().iconUrls[id];
-}
-
-export function getSpriteDataUrl(canvas: HTMLCanvasElement): string {
-  const cached = spriteUrlCache.get(canvas);
-  if (cached) return cached;
-  const url = canvas.toDataURL('image/png');
-  spriteUrlCache.set(canvas, url);
-  return url;
 }

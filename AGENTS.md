@@ -33,7 +33,8 @@
   - `engine/renderer/bossRenderer.ts` — Boss telegraphs, AoE rings, beams, and tether rendering (shared by Solo & Co-op).
   - `ui/uiManager.ts`, `style.css` — Main menu, lobby, HUD, live co-op upgrade strip, pause/build menu, mobile controls.
   - `netClient.ts` — WebSocket client, binary decoding, 60 Hz interpolation, input streaming.
-  - `engine/input.ts`, `engine/audio.ts`, `engine/storage.ts`, `art/sprites.ts` — Keyboard/mouse/touch joystick, Web Audio, `localStorage` settings, procedural sprites.
+  - `art/spriteCache.ts`, `art/heroSprites.ts`, `art/vfxSprites.ts`, `art/sprites.ts` — Offscreen pixel-art sprite cache (`mirrorHorizontal()`, pure-white hit-flash cache, ground shadows), 32x32 3-frame heroes/bosses, 16x16 pastel-variant mobs & VFX/HUD sprites.
+  - `engine/input.ts`, `engine/audio.ts`, `engine/storage.ts` — Keyboard/mouse/pixel touch joystick, Web Audio, `localStorage` settings.
 - **`.github/workflows/deploy.yml`** — CI/CD pipeline deploying client + server on push to `main`.
 
 ## 3. Token-Saving & Scoping Rules for Agents

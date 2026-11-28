@@ -1,10 +1,18 @@
 import { PALETTE } from '@shared/data/palette';
 import type { BossArenaRingState, BossRuntime, EnemyEntity } from '@shared/sim/types';
+import {
+  drawPixelSegment,
+  drawRotatedPixelSprite,
+  drawTintedPixelRing,
+  getSprites,
+  getTintedSprite,
+} from '../../art/sprites';
 
 type WorldToScreenFn = (wx: number, wy: number) => { x: number; y: number };
 
 /**
- * Client-only Canvas 2D renderer for Boss ground telegraphs and foreground effects.
+ * Client-only Canvas 2D pixel-art renderer for Boss ground telegraphs and foreground effects.
+ * Zero vector arcs, paths, strokes, or gradients.
  */
 export class BossRenderer {
   // ==========================================================================
@@ -12,8 +20,8 @@ export class BossRenderer {
   // ==========================================================================
 
   /**
-   * Renders crisp pastel telegraph rings, warning lanes, concentric safe-zones,
-   * and beam previews underneath enemies and the player.
+   * Renders crisp pastel pixel-art telegraph rings, warning lanes, concentric safe-zones,
+   * and beam previews.
    */
   public renderGroundTelegraphs(
     ctx: CanvasRenderingContext2D,
@@ -313,7 +321,7 @@ export class BossRenderer {
   }
 
   // ==========================================================================
-  // PASTEL TELEGRAPH & BEAM DRAWING PRIMITIVES
+  // PIXEL-ART TELEGRAPH & BEAM DRAWING PRIMITIVES (ZERO VECTOR SHAPES)
   // ==========================================================================
 
   private drawCircleTelegraph(
@@ -327,40 +335,13 @@ export class BossRenderer {
     imminent: boolean
   ): void {
     const s = toScreen(wx, wy);
-    ctx.save();
+    const vfx = getSprites().vfx;
+    const innerR = Math.max(4, radius * progress);
 
-    // Soft danger fill
-    ctx.globalAlpha = imminent ? 0.34 : 0.16 + progress * 0.16;
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Expanding inner countdown fill
-    ctx.globalAlpha = 0.28 + progress * 0.22;
-    ctx.fillStyle = PALETTE.coral;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, Math.max(4, radius * progress), 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp dashed dark-plum outline
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 5]);
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Inner bright ring
-    ctx.setLineDash([]);
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, Math.max(4, radius * progress), 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.restore();
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, radius, accent, imminent ? 0.34 : 0.16 + progress * 0.16);
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, innerR, PALETTE.coral, 0.28 + progress * 0.22);
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, radius, PALETTE.outline, 0.85);
+    drawTintedPixelRing(ctx, vfx.zoneRingSolid, s.x, s.y, innerR, PALETTE.cream, 0.85);
   }
 
   private drawRadialBurstTelegraph(
@@ -375,39 +356,28 @@ export class BossRenderer {
     accent: string
   ): void {
     const s = toScreen(wx, wy);
-    ctx.save();
+    const vfx = getSprites().vfx;
 
-    // Soft pulsing aura circle
-    ctx.globalAlpha = 0.18 + progress * 0.16;
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, radius * (0.65 + 0.35 * progress), 0, Math.PI * 2);
-    ctx.fill();
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, radius * (0.65 + 0.35 * progress), accent, 0.18 + progress * 0.16);
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, radius, PALETTE.outline, 0.82);
 
-    // Outer dashed boundary
-    ctx.globalAlpha = 0.8;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Directional shot preview ticks
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = 2.5;
+    // Pixel directional shot preview ticks
     for (let i = 0; i < rayCount; i++) {
       const a = startAngle + (Math.PI * 2 * i) / rayCount;
       const r0 = 26;
       const r1 = 26 + (radius - 22) * progress;
-      ctx.beginPath();
-      ctx.moveTo(s.x + Math.cos(a) * r0, s.y + Math.sin(a) * r0);
-      ctx.lineTo(s.x + Math.cos(a) * r1, s.y + Math.sin(a) * r1);
-      ctx.stroke();
+      drawPixelSegment(
+        ctx,
+        vfx.beamCore,
+        s.x + Math.cos(a) * r0,
+        s.y + Math.sin(a) * r0,
+        s.x + Math.cos(a) * r1,
+        s.y + Math.sin(a) * r1,
+        6,
+        PALETTE.cream,
+        0.88
+      );
     }
-
-    ctx.restore();
   }
 
   private drawLaneTelegraph(
@@ -422,42 +392,31 @@ export class BossRenderer {
     accent: string
   ): void {
     const s = toScreen(startX, startY);
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    ctx.rotate(angle);
+    const vfx = getSprites().vfx;
+    const endX = s.x + Math.cos(angle) * length;
+    const endY = s.y + Math.sin(angle) * length;
+    const progX = s.x + Math.cos(angle) * (length * progress);
+    const progY = s.y + Math.sin(angle) * (length * progress);
 
-    // Outer warning corridor
-    ctx.globalAlpha = 0.18 + progress * 0.16;
-    ctx.fillStyle = accent;
-    ctx.fillRect(0, -halfWidth, length, halfWidth * 2);
+    drawPixelSegment(ctx, vfx.beamBody, s.x, s.y, endX, endY, halfWidth * 2, accent, 0.18 + progress * 0.16);
+    drawPixelSegment(ctx, vfx.beamBody, s.x, s.y, progX, progY, halfWidth * 1.64, PALETTE.coral, 0.28 + progress * 0.2);
+    drawPixelSegment(ctx, vfx.telegraphLane, s.x, s.y, endX, endY, halfWidth * 2, PALETTE.outline, 0.85, 24);
 
-    // Inner advancing fill bar
-    ctx.globalAlpha = 0.28 + progress * 0.2;
-    ctx.fillStyle = PALETTE.coral;
-    ctx.fillRect(0, -halfWidth * 0.82, length * progress, halfWidth * 1.64);
-
-    // Crisp dashed corridor border
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 5]);
-    ctx.strokeRect(0, -halfWidth, length, halfWidth * 2);
-    ctx.setLineDash([]);
-
-    // Directional chevrons showing rush direction
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = 2.5;
+    // Pixel directional chevrons showing rush direction
     const spacing = 56;
     const shift = (progress * spacing * 2) % spacing;
-    for (let x = shift + 20; x < length - 20; x += spacing) {
-      ctx.beginPath();
-      ctx.moveTo(x - 10, -halfWidth * 0.45);
-      ctx.lineTo(x + 4, 0);
-      ctx.lineTo(x - 10, halfWidth * 0.45);
-      ctx.stroke();
+    const chevronSprite = getTintedSprite(vfx.telegraphChevron, PALETTE.cream);
+    const chevronScale = Math.max(1.2, (halfWidth * 1.1) / 16);
+    for (let dist = shift + 20; dist < length - 20; dist += spacing) {
+      drawRotatedPixelSprite(
+        ctx,
+        chevronSprite,
+        s.x + Math.cos(angle) * dist,
+        s.y + Math.sin(angle) * dist,
+        angle,
+        chevronScale
+      );
     }
-
-    ctx.restore();
   }
 
   private drawBeamTelegraphs(
@@ -473,63 +432,34 @@ export class BossRenderer {
     rotDir: number
   ): void {
     const s = toScreen(originX, originY);
-    ctx.save();
+    const vfx = getSprites().vfx;
 
     for (let i = 0; i < angles.length; i++) {
       const a = angles[i];
+      const ex = s.x + Math.cos(a) * length;
+      const ey = s.y + Math.sin(a) * length;
+
+      drawPixelSegment(ctx, vfx.beamBody, s.x, s.y, ex, ey, halfWidth * 2, accent, 0.18 + progress * 0.18);
+      const innerH = Math.max(4, halfWidth * 2 * (1 - progress * 0.72));
+      drawPixelSegment(ctx, vfx.beamCore, s.x, s.y, ex, ey, innerH, PALETTE.cream, 0.45 + progress * 0.45);
+      drawPixelSegment(ctx, vfx.telegraphLane, s.x, s.y, ex, ey, halfWidth * 2, PALETTE.outline, 0.82, 24);
+    }
+
+    // Pixel rotation direction indicator for Aegis's Porcelain Prism
+    if (rotDir !== 0) {
       ctx.save();
-      ctx.translate(s.x, s.y);
-      ctx.rotate(a);
-
-      // Soft corridor
-      ctx.globalAlpha = 0.18 + progress * 0.18;
-      ctx.fillStyle = accent;
-      ctx.fillRect(0, -halfWidth, length, halfWidth * 2);
-
-      // Tightening center ignition line
-      const innerH = Math.max(2, halfWidth * 2 * (1 - progress * 0.72));
-      ctx.globalAlpha = 0.45 + progress * 0.45;
-      ctx.fillStyle = PALETTE.cream;
-      ctx.fillRect(0, -innerH * 0.5, length, innerH);
-
-      // Dashed edges
-      ctx.globalAlpha = 0.8;
-      ctx.strokeStyle = PALETTE.outline;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.strokeRect(0, -halfWidth, length, halfWidth * 2);
-      ctx.setLineDash([]);
-
+      ctx.globalAlpha = 0.88;
+      drawRotatedPixelSprite(
+        ctx,
+        vfx.telegraphRotArrow,
+        s.x,
+        s.y - 64,
+        0,
+        2.5,
+        rotDir < 0
+      );
       ctx.restore();
     }
-
-    // Rotation direction indicator arc for Aegis's Porcelain Prism
-    if (rotDir !== 0) {
-      const arcR = 72;
-      ctx.globalAlpha = 0.82;
-      ctx.strokeStyle = PALETTE.outline;
-      ctx.lineWidth = 3;
-      const startA = -Math.PI * 0.5;
-      const endA = startA + rotDir * Math.PI * 0.65;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, arcR, startA, endA, rotDir < 0);
-      ctx.stroke();
-
-      // Arrowhead tip on the rotation arc
-      const tipX = s.x + Math.cos(endA) * arcR;
-      const tipY = s.y + Math.sin(endA) * arcR;
-      const tan = endA + (rotDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
-      ctx.fillStyle = PALETTE.cream;
-      ctx.beginPath();
-      ctx.moveTo(tipX + Math.cos(tan) * 9, tipY + Math.sin(tan) * 9);
-      ctx.lineTo(tipX + Math.cos(tan + 2.3) * 7, tipY + Math.sin(tan + 2.3) * 7);
-      ctx.lineTo(tipX + Math.cos(tan - 2.3) * 7, tipY + Math.sin(tan - 2.3) * 7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    ctx.restore();
   }
 
   private drawConcentricSafeZoneTelegraph(
@@ -543,52 +473,29 @@ export class BossRenderer {
     progress: number
   ): void {
     const s = toScreen(wx, wy);
-    ctx.save();
+    const vfx = getSprites().vfx;
 
-    // Outer danger donut (outerSafe -> outerDanger)
-    ctx.globalAlpha = 0.18 + progress * 0.22;
-    ctx.fillStyle = PALETTE.coral;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, outerDanger, 0, Math.PI * 2);
-    ctx.arc(s.x, s.y, outerSafe, 0, Math.PI * 2, true);
-    ctx.fill();
+    // Outer danger fill, safe mint band, inner danger circle
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, outerDanger, PALETTE.coral, 0.18 + progress * 0.22);
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, outerSafe, PALETTE.mint, 0.26);
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, innerDanger, PALETTE.coral, 0.26 + progress * 0.22);
 
-    // Inner danger circle (0 -> innerDanger)
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, innerDanger, 0, Math.PI * 2);
-    ctx.fill();
+    // Crisp dashed outlines for all 3 rings
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, innerDanger, PALETTE.outline, 0.85);
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, outerSafe, PALETTE.outline, 0.85);
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, outerDanger, PALETTE.outline, 0.85);
 
-    // Subtle mint highlight inside the SAFE donut so players spot it instantly
-    ctx.globalAlpha = 0.22;
-    ctx.fillStyle = PALETTE.mint;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, outerSafe, 0, Math.PI * 2);
-    ctx.arc(s.x, s.y, innerDanger, 0, Math.PI * 2, true);
-    ctx.fill();
-
-    // Crisp outlines for all 3 rings
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 5]);
-    for (const r of [innerDanger, outerSafe, outerDanger]) {
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    // Expanding countdown pulse ring
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, innerDanger * progress, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, outerSafe + (outerDanger - outerSafe) * progress, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.restore();
+    // Expanding countdown pulse rings
+    drawTintedPixelRing(ctx, vfx.zoneRingSolid, s.x, s.y, Math.max(4, innerDanger * progress), PALETTE.cream, 0.9);
+    drawTintedPixelRing(
+      ctx,
+      vfx.zoneRingSolid,
+      s.x,
+      s.y,
+      outerSafe + (outerDanger - outerSafe) * progress,
+      PALETTE.cream,
+      0.9
+    );
   }
 
   private drawActiveBeams(
@@ -605,53 +512,25 @@ export class BossRenderer {
     elapsed: number
   ): void {
     const s = toScreen(originX, originY);
+    const vfx = getSprites().vfx;
     const pulse = 1 + Math.sin(elapsed * 32) * 0.08;
-    const hw = halfWidth * pulse * fade;
+    const hw = Math.max(3, halfWidth * pulse * fade);
 
-    ctx.save();
     for (let i = 0; i < angles.length; i++) {
       const a = angles[i];
-      ctx.save();
-      ctx.translate(s.x, s.y);
-      ctx.rotate(a);
+      const ex = s.x + Math.cos(a) * length;
+      const ey = s.y + Math.sin(a) * length;
 
-      // Dark plum crisp outer rim
-      ctx.globalAlpha = 0.78 * fade;
-      ctx.fillStyle = PALETTE.outline;
-      ctx.fillRect(0, -(hw + 3), length, (hw + 3) * 2);
-
-      // Saturated pastel glow body
-      ctx.globalAlpha = 0.92 * fade;
-      ctx.fillStyle = accent;
-      ctx.fillRect(0, -hw, length, hw * 2);
-
-      // Soft inner light band
-      ctx.fillStyle = core;
-      ctx.fillRect(0, -hw * 0.58, length, hw * 1.16);
-
-      // Bright cream laser core
-      ctx.fillStyle = PALETTE.white;
-      ctx.fillRect(0, -hw * 0.25, length, hw * 0.5);
-
-      ctx.restore();
+      drawPixelSegment(ctx, vfx.beamBody, s.x, s.y, ex, ey, (hw + 3) * 2, PALETTE.outline, 0.78 * fade);
+      drawPixelSegment(ctx, vfx.beamBody, s.x, s.y, ex, ey, hw * 2, accent, 0.92 * fade);
+      drawPixelSegment(ctx, vfx.beamBody, s.x, s.y, ex, ey, hw * 1.16, core, 0.95 * fade);
+      drawPixelSegment(ctx, vfx.beamCore, s.x, s.y, ex, ey, Math.max(4, hw * 0.65), PALETTE.white, fade);
     }
 
-    // Center focal orb
-    ctx.globalAlpha = 0.95 * fade;
-    ctx.fillStyle = PALETTE.outline;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, hw * 1.2 + 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, hw * 1.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = PALETTE.white;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, hw * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
+    // Center focal pixel orb
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, hw * 1.2 + 3, PALETTE.outline, 0.95 * fade);
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, hw * 1.2, accent, 0.95 * fade);
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, hw * 0.55, PALETTE.white, fade);
   }
 
   public drawArenaRing(
@@ -660,50 +539,19 @@ export class BossRenderer {
     ring: Pick<BossArenaRingState, 'centerX' | 'centerY' | 'radius' | 'telegraphing' | 'active' | 'elapsed' | 'telegraphDuration'>
   ): void {
     const s = toScreen(ring.centerX, ring.centerY);
-    const outerR = ring.radius + 900;
+    const vfx = getSprites().vfx;
+    const r = Math.max(10, ring.radius);
 
-    ctx.save();
     if (ring.active) {
-      // Soft coral danger wash OUTSIDE the safe arena circle using even-odd fill
-      ctx.globalAlpha = 0.2;
-      ctx.fillStyle = PALETTE.coral;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, outerR, 0, Math.PI * 2);
-      ctx.arc(s.x, s.y, Math.max(10, ring.radius), 0, Math.PI * 2, true);
-      ctx.fill('evenodd');
-
-      // Crisp dark-plum + pastel peach arena boundary
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = PALETTE.outline;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, ring.radius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = PALETTE.peach;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, ring.radius, 0, Math.PI * 2);
-      ctx.stroke();
+      // Layered pixel danger halo outside the safe arena boundary
+      drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 26, PALETTE.coral, 0.24);
+      drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 4, PALETTE.outline, 0.9);
+      drawTintedPixelRing(ctx, vfx.zoneRingSolid, s.x, s.y, r, PALETTE.peach, 0.92);
     } else if (ring.telegraphing) {
       const progress = Math.min(1, ring.elapsed / Math.max(0.01, ring.telegraphDuration));
-      ctx.globalAlpha = 0.12 + progress * 0.14;
-      ctx.fillStyle = PALETTE.peach;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, outerR, 0, Math.PI * 2);
-      ctx.arc(s.x, s.y, Math.max(10, ring.radius), 0, Math.PI * 2, true);
-      ctx.fill('evenodd');
-
-      ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = PALETTE.outline;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([12, 8]);
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, ring.radius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 16, PALETTE.peach, 0.16 + progress * 0.18);
+      drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, r, PALETTE.outline, 0.85);
     }
-    ctx.restore();
   }
 
   public drawTetherTelegraph(
@@ -718,35 +566,11 @@ export class BossRenderer {
   ): void {
     const s1 = toScreen(x1, y1);
     const s2 = toScreen(x2, y2);
-    ctx.save();
-    ctx.lineCap = 'round';
+    const vfx = getSprites().vfx;
 
-    ctx.globalAlpha = 0.25 + progress * 0.25;
-    ctx.strokeStyle = PALETTE.rose;
-    ctx.lineWidth = halfWidth * 2;
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.stroke();
-
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.globalAlpha = 0.55 + progress * 0.4;
-    ctx.strokeStyle = PALETTE.cream;
-    ctx.lineWidth = Math.max(2, halfWidth * 0.6 * progress);
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.stroke();
-    ctx.restore();
+    drawPixelSegment(ctx, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, halfWidth * 2, PALETTE.rose, 0.25 + progress * 0.25);
+    drawPixelSegment(ctx, vfx.telegraphLane, s1.x, s1.y, s2.x, s2.y, halfWidth * 2, PALETTE.outline, 0.85, 22);
+    drawPixelSegment(ctx, vfx.beamCore, s1.x, s1.y, s2.x, s2.y, Math.max(4, halfWidth * 0.8 * progress), PALETTE.cream, 0.55 + progress * 0.4);
   }
 
   public drawActiveTether(
@@ -762,42 +586,13 @@ export class BossRenderer {
   ): void {
     const s1 = toScreen(x1, y1);
     const s2 = toScreen(x2, y2);
+    const vfx = getSprites().vfx;
     const pulse = 1 + Math.sin(elapsed * 30) * 0.1;
-    const hw = halfWidth * pulse * fade;
+    const hw = Math.max(3, halfWidth * pulse * fade);
 
-    ctx.save();
-    ctx.lineCap = 'round';
-    const grad = ctx.createLinearGradient(s1.x, s1.y, s2.x, s2.y);
-    grad.addColorStop(0, PALETTE.mint);
-    grad.addColorStop(0.5, PALETTE.cream);
-    grad.addColorStop(1, PALETTE.rose);
-
-    // Outer dark plum outline
-    ctx.globalAlpha = 0.8 * fade;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = (hw + 3) * 2;
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.stroke();
-
-    // Mint-to-Rose pastel laser body
-    ctx.globalAlpha = 0.94 * fade;
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = hw * 2;
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.stroke();
-
-    // Bright white core
-    ctx.strokeStyle = PALETTE.white;
-    ctx.lineWidth = Math.max(2, hw * 0.55);
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.lineTo(s2.x, s2.y);
-    ctx.stroke();
-    ctx.restore();
+    // Mint-to-Rose baked pixel laser segment + bright white core
+    drawPixelSegment(ctx, vfx.tetherSegment, s1.x, s1.y, s2.x, s2.y, (hw + 3) * 2, undefined, 0.94 * fade, 24);
+    drawPixelSegment(ctx, vfx.beamCore, s1.x, s1.y, s2.x, s2.y, Math.max(4, hw * 0.7), PALETTE.white, fade);
   }
 
   private drawConeTelegraph(
@@ -812,34 +607,24 @@ export class BossRenderer {
     accent: string
   ): void {
     const s = toScreen(wx, wy);
-    const half = spread * 0.5;
-    ctx.save();
-    ctx.globalAlpha = 0.16 + progress * 0.18;
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.arc(s.x, s.y, length, angle - half, angle + half);
-    ctx.closePath();
-    ctx.fill();
+    const vfx = getSprites().vfx;
+    const coneW = Math.max(16, Math.round(length));
+    const coneH = Math.max(16, Math.round(2 * length * Math.sin(Math.min(Math.PI * 0.48, spread * 0.5))));
 
-    ctx.globalAlpha = 0.25 + progress * 0.2;
-    ctx.fillStyle = PALETTE.coral;
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.arc(s.x, s.y, length * progress, angle - half, angle + half);
-    ctx.closePath();
-    ctx.fill();
+    const drawWedge = (tint: string, alpha: number, lenScale: number): void => {
+      const sprite = getTintedSprite(vfx.telegraphCone, tint);
+      const w = Math.max(8, Math.round(coneW * lenScale));
+      const h = Math.max(8, Math.round(coneH * lenScale));
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = alpha;
+      ctx.translate(Math.round(s.x), Math.round(s.y));
+      ctx.rotate(angle);
+      ctx.drawImage(sprite, 0, Math.round(-h / 2), w, h);
+      ctx.restore();
+    };
 
-    ctx.globalAlpha = 0.82;
-    ctx.strokeStyle = PALETTE.outline;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.arc(s.x, s.y, length, angle - half, angle + half);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+    drawWedge(accent, 0.18 + progress * 0.18, 1);
+    drawWedge(PALETTE.coral, 0.25 + progress * 0.2, Math.max(0.1, progress));
   }
 }
