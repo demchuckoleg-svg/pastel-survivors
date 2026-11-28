@@ -1,9 +1,15 @@
 import { ABILITIES } from '@shared/data/abilities';
 import { BOSSES } from '@shared/data/enemies';
 import { PALETTE } from '@shared/data/palette';
-import { SYNERGIES } from '@shared/data/synergies';
+import {
+  SYNERGIES,
+  getEvolutionBranchDef,
+  isEvolutionBranchId,
+  parseSynergyIdFromSource,
+} from '@shared/data/synergies';
 import type {
   AbilityId,
+  CombatSourceId,
   HeroId,
   ProjectileSpriteId,
   SynergyId,
@@ -32,7 +38,7 @@ const MAX_LOCAL_PROJECTILES = 420;
 interface VisualProjectile {
   netId?: number;
   ownerSlotId: number;
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   spriteId?: ProjectileSpriteId;
   color: string;
   x: number;
@@ -88,7 +94,7 @@ interface VisualMeleeArc {
 
 interface VisualOrbit {
   ownerSlotId: number;
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   visualKind: 'orb' | 'blade' | 'flail' | 'singularity' | 'greatsword' | 'ward';
   spriteId?: ProjectileSpriteId;
   color: string;
@@ -157,7 +163,7 @@ interface VisualTrail {
 
 interface VisualZone {
   ownerSlotId: number;
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   x: number;
   y: number;
   radius: number;
@@ -461,11 +467,14 @@ export class CoopVfxSystem {
     ev: Extract<BinaryCombatEvent, { type: 'ProjectileSpawned' }>
   ): void {
     const isEnemyOrb = ev.playerId === 0 || ev.spriteId === 'enemy_orb';
-    const syn = SYNERGIES[ev.sourceId as SynergyId];
-    const ab = ABILITIES[ev.sourceId as AbilityId];
+    const branch = isEvolutionBranchId(ev.sourceId)
+      ? getEvolutionBranchDef(ev.sourceId)
+      : undefined;
+    const syn = !branch ? SYNERGIES[ev.sourceId as SynergyId] : undefined;
+    const ab = !branch && !syn ? ABILITIES[ev.sourceId as AbilityId] : undefined;
     const color = isEnemyOrb
       ? PALETTE.lavender
-      : syn?.color ?? ab?.color ?? PALETTE.lavender;
+      : branch?.color ?? syn?.color ?? ab?.color ?? PALETTE.lavender;
     const angle = Math.atan2(ev.vy, ev.vx);
     // Keep a small lifetime cushion (+0.25s) so server `ProjectileDespawned` cleanly removes
     // the projectile on impact/expiry rather than vanishing early due to jitter.
@@ -558,13 +567,18 @@ export class CoopVfxSystem {
     const originX = owner ? owner.x : ev.x;
     const originY = owner ? owner.y : ev.y;
 
-    const syn = ev.isSynergy ? SYNERGIES[ev.abilityId as SynergyId] : undefined;
+    const branch = isEvolutionBranchId(ev.abilityId)
+      ? getEvolutionBranchDef(ev.abilityId)
+      : undefined;
+    const baseSynId = parseSynergyIdFromSource(ev.abilityId);
+    const syn = ev.isSynergy && baseSynId ? SYNERGIES[baseSynId] : undefined;
     const ab = !ev.isSynergy ? ABILITIES[ev.abilityId as AbilityId] : undefined;
 
-    const behavior = syn ? syn.evolvedSpec.behavior : ab?.behavior ?? 'projectile';
-    const color = syn ? syn.color : ab?.color ?? PALETTE.lavender;
-    const spriteId = syn ? syn.projectileSprite : ab?.projectileSprite;
-    const stats = syn ? syn.evolvedSpec.stats : ab?.baseStats;
+    const spec = branch?.evolvedSpec ?? syn?.evolvedSpec;
+    const behavior = spec ? spec.behavior : ab?.behavior ?? 'projectile';
+    const color = branch?.color ?? syn?.color ?? ab?.color ?? PALETTE.lavender;
+    const spriteId = branch?.projectileSprite ?? syn?.projectileSprite ?? ab?.projectileSprite;
+    const stats = spec ? spec.stats : ab?.baseStats;
 
     // Authoritative cast aim angle computed by the server's AbilityRunner
     const aimAngle = ev.aimAngle;
@@ -585,9 +599,9 @@ export class CoopVfxSystem {
         const width = Math.max(12, Math.min(34, (stats?.area ?? 20) * 0.7));
         const length = isSpear
           ? 165
-          : ev.abilityId === 'starlight_railgun'
+          : baseSynId === 'starlight_railgun'
           ? 1689
-          : ev.abilityId === 'tempest_lance'
+          : baseSynId === 'tempest_lance'
           ? 1542
           : ev.abilityId === 'piercing_rail_bow'
           ? 1395

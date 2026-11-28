@@ -761,13 +761,12 @@ runTest('Alchemist abilities/synergies/artifacts & Twin Macarons / Countess Tira
   assert.equal(soloAlch.evolveSynergy('sanctuary_choir', alch.id), true, 'Sanctuary Choir should evolve');
   assert.equal(soloAlch.evolveSynergy('caustic_singularity', alch.id), true, 'Caustic Singularity should evolve');
 
-  // Grant all 3 Alchemist Boss Artifacts
-  soloAlch.grantArtifact('philosophers_censer', alch.id);
+  // Grant shared-pool Boss Artifacts
+  soloAlch.grantArtifact('macaron_resonance_charm', alch.id);
   soloAlch.grantArtifact('aether_alembic', alch.id);
-  soloAlch.grantArtifact('chrono_distillate', alch.id);
   assert.equal(alch.computedStats.hasAuraRadiusBoost, true);
   assert.equal(alch.computedStats.hasOverhealToShield, true);
-  assert.equal(alch.computedStats.hasSharedCooldownAura, true);
+  assert.equal(alch.computedStats.hasMacaronResonanceCharm, true);
 
   // 2. Co-op Revive Totem solo-revive + Twin Macarons Duo Boss + Countess Tiramisu
   const coopRoom = new CoopRoom({ roomId: 'alch-boss-test', seed: 808 });

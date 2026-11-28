@@ -6,7 +6,11 @@ import type {
   BossDef,
   BossId,
   ClassId,
+  CombatSourceId,
   EnemySpriteId,
+  EvolutionBranchId,
+  EvolutionBranchKey,
+  EvolutionBranchRole,
   GlobalStatKey,
   HeroId,
   IconId,
@@ -100,16 +104,25 @@ export interface ComputedPlayerStats {
   knockbackMult: number;
   projectileBonus: number;
   pierceBonus: number;
-  hasDoubleCast: boolean;
   hasRetributionAegis: boolean;
-  hasAuraRadiusBoost: boolean;
   hasOverhealToShield: boolean;
-  hasSharedCooldownAura: boolean;
+  hasAuraRadiusBoost: boolean;
+  hasPrismSugarLens: boolean;
+  hasWhippedMirageBell: boolean;
+  hasSourLemonBattery: boolean;
+  hasCaramelizedHourglass: boolean;
+  hasMarshmallowCushion: boolean;
+  hasStrawberryJamJar: boolean;
+  hasVelvetRibbonCompass: boolean;
+  hasDoubleScoopSundae: boolean;
+  hasMacaronResonanceCharm: boolean;
+  bonusRerolls: number;
 }
 
 export interface ActiveAbilitySlot {
   kind: 'ability' | 'synergy';
   id: AbilityId | SynergyId;
+  branchId?: EvolutionBranchId;
   level: number;
   cooldownTimer: number;
 }
@@ -122,6 +135,9 @@ export interface LevelUpChoice {
   kind: 'ability' | 'synergy' | 'mastery' | 'artifact';
   abilityId?: AbilityId;
   synergyId?: SynergyId;
+  branchId?: EvolutionBranchId;
+  branchKey?: EvolutionBranchKey;
+  branchRole?: EvolutionBranchRole;
   masteryId?: string;
   artifactId?: ArtifactId;
   /** Speed-readable tier badge for live co-op drafting. */
@@ -130,7 +146,7 @@ export interface LevelUpChoice {
   iconId: IconId;
   /** Concise speed-readable title (e.g., `Fireball Lv 4`, `FIRESTORM`). */
   shortTitle: string;
-  /** Concise speed-readable stat tag (e.g., `+1 Proj`, `ALL -5% CD`, `EVOLVE`). */
+  /** Concise speed-readable stat tag (e.g., `+1 Proj`, `ALL -5% CD`, `SWARM · VORTEX`). */
   shortTag: string;
   title: string;
   subtitle: string;
@@ -147,6 +163,7 @@ export interface PendingChoiceBatch {
   id: number;
   source: PendingChoiceSource;
   choices: LevelUpChoice[];
+  rerollsUsed?: number;
 }
 
 export interface PlayerState {
@@ -177,6 +194,11 @@ export interface PlayerState {
   starlightBuffTimer: number;
   sharedCdAuraTimer: number;
   totemRegenTimer: number;
+  cushionCooldownTimer: number;
+  jamJarCooldownTimer: number;
+  compassHasteStacks: number;
+  compassHasteTimer: number;
+  macaronAuraTimer: number;
   alive: boolean;
 
   // Co-op downed / revive & status flags
@@ -189,6 +211,7 @@ export interface PlayerState {
   activeSlots: ActiveAbilitySlot[];
   consumedAbilities: Set<AbilityId>;
   ownedSynergies: Set<SynergyId>;
+  ownedSynergyBranches: Map<SynergyId, EvolutionBranchId>;
   ownedArtifacts: ArtifactId[];
   globalPassives: GlobalPassiveEntry[];
   computedStats: ComputedPlayerStats;
@@ -299,6 +322,8 @@ export interface DamageOptions {
   tauntTargetId?: PlayerId;
   shatterBonus?: boolean;
   silent?: boolean;
+  /** Prevents secondary artifact procs (e.g. Sour Lemon Battery) from recursively re-triggering. */
+  isSecondaryProc?: boolean;
 }
 
 export interface ParticleBurstOptions {
@@ -406,6 +431,7 @@ export interface PersonalUpgradePayload {
   source: PendingChoiceSource;
   choices: LevelUpChoice[];
   pendingQueueCount: number;
+  rerollsLeft?: number;
 }
 
 export type UpgradeChoiceIndex = 0 | 1 | 2;
@@ -413,6 +439,7 @@ export type UpgradeChoiceIndex = 0 | 1 | 2;
 export type ClientMessage =
   | { type: 'INPUT'; input: PlayerInput }
   | { type: 'PICK_UPGRADE'; choiceIndex: UpgradeChoiceIndex }
+  | { type: 'REROLL_UPGRADE' }
   | { type: 'SET_PACE_MODE'; paceMode: RoomPaceMode };
 
 // ============================================================================
@@ -547,7 +574,7 @@ export interface BossRuntime {
 
 export interface ActiveProjectile {
   kind: 'linear' | 'homing' | 'boomerang' | 'ricochet' | 'dash' | 'spiral_boomerang';
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   spriteId?: ProjectileSpriteId;
   color: string;
   x: number;
@@ -604,7 +631,7 @@ export interface ActiveProjectile {
 }
 
 export interface ActiveBeam {
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   spriteId?: ProjectileSpriteId;
   x: number;
   y: number;
@@ -657,7 +684,7 @@ export interface ActiveNova {
 }
 
 export interface ActiveOrbitGroup {
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   visualKind: 'orb' | 'blade' | 'flail' | 'singularity' | 'greatsword' | 'ward';
   spriteId?: ProjectileSpriteId;
   color: string;
@@ -765,7 +792,7 @@ export interface ActiveGroundTrail {
 }
 
 export interface ActiveZone {
-  sourceId: AbilityId | SynergyId;
+  sourceId: CombatSourceId;
   visualKind:
     | 'healing_mist'
     | 'acid_pool'

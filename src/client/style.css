@@ -518,9 +518,11 @@ canvas.pixel-art {
 }
 
 .hud-artifacts-strip {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  max-width: min(312px, calc(100vw - 24px));
   background: rgba(253, 246, 227, 0.92);
   border: 2.5px solid var(--outline);
   box-shadow: 0 3px 0 var(--outline);
@@ -528,8 +530,9 @@ canvas.pixel-art {
 }
 
 .hud-artifact-chip {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
   border: 2px solid var(--outline);
   background: var(--butter);
   display: flex;
@@ -540,8 +543,145 @@ canvas.pixel-art {
 }
 
 .hud-artifact-chip img {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
+}
+
+.pause-artifacts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  background: rgba(253, 246, 227, 0.8);
+  border: 2px solid var(--outline);
+  margin-bottom: 6px;
+}
+
+.pause-artifacts-empty {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.choice-badge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.branch-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  border: 2px solid var(--outline);
+  color: var(--outline);
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.branch-role-badge.role-swarm {
+  background: var(--mint);
+}
+
+.branch-role-badge.role-boss {
+  background: var(--coral);
+}
+
+.branch-role-badge.role-team {
+  background: var(--lavender);
+}
+
+.modal-header-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.modal-reroll-btn {
+  padding: 5px 12px;
+  font-size: 11px;
+}
+
+.live-reroll-btn {
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: var(--lavender);
+  color: var(--outline);
+  border: 2px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.live-reroll-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.live-reroll-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.live-upgrade-headline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.live-upgrade-desc {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.25;
+  margin-top: 2px;
+  text-align: left;
+}
+
+.live-upgrade-cards.fork-cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.live-upgrade-card.evolution-fork-card {
+  align-items: flex-start;
+  padding: 7px 9px;
+}
+
+@media (max-width: 640px) {
+  .hud-artifacts-strip {
+    max-width: calc(100vw - 16px);
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .hud-artifact-chip {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hud-artifact-chip img {
+    width: 18px;
+    height: 18px;
+  }
+
+  .live-upgrade-cards.fork-cols-2 {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 
 /* ============================================================================

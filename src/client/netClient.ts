@@ -485,6 +485,14 @@ export class NetClient {
     }
   }
 
+  public sendRerollUpgrade(): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.inActiveMatch) {
+      return false;
+    }
+    this.sendJson({ type: 'REROLL_UPGRADE' });
+    return true;
+  }
+
   // ==========================================================================
   // 60 FPS INTERPOLATION & GENTLE LOCAL PREDICTION / RECONCILIATION
   // ==========================================================================

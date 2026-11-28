@@ -3,7 +3,7 @@ import { ARTIFACTS, getArtifactDef } from '@shared/data/artifacts';
 import { CLASSES } from '@shared/data/classes';
 import { BOSSES, ENEMIES, xpNeeded } from '@shared/data/enemies';
 import { PALETTE } from '@shared/data/palette';
-import { SYNERGIES } from '@shared/data/synergies';
+import { SYNERGIES, getEvolutionBranchDef } from '@shared/data/synergies';
 import type {
   AbilityId,
   ArtifactDef,
@@ -92,6 +92,7 @@ export interface CoopUpgradeState {
   source: PendingChoiceSource;
   choices: LevelUpChoice[];
   pendingQueueCount: number;
+  rerollsLeft: number;
   pickInFlight: boolean;
 }
 
@@ -445,6 +446,39 @@ export class GameEngine {
       this.audio.playClick();
     }
     return sent;
+  }
+
+  public rerollCoopUpgrade(): boolean {
+    if (this.sessionMode !== 'coop' || !this.coopPendingUpgrade) return false;
+    if (this.coopPendingUpgrade.pickInFlight || this.coopPendingUpgrade.rerollsLeft <= 0) {
+      return false;
+    }
+    const sent = this.net.sendRerollUpgrade();
+    if (sent) {
+      this.coopPendingUpgrade.pickInFlight = true;
+      this.audio.unlock();
+      this.audio.playClick();
+    }
+    return sent;
+  }
+
+  public rerollLevelUp(): boolean {
+    if (this.sessionMode === 'coop') {
+      return this.rerollCoopUpgrade();
+    }
+    if (this.sim.getRerollsLeftForPlayer() <= 0) return false;
+    const events = this.sim.rerollUpgrade();
+    this.audio.unlock();
+    this.audio.playClick();
+    this.processSimEvents(events);
+    return true;
+  }
+
+  public getRerollsLeft(): number {
+    if (this.sessionMode === 'coop') {
+      return this.coopPendingUpgrade?.rerollsLeft ?? 0;
+    }
+    return this.sim.getRerollsLeftForPlayer();
   }
 
   // ==========================================================================
@@ -893,6 +927,7 @@ export class GameEngine {
         source: msg.personalUpgrade.source,
         choices: msg.personalUpgrade.choices,
         pendingQueueCount: msg.personalUpgrade.pendingQueueCount,
+        rerollsLeft: msg.personalUpgrade.rerollsLeft ?? 0,
         pickInFlight: false,
       };
       this.callbacks.onCoopUpgradeChoices?.(this.coopPendingUpgrade);
@@ -1142,6 +1177,7 @@ export class GameEngine {
       source: msg.source,
       choices: msg.choices,
       pendingQueueCount: msg.pendingQueueCount,
+      rerollsLeft: msg.rerollsLeft ?? 0,
       pickInFlight: false,
     };
     this.callbacks.onCoopUpgradeChoices?.(this.coopPendingUpgrade);
@@ -1195,6 +1231,7 @@ export class GameEngine {
       }
     } else if (msg.kind === 'synergy' && msg.synergyId) {
       const syn = SYNERGIES[msg.synergyId];
+      const branch = getEvolutionBranchDef(msg.branchId ?? msg.synergyId);
       for (const reqId of syn.requires) {
         prog.consumedAbilities.add(reqId);
       }
@@ -1204,37 +1241,40 @@ export class GameEngine {
       prog.activeSlots.push({
         kind: 'synergy',
         id: syn.id,
+        branchId: branch.id,
         level: 1,
         cooldownTimer: 0,
       });
       prog.ownedSynergies.add(syn.id);
       prog.globalPassives.push({
-        id: syn.bonusPassive.id,
+        id: branch.bonusPassive.id,
         sourceType: 'synergy',
-        sourceId: syn.id,
-        sourceName: syn.name,
-        label: syn.bonusPassive.label,
-        modifiers: syn.bonusPassive.modifiers,
+        sourceId: branch.id,
+        sourceName: `${branch.name} (${branch.role})`,
+        label: branch.bonusPassive.label,
+        modifiers: branch.bonusPassive.modifiers,
       });
       this.audio.playSynergy();
       if (lp) {
-        this.spawnRingParticle(lp.x, lp.y, syn.color, 130, 0.5);
-        this.spawnParticles(lp.x, lp.y, syn.color, 24, { speedMin: 75, speedMax: 220 });
-        this.spawnFloatingText(lp.x, lp.y - 34, `${syn.name.toUpperCase()}!`, syn.color, true);
+        this.spawnRingParticle(lp.x, lp.y, branch.color, 130, 0.5);
+        this.spawnParticles(lp.x, lp.y, branch.color, 24, { speedMin: 75, speedMax: 220 });
+        this.spawnFloatingText(lp.x, lp.y - 34, `${branch.name.toUpperCase()}!`, branch.color, true);
       }
     } else if (msg.kind === 'artifact' && msg.artifactId) {
       const art = getArtifactDef(msg.artifactId as ArtifactId);
       if (!art.isFallback && !prog.ownedArtifacts.includes(art.id)) {
         prog.ownedArtifacts.push(art.id);
       }
-      prog.globalPassives.push({
-        id: `${art.passive.id}_${prog.globalPassives.length}`,
-        sourceType: 'artifact',
-        sourceId: art.id,
-        sourceName: art.name,
-        label: art.passive.label,
-        modifiers: art.passive.modifiers,
-      });
+      if (!art.isFallback) {
+        prog.globalPassives.push({
+          id: `${art.passive.id}_${prog.globalPassives.length}`,
+          sourceType: 'artifact',
+          sourceId: art.id,
+          sourceName: art.name,
+          label: art.passive.label,
+          modifiers: art.passive.modifiers,
+        });
+      }
       this.audio.playSynergy();
       if (lp) {
         this.spawnRingParticle(lp.x, lp.y, art.color, 110, 0.45);

@@ -7,12 +7,13 @@
 - **Client (`src/client/`):** HTML5 2D Canvas renderer with 60 Hz snapshot interpolation, local prediction, procedural pixel sprites, Web Audio SFX, and responsive desktop/mobile HUD.
 
 ## 2. Repository Map (Where Things Live)
+- **`src/shared/evolutions.ts`** — Dedicated branching synergy evolutions module (20 synergies × 2 tactical forks: Branch A `SWARM` vs Branch B `BOSS` / `TEAM`), re-exported from `src/shared/data/abilities.ts` and `src/shared/data/synergies.ts`.
 - **`src/shared/data/`**
-  - `abilities.ts` — All class abilities, base stats, level scaling, Lv 5/10 passives.
-  - `synergies.ts` — Evolved synergy recipes (`Lv 10 + Lv 10`) and evolved specs.
+  - `abilities.ts` — All class abilities, base stats, level scaling, Lv 5/10 passives (re-exports `src/shared/evolutions.ts`).
+  - `synergies.ts` — Re-exports branching synergy evolution definitions from `src/shared/evolutions.ts`.
   - `classes.ts` — Playable heroes (`mage`, `ranger`, `knight`, `alchemist`), base stats, starting abilities.
   - `enemies.ts` — Regular enemies, bosses (`BOSSES`), XP curve (`xpNeeded`), wave/scaling tables.
-  - `artifacts.ts` — Boss chest artifacts and global passive modifiers.
+  - `artifacts.ts` — Unified 16-Artifact shared pool (`SHARED_ARTIFACTS`, no class/boss restrictions) + `ascended_relic` (Ascended Feast) fallback.
   - `palette.ts`, `types.ts` — Shared pastel palette and core data types.
 - **`src/shared/sim/`**
   - `simulation.ts` — Core `GameSimulation` loop, waves, XP/level-ups, revives, magnet, damage, `UPGRADE_INVULN_SEC`.

@@ -157,6 +157,14 @@ export class CoopRoom {
       case 'PICK_UPGRADE': {
         return this.handlePickUpgrade(playerId, msg.choiceIndex);
       }
+
+      case 'REROLL_UPGRADE': {
+        const events = this.started ? this.sim.rerollUpgrade(playerId) : [];
+        return {
+          events,
+          personalUpgrade: this.sim.getPersonalUpgradePayload(playerId),
+        };
+      }
     }
   }
 

@@ -1,0 +1,1448 @@
+import { PALETTE } from './data/palette';
+import type {
+  AbilityId,
+  ClassId,
+  CombatSourceId,
+  EvolutionBranchDef,
+  EvolutionBranchId,
+  EvolutionBranchKey,
+  EvolutionBranchRole,
+  GlobalPassive,
+  ProjectileSpriteId,
+  SynergyBehaviorSpec,
+  SynergyDef,
+  SynergyId,
+} from './data/types';
+
+interface BranchSeed {
+  role: EvolutionBranchRole;
+  name: string;
+  shortTag: string;
+  color: string;
+  projectileSprite?: ProjectileSpriteId;
+  description: string;
+  evolvedSpec: SynergyBehaviorSpec;
+  bonusPassive: GlobalPassive;
+}
+
+interface SynergySeed {
+  id: SynergyId;
+  classId: ClassId;
+  name: string;
+  projectileSprite?: ProjectileSpriteId;
+  color: string;
+  requires: readonly [AbilityId, AbilityId];
+  description: string;
+  branchA: BranchSeed;
+  branchB: BranchSeed;
+}
+
+function buildSynergy(seed: SynergySeed): SynergyDef {
+  const branchA: EvolutionBranchDef = {
+    id: `${seed.id}_a`,
+    synergyId: seed.id,
+    branch: 'A',
+    role: seed.branchA.role,
+    name: seed.branchA.name,
+    shortTitle: seed.branchA.name,
+    shortTag: seed.branchA.shortTag,
+    color: seed.branchA.color,
+    projectileSprite: seed.branchA.projectileSprite ?? seed.projectileSprite,
+    description: seed.branchA.description,
+    evolvedSpec: seed.branchA.evolvedSpec,
+    bonusPassive: seed.branchA.bonusPassive,
+  };
+
+  const branchB: EvolutionBranchDef = {
+    id: `${seed.id}_b`,
+    synergyId: seed.id,
+    branch: 'B',
+    role: seed.branchB.role,
+    name: seed.branchB.name,
+    shortTitle: seed.branchB.name,
+    shortTag: seed.branchB.shortTag,
+    color: seed.branchB.color,
+    projectileSprite: seed.branchB.projectileSprite ?? seed.projectileSprite,
+    description: seed.branchB.description,
+    evolvedSpec: seed.branchB.evolvedSpec,
+    bonusPassive: seed.branchB.bonusPassive,
+  };
+
+  return {
+    id: seed.id,
+    classId: seed.classId,
+    name: seed.name,
+    iconId: seed.id,
+    projectileSprite: seed.projectileSprite,
+    color: seed.color,
+    requires: seed.requires,
+    description: seed.description,
+    evolvedSpec: branchA.evolvedSpec,
+    bonusPassive: branchA.bonusPassive,
+    branches: [branchA, branchB],
+  };
+}
+
+/**
+ * All 20 Evolved Synergies (5 per class), each offering 2 tactical branching forks:
+ * - Branch A (`SWARM`): wide AoE, ricochet/chain, slow/knockback, or lingering puddles for wave clear.
+ * - Branch B (`BOSS` or `TEAM`): focused pierce/ramp damage, armor shred, or squad utility for bosses.
+ */
+export const SYNERGIES: Record<SynergyId, SynergyDef> = {
+  // ==========================================================================
+  // MAGE SYNERGIES (5)
+  // ==========================================================================
+  firestorm: buildSynergy({
+    id: 'firestorm',
+    classId: 'mage',
+    name: 'Firestorm',
+    projectileSprite: 'fireball',
+    color: PALETTE.coral,
+    requires: ['fireball', 'wind_blade'],
+    description: 'Blazing flame cyclones forged from Fireball and Wind Blade.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Cyclone Wildfire',
+      shortTag: 'SWARM · VORTEX',
+      color: PALETTE.coral,
+      description: '5 wide flame cyclones pull hordes inward and burst in scorching blasts.',
+      evolvedSpec: {
+        behavior: 'boomerang',
+        summary: '5 wide spiraling flame cyclones with strong vortex pull and explosive embers.',
+        specialMechanics: ['pull_vortex', 'burn_dot', 'explosive_finish'],
+        stats: {
+          damage: 74,
+          cooldown: 1.18,
+          count: 5,
+          area: 78,
+          pierce: 999,
+          duration: 2.7,
+          speed: 280,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_firestorm_a',
+        label: '+15% All Area, +10% All Damage',
+        modifiers: { areaMult: 0.15, damageMult: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Solar Flare Lance',
+      shortTag: 'BOSS · SHRED',
+      color: PALETTE.peachDark,
+      description: '3 superheated plasma cyclones melt armor (+30% vuln) with high burn DPS.',
+      evolvedSpec: {
+        behavior: 'boomerang',
+        summary: 'Focused high-speed solar cyclones that shred boss armor and inflict heavy burn.',
+        specialMechanics: ['armor_shred_30', 'heavy_burn_dot', 'crit_surge'],
+        stats: {
+          damage: 112,
+          cooldown: 1.05,
+          count: 3,
+          area: 54,
+          pierce: 999,
+          duration: 2.4,
+          speed: 350,
+          knockback: 35,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_firestorm_b',
+        label: '+18% All Damage, +8% Crit Chance',
+        modifiers: { damageMult: 0.18, critChance: 0.08 },
+      },
+    },
+  }),
+
+  absolute_zero: buildSynergy({
+    id: 'absolute_zero',
+    classId: 'mage',
+    name: 'Absolute Zero',
+    projectileSprite: 'ice',
+    color: PALETTE.babyBlue,
+    requires: ['ice_shard', 'frost_nova'],
+    description: 'Shattering glacial rings and freezing lances from Ice Shard + Frost Nova.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Blizzard Shatter',
+      shortTag: 'SWARM · FREEZE',
+      color: PALETTE.babyBlue,
+      description: 'Huge frost nova freezes packs and fires 12 piercing radial ice lances.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Expansive glacial nova that freezes crowds and releases 12 shattering ice lances.',
+        specialMechanics: ['freeze_slow', 'radial_ice_lances', 'shatter_bonus'],
+        stats: {
+          damage: 74,
+          cooldown: 1.82,
+          count: 12,
+          area: 195,
+          pierce: 999,
+          duration: 0.95,
+          speed: 440,
+          knockback: 125,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_absolute_zero_a',
+        label: '+18% All Area, -8% All Cooldowns',
+        modifiers: { areaMult: 0.18, cooldownReduction: 0.08 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Cryo Piercer',
+      shortTag: 'BOSS · SHATTER',
+      color: PALETTE.periwinkle,
+      description: 'Concentrated volley of 6 high-crit glacial spears that shred chilled bosses.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Focused glacial pulse + 6 aimed high-velocity boss-shattering frost spears.',
+        specialMechanics: ['focused_ice_spears', 'armor_shred_25', 'shatter_bonus'],
+        stats: {
+          damage: 118,
+          cooldown: 1.55,
+          count: 6,
+          area: 135,
+          pierce: 999,
+          duration: 0.85,
+          speed: 560,
+          knockback: 75,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_absolute_zero_b',
+        label: '-12% All Cooldowns, +10% Crit Chance',
+        modifiers: { cooldownReduction: 0.12, critChance: 0.1 },
+      },
+    },
+  }),
+
+  tempest_lance: buildSynergy({
+    id: 'tempest_lance',
+    classId: 'mage',
+    name: 'Tempest Lance',
+    projectileSprite: 'lightning',
+    color: PALETTE.butter,
+    requires: ['chain_lightning', 'plasma_beam'],
+    description: 'High-voltage piercing lightning lasers from Chain Lightning + Plasma Beam.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Arc Storm Array',
+      shortTag: 'SWARM · CHAIN',
+      color: PALETTE.butter,
+      description: 'Dual wide plasma beams discharge 6 chain-lightning arcs per seared foe.',
+      evolvedSpec: {
+        behavior: 'beam',
+        summary: 'Dual wide lightning beams that chain 6 bolts to surrounding crowds.',
+        specialMechanics: ['chain_arc_on_hit', 'screen_wide_beam', 'wide_chain_6'],
+        stats: {
+          damage: 86,
+          cooldown: 1.62,
+          count: 2,
+          area: 52,
+          pierce: 999,
+          duration: 0.75,
+          speed: 0,
+          knockback: 75,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_tempest_lance_a',
+        label: '+14% All Area, +10% Crit Chance',
+        modifiers: { areaMult: 0.14, critChance: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Overcharge Rail',
+      shortTag: 'BOSS · CRIT BEAM',
+      color: PALETTE.lavender,
+      description: 'Hyper-focused twin lightning lance with +25% crit chance and armor shred.',
+      evolvedSpec: {
+        behavior: 'beam',
+        summary: 'Concentrated high-voltage rail beam with boosted crit scaling and shred.',
+        specialMechanics: ['focused_boss_beam', 'armor_shred_25', 'crit_surge'],
+        stats: {
+          damage: 132,
+          cooldown: 1.48,
+          count: 1,
+          area: 34,
+          pierce: 999,
+          duration: 0.8,
+          speed: 0,
+          knockback: 50,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_tempest_lance_b',
+        label: '+15% Crit Chance, +14% All Damage',
+        modifiers: { critChance: 0.15, damageMult: 0.14 },
+      },
+    },
+  }),
+
+  eclipse_singularity: buildSynergy({
+    id: 'eclipse_singularity',
+    classId: 'mage',
+    name: 'Eclipse Singularity',
+    projectileSprite: 'shadow',
+    color: PALETTE.lavenderDark,
+    requires: ['arcane_orb', 'shadow_bolt'],
+    description: 'Orbiting void singularities firing seeking bolts from Arcane Orb + Shadow Bolt.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Gravity Halo',
+      shortTag: 'SWARM · ORBIT',
+      color: PALETTE.lavenderDark,
+      description: '7 wide orbiting singularities drag packs inward and fire seeking bolts.',
+      evolvedSpec: {
+        behavior: 'orbit',
+        summary: '7 perpetual dusk-arcane orbs with wide gravity drag and seeking shadow bolts.',
+        specialMechanics: ['perpetual_orbit', 'emit_homing_bolts', 'gravity_drag'],
+        stats: {
+          damage: 54,
+          cooldown: 2.35,
+          count: 7,
+          area: 34,
+          pierce: 999,
+          duration: 3.3,
+          speed: 270,
+          knockback: 90,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_eclipse_singularity_a',
+        label: '-10% All Cooldowns, +25% Pickup Radius',
+        modifiers: { cooldownReduction: 0.1, pickupRadiusMult: 0.25 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Void Barrage Core',
+      shortTag: 'BOSS · HOMING',
+      color: PALETTE.rose,
+      description: '4 dense orbs rapidly fire armor-shredding void missiles at bosses.',
+      evolvedSpec: {
+        behavior: 'orbit',
+        summary: '4 compact void cores that rapidly unleash high-damage homing boss bolts.',
+        specialMechanics: ['rapid_boss_bolts', 'armor_shred_25', 'perpetual_orbit'],
+        stats: {
+          damage: 78,
+          cooldown: 2.1,
+          count: 4,
+          area: 26,
+          pierce: 999,
+          duration: 3.2,
+          speed: 310,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_eclipse_singularity_b',
+        label: '+16% All Damage, -10% All Cooldowns',
+        modifiers: { damageMult: 0.16, cooldownReduction: 0.1 },
+      },
+    },
+  }),
+
+  cataclysm: buildSynergy({
+    id: 'cataclysm',
+    classId: 'mage',
+    name: 'Cataclysm',
+    projectileSprite: 'fireball',
+    color: PALETTE.peachDark,
+    requires: ['earth_spike', 'meteor_rain'],
+    description: 'Colossal meteors and earth-spike shockwaves from Earth Spike + Meteor Rain.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Tectonic Deluge',
+      shortTag: 'SWARM · METEORS',
+      color: PALETTE.peachDark,
+      description: '7 wide meteors shatter into radial earth spikes and heavy knockback.',
+      evolvedSpec: {
+        behavior: 'rain',
+        summary: 'Calls down 7 wide meteors that erupt into radial earth-spike shockwaves.',
+        specialMechanics: ['radial_earth_spikes', 'heavy_screen_shake', 'seismic_knockback'],
+        stats: {
+          damage: 108,
+          cooldown: 2.2,
+          count: 7,
+          area: 118,
+          pierce: 999,
+          duration: 0.85,
+          speed: 0,
+          knockback: 200,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_cataclysm_a',
+        label: '+20% All Area, +25 Max HP',
+        modifiers: { areaMult: 0.2, maxHpFlat: 25 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Magma Faultline',
+      shortTag: 'BOSS · CRATER',
+      color: PALETTE.coralDark,
+      description: '4 concentrated boss-locking meteors leave scorching magma craters.',
+      evolvedSpec: {
+        behavior: 'rain',
+        summary: 'Drops 4 focused meteors directly on elites/bosses, leaving high-DPS magma pools.',
+        specialMechanics: ['boss_lock_meteor', 'magma_puddle', 'armor_shred_25'],
+        stats: {
+          damage: 156,
+          cooldown: 1.95,
+          count: 4,
+          area: 92,
+          pierce: 999,
+          duration: 0.85,
+          speed: 0,
+          knockback: 140,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_cataclysm_b',
+        label: '+18% All Damage, +25 Max HP',
+        modifiers: { damageMult: 0.18, maxHpFlat: 25 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // RANGER SYNERGIES (5)
+  // ==========================================================================
+  smart_bullets: buildSynergy({
+    id: 'smart_bullets',
+    classId: 'ranger',
+    name: 'Smart Bullets',
+    projectileSprite: 'bullet',
+    color: PALETTE.mint,
+    requires: ['twin_pistols', 'homing_arrow'],
+    description: 'Curving auto-lock rounds forged from Twin Pistols + Homing Arrow.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Swarm Seeker Volley',
+      shortTag: 'SWARM · SEEKERS',
+      color: PALETTE.mint,
+      description: '8 rapid-fire homing rounds pierce and retarget across entire waves.',
+      evolvedSpec: {
+        behavior: 'homing',
+        summary: 'Streams 8 agile smart rounds that retarget after every pierce.',
+        specialMechanics: ['rapid_homing', 'retarget_on_pierce', 'wide_spread'],
+        stats: {
+          damage: 38,
+          cooldown: 0.48,
+          count: 8,
+          area: 17,
+          pierce: 4,
+          duration: 2.3,
+          speed: 520,
+          knockback: 50,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_smart_bullets_a',
+        label: '-10% All Cooldowns, +12% Move Speed',
+        modifiers: { cooldownReduction: 0.1, moveSpeedMult: 0.12 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Hunter-Killer Rounds',
+      shortTag: 'BOSS · CRIT LOCK',
+      color: PALETTE.butter,
+      description: '4 high-caliber rounds lock onto bosses with +25% crit and armor shred.',
+      evolvedSpec: {
+        behavior: 'homing',
+        summary: '4 heavy boss-seeking smart rounds with elevated crit chance and shred.',
+        specialMechanics: ['boss_priority_lock', 'armor_shred_20', 'crit_precision'],
+        stats: {
+          damage: 64,
+          cooldown: 0.46,
+          count: 4,
+          area: 18,
+          pierce: 2,
+          duration: 2.1,
+          speed: 600,
+          knockback: 35,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_smart_bullets_b',
+        label: '+12% Crit Chance, +12% All Damage',
+        modifiers: { critChance: 0.12, damageMult: 0.12 },
+      },
+    },
+  }),
+
+  starlight_railgun: buildSynergy({
+    id: 'starlight_railgun',
+    classId: 'ranger',
+    name: 'Starlight Railgun',
+    projectileSprite: 'arrow',
+    color: PALETTE.periwinkle,
+    requires: ['magic_longbow', 'piercing_rail_bow'],
+    description: 'Screen-wide starlight rail beams from Magic Longbow + Piercing Rail Bow.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Constellation Fan',
+      shortTag: 'SWARM · FAN BEAM',
+      color: PALETTE.periwinkle,
+      description: '4 wide fanned starlight beams sweep whole corridors with afterglow.',
+      evolvedSpec: {
+        behavior: 'beam',
+        summary: 'Discharges 4 wide starlight rail beams in a sweeping fan with afterglow.',
+        specialMechanics: ['screen_wide_beam', 'wide_fan_4', 'starlight_afterglow'],
+        stats: {
+          damage: 112,
+          cooldown: 1.52,
+          count: 4,
+          area: 42,
+          pierce: 999,
+          duration: 0.48,
+          speed: 0,
+          knockback: 155,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_starlight_railgun_a',
+        label: '+15% All Area, +12% Crit Chance',
+        modifiers: { areaMult: 0.15, critChance: 0.12 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Supernova Railshot',
+      shortTag: 'BOSS · MEGA CRIT',
+      color: PALETTE.butter,
+      description: 'Twin converged beams with +35% crit chance, +0.6x crit mult, and shred.',
+      evolvedSpec: {
+        behavior: 'beam',
+        summary: 'Converged high-impact starlight lance engineered to melt boss HP bars.',
+        specialMechanics: ['converged_boss_beam', 'bonus_crit_mult', 'armor_shred_30'],
+        stats: {
+          damage: 168,
+          cooldown: 1.42,
+          count: 2,
+          area: 30,
+          pierce: 999,
+          duration: 0.45,
+          speed: 0,
+          knockback: 120,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_starlight_railgun_b',
+        label: '+18% Crit Chance, +0.4x Crit Mult',
+        modifiers: { critChance: 0.18, critMultiplier: 0.4 },
+      },
+    },
+  }),
+
+  cluster_cannon: buildSynergy({
+    id: 'cluster_cannon',
+    classId: 'ranger',
+    name: 'Cluster Cannon',
+    projectileSprite: 'fireball',
+    color: PALETTE.coral,
+    requires: ['shotgun_blast', 'explosive_crossbow'],
+    description: 'Explosive shrapnel shells forged from Shotgun Blast + Explosive Crossbow.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Shrapnel Broadside',
+      shortTag: 'SWARM · BLAST',
+      color: PALETTE.coral,
+      description: '9 wide explosive shells scatter piercing shrapnel and heavy knockback.',
+      evolvedSpec: {
+        behavior: 'projectile',
+        summary: '9 wide coral blast shells that detonate into piercing shrapnel bursts.',
+        specialMechanics: ['explosive_cone', 'cluster_shrapnel', 'heavy_knockback'],
+        stats: {
+          damage: 58,
+          cooldown: 1.28,
+          count: 9,
+          area: 74,
+          pierce: 2,
+          duration: 1.15,
+          speed: 440,
+          knockback: 185,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_cluster_cannon_a',
+        label: '+16% All Area, +12% All Damage',
+        modifiers: { areaMult: 0.16, damageMult: 0.12 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Bunker Buster Slug',
+      shortTag: 'BOSS · BREACH',
+      color: PALETTE.roseDark,
+      description: '4 tight armor-piercing demolition slugs shred boss armor and scorch.',
+      evolvedSpec: {
+        behavior: 'projectile',
+        summary: '4 tight high-damage breach shells with armor shred and lingering burn.',
+        specialMechanics: ['tight_breach_cone', 'armor_shred_30', 'burn_dot'],
+        stats: {
+          damage: 102,
+          cooldown: 1.15,
+          count: 4,
+          area: 58,
+          pierce: 4,
+          duration: 1.1,
+          speed: 520,
+          knockback: 130,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_cluster_cannon_b',
+        label: '+20% All Damage, +1 Pierce',
+        modifiers: { damageMult: 0.2, pierceBonus: 1 },
+      },
+    },
+  }),
+
+  glacial_ricochet: buildSynergy({
+    id: 'glacial_ricochet',
+    classId: 'ranger',
+    name: 'Glacial Ricochet',
+    projectileSprite: 'ice',
+    color: PALETTE.babyBlue,
+    requires: ['ricochet_revolver', 'frost_quiver'],
+    description: 'Chilling bouncing frost slugs from Ricochet Revolver + Frost Quiver.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Permafrost Pinball',
+      shortTag: 'SWARM · BOUNCE',
+      color: PALETTE.babyBlue,
+      description: '6 slugs ricochet 10 times, chilling crowds and shedding ice splinters.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '6 hyper-bouncing frost slugs that splinter on every bounce across packs.',
+        specialMechanics: ['freeze_slow', 'splinter_on_bounce', 'high_ricochet'],
+        stats: {
+          damage: 50,
+          cooldown: 0.95,
+          count: 6,
+          area: 22,
+          pierce: 10,
+          duration: 2.9,
+          speed: 500,
+          knockback: 65,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_glacial_ricochet_a',
+        label: '+12% Move Speed, +1 Pierce to All',
+        modifiers: { moveSpeedMult: 0.12, pierceBonus: 1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Shatterpoint Magnum',
+      shortTag: 'BOSS · SHATTER',
+      color: PALETTE.periwinkle,
+      description: '4 heavy cryo-magnum rounds shatter chilled targets with +20% crit.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '4 high-velocity cryo slugs with shatter bonus and boss armor shred.',
+        specialMechanics: ['freeze_slow', 'shatter_bonus', 'armor_shred_20'],
+        stats: {
+          damage: 84,
+          cooldown: 0.88,
+          count: 4,
+          area: 20,
+          pierce: 5,
+          duration: 2.5,
+          speed: 580,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_glacial_ricochet_b',
+        label: '+14% Crit Chance, +14% All Damage',
+        modifiers: { critChance: 0.14, damageMult: 0.14 },
+      },
+    },
+  }),
+
+  artillery_barrage: buildSynergy({
+    id: 'artillery_barrage',
+    classId: 'ranger',
+    name: 'Artillery Barrage',
+    projectileSprite: 'arrow',
+    color: PALETTE.sage,
+    requires: ['gatling_turret', 'rain_of_arrows'],
+    description: 'Fortified auto-turrets calling arrow volleys from Gatling Turret + Rain of Arrows.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Siege Volley Battery',
+      shortTag: 'SWARM · BARRAGE',
+      color: PALETTE.sage,
+      description: '3 turrets rain frequent wide arrow barrages across surrounding hordes.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '3 artillery turrets that call down frequent wide overhead arrow volleys.',
+        specialMechanics: ['turret_calls_arrow_rain', 'rapid_turret_fire', 'extended_range'],
+        stats: {
+          damage: 46,
+          cooldown: 3.6,
+          count: 3,
+          area: 280,
+          pierce: 4,
+          duration: 9.0,
+          speed: 520,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_artillery_barrage_a',
+        label: '+20% XP Gain, +14% All Area',
+        modifiers: { xpGainMult: 0.2, areaMult: 0.14 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Vanguard Beacon Turret',
+      shortTag: 'TEAM · OVERWATCH',
+      color: PALETTE.butter,
+      description: '2 heavy rail-turrets shred boss armor and grant nearby allies +12% haste.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '2 high-caliber support turrets that shred armor and haste nearby teammates.',
+        specialMechanics: ['armor_shred_turret', 'ally_haste_beacon', 'rapid_turret_fire'],
+        stats: {
+          damage: 68,
+          cooldown: 3.4,
+          count: 2,
+          area: 310,
+          pierce: 5,
+          duration: 9.5,
+          speed: 620,
+          knockback: 40,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_artillery_barrage_b',
+        label: '+15% All Damage, -10% All Cooldowns',
+        modifiers: { damageMult: 0.15, cooldownReduction: 0.1 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // KNIGHT SYNERGIES (5)
+  // ==========================================================================
+  whirlwind_tempest: buildSynergy({
+    id: 'whirlwind_tempest',
+    classId: 'knight',
+    name: 'Whirlwind Tempest',
+    color: PALETTE.peach,
+    requires: ['greatsword_cleave', 'orbiting_blades'],
+    description: '360° blade cyclone and orbiting greatswords from Greatsword + Orbiting Blades.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Gale Blade Cyclone',
+      shortTag: 'SWARM · 360°',
+      color: PALETTE.peach,
+      description: '7 giant orbiting greatswords pulse wide 360° cleave waves.',
+      evolvedSpec: {
+        behavior: 'orbit',
+        summary: '7 giant greatswords in a wide 360° cyclone pulsing frequent cleave rings.',
+        specialMechanics: ['360_cleave_pulse', 'perpetual_orbit', 'high_knockback'],
+        stats: {
+          damage: 64,
+          cooldown: 1.65,
+          count: 7,
+          area: 125,
+          pierce: 999,
+          duration: 2.9,
+          speed: 330,
+          knockback: 165,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_whirlwind_tempest_a',
+        label: '+16% All Area, +10% Move Speed',
+        modifiers: { areaMult: 0.16, moveSpeedMult: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Executioner Orbit',
+      shortTag: 'BOSS · SHRED',
+      color: PALETTE.coralDark,
+      description: '4 ultra-fast heavy blades carve close-range bosses with armor shred.',
+      evolvedSpec: {
+        behavior: 'orbit',
+        summary: '4 high-RPM heavy greatswords that shred boss armor and deal heavy crit damage.',
+        specialMechanics: ['fast_boss_orbit', 'armor_shred_25', '360_cleave_pulse'],
+        stats: {
+          damage: 98,
+          cooldown: 1.5,
+          count: 4,
+          area: 92,
+          pierce: 999,
+          duration: 2.8,
+          speed: 440,
+          knockback: 100,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_whirlwind_tempest_b',
+        label: '+18% All Damage, +10% Crit Chance',
+        modifiers: { damageMult: 0.18, critChance: 0.1 },
+      },
+    },
+  }),
+
+  bastion_quake: buildSynergy({
+    id: 'bastion_quake',
+    classId: 'knight',
+    name: 'Bastion Quake',
+    color: PALETTE.babyBlue,
+    requires: ['shield_bash', 'shockwave_stomp'],
+    description: 'Seismic shield shockwaves forged from Shield Bash + Shockwave Stomp.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Fortress Tremor',
+      shortTag: 'SWARM · STUN',
+      color: PALETTE.babyBlue,
+      description: 'Double seismic shockwaves hurl packs back, micro-stun, and taunt foes.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Massive double-ringed bastion quake with extreme knockback and crowd stun.',
+        specialMechanics: ['double_shockwave_ring', 'massive_knockback', 'micro_stun'],
+        stats: {
+          damage: 86,
+          cooldown: 1.72,
+          count: 2,
+          area: 192,
+          pierce: 999,
+          duration: 0.65,
+          speed: 0,
+          knockback: 330,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_bastion_quake_a',
+        label: '+10% Armor, +40 Max HP',
+        modifiers: { armor: 0.1, maxHpFlat: 40 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Aegis Rally Stomp',
+      shortTag: 'TEAM · SHIELD',
+      color: PALETTE.butter,
+      description: 'Shockwave grants pastel shields to nearby teammates and shreds boss armor.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Defensive quake that grants nearby allies temporary shields and shreds armor.',
+        specialMechanics: ['ally_shield_pulse', 'armor_shred_25', 'micro_stun'],
+        stats: {
+          damage: 94,
+          cooldown: 1.65,
+          count: 2,
+          area: 165,
+          pierce: 999,
+          duration: 0.65,
+          speed: 0,
+          knockback: 240,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_bastion_quake_b',
+        label: '+12% Armor, +35 Max HP',
+        modifiers: { armor: 0.12, maxHpFlat: 35 },
+      },
+    },
+  }),
+
+  reapers_pendulum: buildSynergy({
+    id: 'reapers_pendulum',
+    classId: 'knight',
+    name: "Reaper's Pendulum",
+    projectileSprite: 'axe',
+    color: PALETTE.coralDark,
+    requires: ['spinning_axe', 'chain_flail'],
+    description: 'Heavy spiraling boomerang flail-axes from Spinning Axe + Chain Flail.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Harvest Scythe Ring',
+      shortTag: 'SWARM · SWEEP',
+      color: PALETTE.coralDark,
+      description: '6 wide chained flail-axes sweep huge spiraling arcs across swarms.',
+      evolvedSpec: {
+        behavior: 'boomerang',
+        summary: '6 wide spiraling boomerang axes tearing through swarms on both arcs.',
+        specialMechanics: ['spiral_boomerang', 'bleed_bonus_crit', 'infinite_pierce'],
+        stats: {
+          damage: 80,
+          cooldown: 1.22,
+          count: 6,
+          area: 48,
+          pierce: 999,
+          duration: 2.4,
+          speed: 370,
+          knockback: 140,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_reapers_pendulum_a',
+        label: '+15% All Area, +10% All Damage',
+        modifiers: { areaMult: 0.15, damageMult: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Guillotine Cleaver',
+      shortTag: 'BOSS · BLEED',
+      color: PALETTE.roseDark,
+      description: '3 brutal boss-seeking axes deal massive crit damage and heavy bleed DoT.',
+      evolvedSpec: {
+        behavior: 'boomerang',
+        summary: '3 high-velocity execution axes with +25% crit chance and severe bleed.',
+        specialMechanics: ['boss_cleaver', 'heavy_bleed_dot', 'armor_shred_20'],
+        stats: {
+          damage: 126,
+          cooldown: 1.12,
+          count: 3,
+          area: 38,
+          pierce: 999,
+          duration: 2.1,
+          speed: 440,
+          knockback: 95,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_reapers_pendulum_b',
+        label: '+16% All Damage, +12% Crit Chance',
+        modifiers: { damageMult: 0.16, critChance: 0.12 },
+      },
+    },
+  }),
+
+  divine_judgment: buildSynergy({
+    id: 'divine_judgment',
+    classId: 'knight',
+    name: 'Divine Judgment',
+    projectileSprite: 'hammer',
+    color: PALETTE.butter,
+    requires: ['ground_slam', 'holy_hammer'],
+    description: 'Sacred hammers and seismic craters from Ground Slam + Holy Hammer.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Sanctified Barrage',
+      shortTag: 'SWARM · CRATERS',
+      color: PALETTE.butter,
+      description: '6 holy hammers trigger wide golden aftershocks and heal on multi-kills.',
+      evolvedSpec: {
+        behavior: 'rain',
+        summary: '6 towering holy hammers creating wide seismic aftershocks and sustain.',
+        specialMechanics: ['seismic_aftershock', 'holy_crater', 'minor_lifesteal'],
+        stats: {
+          damage: 114,
+          cooldown: 1.88,
+          count: 6,
+          area: 118,
+          pierce: 999,
+          duration: 0.75,
+          speed: 0,
+          knockback: 210,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_divine_judgment_a',
+        label: '+1.5 HP/s Regen, +16% All Area',
+        modifiers: { hpRegen: 1.5, areaMult: 0.16 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Radiant Cathedral',
+      shortTag: 'TEAM · HEAL ZONE',
+      color: PALETTE.mint,
+      description: '4 sacred hammers drop consecrated zones that heal allies and burn bosses.',
+      evolvedSpec: {
+        behavior: 'rain',
+        summary: '4 consecrated hammers that leave healing sanctuary zones for the whole squad.',
+        specialMechanics: ['consecrated_heal_zone', 'armor_shred_20', 'holy_crater'],
+        stats: {
+          damage: 138,
+          cooldown: 1.78,
+          count: 4,
+          area: 105,
+          pierce: 999,
+          duration: 0.75,
+          speed: 0,
+          knockback: 160,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_divine_judgment_b',
+        label: '+2.0 HP/s Regen, +25 Max HP',
+        modifiers: { hpRegen: 2.0, maxHpFlat: 25 },
+      },
+    },
+  }),
+
+  valkyrie_blitz: buildSynergy({
+    id: 'valkyrie_blitz',
+    classId: 'knight',
+    name: 'Valkyrie Blitz',
+    projectileSprite: 'spear',
+    color: PALETTE.rose,
+    requires: ['spear_thrust', 'blade_dash'],
+    description: 'Phantom spear-dashes forged from Spear Thrust + Blade Dash.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Skewer Tempest',
+      shortTag: 'SWARM · CHAIN DASH',
+      color: PALETTE.rose,
+      description: '5 phantom valkyrie spears chain-dash across packs with wide rose trails.',
+      evolvedSpec: {
+        behavior: 'dash',
+        summary: '5 high-speed spear phantoms slicing through dense lines with burning trails.',
+        specialMechanics: ['multi_phantom_dash', 'piercing_trail', 'high_speed_blitz'],
+        stats: {
+          damage: 78,
+          cooldown: 1.0,
+          count: 5,
+          area: 54,
+          pierce: 999,
+          duration: 0.58,
+          speed: 680,
+          knockback: 125,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_valkyrie_blitz_a',
+        label: '-10% All Cooldowns, +14% Move Speed',
+        modifiers: { cooldownReduction: 0.1, moveSpeedMult: 0.14 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Lance of Longinus',
+      shortTag: 'BOSS · PIERCE',
+      color: PALETTE.butter,
+      description: '3 focused golden lances impale bosses with +25% crit and armor shred.',
+      evolvedSpec: {
+        behavior: 'dash',
+        summary: '3 ultra-fast boss-piercing lances with crit surge and armor shred.',
+        specialMechanics: ['focused_boss_lance', 'armor_shred_25', 'crit_surge'],
+        stats: {
+          damage: 124,
+          cooldown: 0.92,
+          count: 3,
+          area: 40,
+          pierce: 999,
+          duration: 0.52,
+          speed: 780,
+          knockback: 85,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_valkyrie_blitz_b',
+        label: '+16% All Damage, -10% All Cooldowns',
+        modifiers: { damageMult: 0.16, cooldownReduction: 0.1 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // ALCHEMIST SYNERGIES (5)
+  // ==========================================================================
+  sanctuary_choir: buildSynergy({
+    id: 'sanctuary_choir',
+    classId: 'alchemist',
+    name: 'Sanctuary Choir',
+    color: PALETTE.mint,
+    requires: ['healing_mist', 'haste_aura'],
+    description: 'Radiant sanctuary clouds forged from Healing Mist + Haste Aura.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Harmonic Gale Field',
+      shortTag: 'SWARM · PULSE ZONE',
+      color: PALETTE.mint,
+      description: '3 expansive sanctuary clouds pulse wide knockback damage while healing.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: '3 wide harmonic clouds that clear packs with rhythmic damage pulses and heal.',
+        specialMechanics: ['ally_heal_field', 'harmonic_damage_pulse', 'wide_zone'],
+        stats: {
+          damage: 44,
+          cooldown: 4.1,
+          count: 3,
+          area: 152,
+          pierce: 999,
+          duration: 3.8,
+          speed: 0,
+          knockback: 75,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_sanctuary_choir_a',
+        label: '+18% All Area, +1.5 HP/s Regen',
+        modifiers: { areaMult: 0.18, hpRegen: 1.5 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Overdrive Basilica',
+      shortTag: 'TEAM · HASTE+HEAL',
+      color: PALETTE.butter,
+      description: '2 potent sanctuaries supercharge allies with rapid heals and +25% haste.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: '2 supercharged team sanctuaries with boosted healing and extended haste.',
+        specialMechanics: ['ally_heal_field_strong', 'ally_haste_buff', 'harmonic_damage_pulse'],
+        stats: {
+          damage: 34,
+          cooldown: 3.9,
+          count: 2,
+          area: 145,
+          pierce: 999,
+          duration: 4.2,
+          speed: 0,
+          knockback: 40,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_sanctuary_choir_b',
+        label: '+2.5 HP/s Regen, -12% All Cooldowns',
+        modifiers: { hpRegen: 2.5, cooldownReduction: 0.12 },
+      },
+    },
+  }),
+
+  caustic_singularity: buildSynergy({
+    id: 'caustic_singularity',
+    classId: 'alchemist',
+    name: 'Caustic Singularity',
+    projectileSprite: 'vial',
+    color: PALETTE.butterDark,
+    requires: ['acid_flask', 'gravity_potion'],
+    description: 'Corrosive gravity wells forged from Acid Flask + Gravity Potion.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Maelstrom Dissolution',
+      shortTag: 'SWARM · VORTEX',
+      color: PALETTE.butterDark,
+      description: '3 wide acid-gravity wells drag entire hordes inward and dissolve them.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: '3 wide corrosive vortexes that cluster packs tightly and dissolve them.',
+        specialMechanics: ['gravity_vortex', 'armor_shred_35', 'acid_dot_pool'],
+        stats: {
+          damage: 48,
+          cooldown: 2.3,
+          count: 3,
+          area: 158,
+          pierce: 999,
+          duration: 4.6,
+          speed: 0,
+          knockback: 0,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_caustic_singularity_a',
+        label: '+18% All Area, +12% All Damage',
+        modifiers: { areaMult: 0.18, damageMult: 0.12 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Meltdown Crucible',
+      shortTag: 'BOSS · +55% VULN',
+      color: PALETTE.sage,
+      description: '2 concentrated acid wells inflict +55% squad-wide armor shred and heavy DoT.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: '2 intense boss-melting acid wells with +55% damage vulnerability for the squad.',
+        specialMechanics: ['armor_shred_55', 'heavy_acid_dot', 'gravity_vortex'],
+        stats: {
+          damage: 76,
+          cooldown: 2.15,
+          count: 2,
+          area: 126,
+          pierce: 999,
+          duration: 4.8,
+          speed: 0,
+          knockback: 0,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_caustic_singularity_b',
+        label: '+20% All Damage, +10% All Area',
+        modifiers: { damageMult: 0.2, areaMult: 0.1 },
+      },
+    },
+  }),
+
+  aegis_lantern: buildSynergy({
+    id: 'aegis_lantern',
+    classId: 'alchemist',
+    name: 'Aegis Lantern',
+    color: PALETTE.butter,
+    requires: ['protective_ward', 'revive_totem'],
+    description: 'Fortified bastion lanterns forged from Protective Ward + Revive Totem.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Prism Ward Spire',
+      shortTag: 'SWARM · BOLTS',
+      color: PALETTE.peach,
+      description: '3 ward lanterns fire rapid piercing light bolts and push packs away.',
+      evolvedSpec: {
+        behavior: 'totem',
+        summary: '3 offensive sanctuary lanterns firing rapid piercing light volleys.',
+        specialMechanics: ['rapid_ward_bolts', 'shield_pulse', 'rapid_revive_totem'],
+        stats: {
+          damage: 66,
+          cooldown: 4.1,
+          count: 3,
+          area: 195,
+          pierce: 4,
+          duration: 11.0,
+          speed: 460,
+          knockback: 125,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_aegis_lantern_a',
+        label: '+15% All Damage, +30 Max HP',
+        modifiers: { damageMult: 0.15, maxHpFlat: 30 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Beacon of Renewal',
+      shortTag: 'TEAM · REVIVE+',
+      color: PALETTE.butter,
+      description: '2 bastion lanterns grant thicker squad shields, regen, and 3x revive speed.',
+      evolvedSpec: {
+        behavior: 'totem',
+        summary: '2 fortified support lanterns with boosted squad shields and ultra-fast revives.',
+        specialMechanics: ['shield_pulse_strong', 'rapid_revive_totem_3x', 'orbiting_ward_bolts'],
+        stats: {
+          damage: 54,
+          cooldown: 4.2,
+          count: 2,
+          area: 205,
+          pierce: 3,
+          duration: 12.5,
+          speed: 420,
+          knockback: 90,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_aegis_lantern_b',
+        label: '+45 Max HP, +12% Armor',
+        modifiers: { maxHpFlat: 45, armor: 0.12 },
+      },
+    },
+  }),
+
+  plague_glacier: buildSynergy({
+    id: 'plague_glacier',
+    classId: 'alchemist',
+    name: 'Plague Glacier',
+    projectileSprite: 'vial',
+    color: PALETTE.babyBlue,
+    requires: ['venom_nova', 'frost_tonic'],
+    description: 'Venomous frost novas forged from Venom Nova + Frost Tonic.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Rime Blight Wave',
+      shortTag: 'SWARM · FROST+DOT',
+      color: PALETTE.babyBlue,
+      description: 'Massive double frost-venom wave freezes crowds and spreads virulent poison.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Expansive double frost-venom rings that freeze and dissolve whole waves.',
+        specialMechanics: ['freeze_slow', 'venom_dot', 'shatter_bonus'],
+        stats: {
+          damage: 78,
+          cooldown: 1.82,
+          count: 2,
+          area: 195,
+          pierce: 999,
+          duration: 0.8,
+          speed: 0,
+          knockback: 125,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_plague_glacier_a',
+        label: '+18% All Area, +10% All Damage',
+        modifiers: { areaMult: 0.18, damageMult: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Neurotoxin Shatter',
+      shortTag: 'BOSS · VENOM',
+      color: PALETTE.mintDark,
+      description: 'Concentrated toxic nova inflicts +30% armor shred and lethal venom DoT.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'High-potency venom-frost eruption that shreds boss armor and stacks heavy DoT.',
+        specialMechanics: ['heavy_venom_dot', 'armor_shred_30', 'shatter_bonus'],
+        stats: {
+          damage: 118,
+          cooldown: 1.62,
+          count: 2,
+          area: 148,
+          pierce: 999,
+          duration: 0.72,
+          speed: 0,
+          knockback: 80,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_plague_glacier_b',
+        label: '+18% All Damage, -8% All Cooldowns',
+        modifiers: { damageMult: 0.18, cooldownReduction: 0.08 },
+      },
+    },
+  }),
+
+  celestial_panacea: buildSynergy({
+    id: 'celestial_panacea',
+    classId: 'alchemist',
+    name: 'Celestial Panacea',
+    projectileSprite: 'vial',
+    color: PALETTE.coral,
+    requires: ['bouncing_vial', 'starlight_elixir'],
+    description: 'Starlight-charged ricochet vials from Bouncing Vial + Starlight Elixir.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Comet Splash Vials',
+      shortTag: 'SWARM · RICOCHET',
+      color: PALETTE.coral,
+      description: '6 starlight vials bounce 10 times with explosive pastel spark bursts.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '6 hyper-bouncing starlight vials erupting in wide pastel sparks.',
+        specialMechanics: ['high_ricochet', 'spark_burst', 'ally_starlight_buff'],
+        stats: {
+          damage: 54,
+          cooldown: 0.92,
+          count: 6,
+          area: 32,
+          pierce: 10,
+          duration: 2.9,
+          speed: 495,
+          knockback: 65,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_celestial_panacea_a',
+        label: '+14% All Area, -10% All Cooldowns',
+        modifiers: { areaMult: 0.14, cooldownReduction: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Astral Elixir Choir',
+      shortTag: 'TEAM · CRIT BUFF',
+      color: PALETTE.lavender,
+      description: '4 homing vials bathe the squad in extended +15% Crit & Haste and heal.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '4 focused astral vials that continuously refresh squad crit/haste buffs and shred.',
+        specialMechanics: ['ally_starlight_buff_strong', 'armor_shred_20', 'spark_burst'],
+        stats: {
+          damage: 72,
+          cooldown: 0.88,
+          count: 4,
+          area: 28,
+          pierce: 6,
+          duration: 2.7,
+          speed: 540,
+          knockback: 45,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_celestial_panacea_b',
+        label: '+16% Crit Chance, -10% All Cooldowns',
+        modifiers: { critChance: 0.16, cooldownReduction: 0.1 },
+      },
+    },
+  }),
+};
+
+export const SYNERGY_LIST: readonly SynergyDef[] = Object.values(SYNERGIES);
+
+export const EVOLUTION_BRANCH_LIST: readonly EvolutionBranchDef[] = SYNERGY_LIST.flatMap(
+  (syn) => syn.branches
+);
+
+export const EVOLUTION_BRANCHES: Record<EvolutionBranchId, EvolutionBranchDef> =
+  EVOLUTION_BRANCH_LIST.reduce(
+    (acc, branch) => {
+      acc[branch.id] = branch;
+      return acc;
+    },
+    {} as Record<EvolutionBranchId, EvolutionBranchDef>
+  );
+
+export const EVOLUTION_BRANCH_IDS: readonly EvolutionBranchId[] = EVOLUTION_BRANCH_LIST.map(
+  (b) => b.id
+);
+
+export function getSynergyDef(id: SynergyId): SynergyDef {
+  return SYNERGIES[id];
+}
+
+export function getSynergiesForClass(classId: ClassId): SynergyDef[] {
+  return SYNERGY_LIST.filter((s) => s.classId === classId);
+}
+
+/**
+ * Finds the synergy that uses a given ability, if any.
+ */
+export function findSynergyForAbility(abilityId: AbilityId): SynergyDef | undefined {
+  return SYNERGY_LIST.find(
+    (s) => s.requires[0] === abilityId || s.requires[1] === abilityId
+  );
+}
+
+export function isEvolutionBranchId(id: string): id is EvolutionBranchId {
+  return Object.prototype.hasOwnProperty.call(EVOLUTION_BRANCHES, id);
+}
+
+export function getEvolutionBranchDef(
+  id: EvolutionBranchId | SynergyId
+): EvolutionBranchDef {
+  if (isEvolutionBranchId(id)) {
+    return EVOLUTION_BRANCHES[id];
+  }
+  return SYNERGIES[id].branches[0];
+}
+
+export function getEvolutionBranchesForSynergy(
+  synergyId: SynergyId
+): readonly [EvolutionBranchDef, EvolutionBranchDef] {
+  return SYNERGIES[synergyId].branches;
+}
+
+export function getBranchKeyFromId(id?: EvolutionBranchId): EvolutionBranchKey {
+  return id?.endsWith('_b') ? 'B' : 'A';
+}
+
+export function parseSynergyIdFromSource(sourceId: CombatSourceId): SynergyId | null {
+  if (isEvolutionBranchId(sourceId)) {
+    return EVOLUTION_BRANCHES[sourceId].synergyId;
+  }
+  if (Object.prototype.hasOwnProperty.call(SYNERGIES, sourceId)) {
+    return sourceId as SynergyId;
+  }
+  return null;
+}

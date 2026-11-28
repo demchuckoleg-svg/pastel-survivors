@@ -1511,3 +1511,6 @@ export function getAbilityStatsAtLevel(def: AbilityDef, level: number): AbilityS
 
   return stats;
 }
+
+export * from '../evolutions';
+

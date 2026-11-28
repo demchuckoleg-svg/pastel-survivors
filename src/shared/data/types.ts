@@ -7,7 +7,14 @@ export type BossId =
   | 'twin_macaron_mint'
   | 'twin_macaron_rose'
   | 'countess_tiramisu';
-export type PickupSpriteId = 'xp_small' | 'xp_medium' | 'xp_large' | 'heart' | 'magnet' | 'chest';
+export type PickupSpriteId =
+  | 'xp_small'
+  | 'xp_medium'
+  | 'xp_large'
+  | 'heart'
+  | 'magnet'
+  | 'chest'
+  | 'jam_droplet';
 export type ProjectileSpriteId =
   | 'fireball'
   | 'ice'
@@ -103,23 +110,24 @@ export type SynergyIconId =
   | 'celestial_panacea';
 
 export type ArtifactIconId =
-  // Mage (3)
+  // Unified 16-Artifact Shared Pool (6 merged core + 10 new pastel artifacts)
   | 'prismatic_focus'
-  | 'aether_chronometer'
   | 'mana_conduit'
-  // Ranger (3)
   | 'quicksilver_quiver'
-  | 'split_fletching_charm'
-  | 'hawkeye_monocle'
-  // Knight (3)
   | 'valkyrie_crest'
-  | 'titans_gauntlet'
   | 'retribution_aegis'
-  // Alchemist (3)
-  | 'philosophers_censer'
   | 'aether_alembic'
-  | 'chrono_distillate'
-  // Fallback (1)
+  | 'prism_sugar_lens'
+  | 'whipped_mirage_bell'
+  | 'sour_lemon_battery'
+  | 'caramelized_hourglass'
+  | 'marshmallow_cushion'
+  | 'strawberry_jam_jar'
+  | 'velvet_ribbon_compass'
+  | 'double_scoop_sundae'
+  | 'macaron_resonance_charm'
+  | 'cursed_licorice_dice'
+  // Fallback once all 16 are owned
   | 'ascended_relic';
 
 export type IconId = AbilityIconId | SynergyIconId | ArtifactIconId;
@@ -128,6 +136,11 @@ export type ClassId = HeroId;
 export type AbilityId = AbilityIconId;
 export type SynergyId = SynergyIconId;
 export type ArtifactId = ArtifactIconId;
+
+export type EvolutionBranchRole = 'SWARM' | 'BOSS' | 'TEAM';
+export type EvolutionBranchKey = 'A' | 'B';
+export type EvolutionBranchId = `${SynergyId}_a` | `${SynergyId}_b`;
+export type CombatSourceId = AbilityId | SynergyId | EvolutionBranchId;
 
 /**
  * Permanent global stat modifier keys accumulated from Lv 5 / Lv 10 ability passives,
@@ -143,6 +156,7 @@ export type GlobalStatKey =
   | 'critMultiplier'
   | 'xpGainMult'
   | 'maxHpFlat'
+  | 'maxHpMult'
   | 'hpRegen'
   | 'armor'
   | 'knockbackMult'
@@ -245,6 +259,21 @@ export interface SynergyBehaviorSpec {
   stats: AbilityStats;
 }
 
+export interface EvolutionBranchDef {
+  id: EvolutionBranchId;
+  synergyId: SynergyId;
+  branch: EvolutionBranchKey;
+  role: EvolutionBranchRole;
+  name: string;
+  shortTitle: string;
+  shortTag: string;
+  color: string;
+  projectileSprite?: ProjectileSpriteId;
+  description: string;
+  evolvedSpec: SynergyBehaviorSpec;
+  bonusPassive: GlobalPassive;
+}
+
 export interface SynergyDef {
   id: SynergyId;
   classId: ClassId;
@@ -258,15 +287,24 @@ export interface SynergyDef {
   evolvedSpec: SynergyBehaviorSpec;
   /** Additional permanent global passive granted on evolution. */
   bonusPassive: GlobalPassive;
+  /** Two tactical branching evolution forks: Branch A (SWARM) and Branch B (BOSS or TEAM). */
+  branches: readonly [EvolutionBranchDef, EvolutionBranchDef];
 }
 
 export type ArtifactSpecialEffect =
-  | 'double_cast_every_5th'
   | 'retribution_shockwave'
   | 'full_heal_on_pickup'
-  | 'aura_radius_boost'
   | 'overheal_to_shield'
-  | 'shared_cooldown_aura';
+  | 'long_range_damage'
+  | 'echo_cast_every_6th'
+  | 'lemon_chain_lightning'
+  | 'debuff_amp_and_duration'
+  | 'heavy_hit_cushion'
+  | 'jam_droplet_spawner'
+  | 'xp_haste_stacks'
+  | 'boss_elite_crit'
+  | 'macaron_resonance_aura'
+  | 'bonus_reroll';
 
 export interface ArtifactDef {
   id: ArtifactId;

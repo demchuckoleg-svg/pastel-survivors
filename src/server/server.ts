@@ -353,6 +353,13 @@ export function createGameServer(options: GameServerOptions = {}): GameServerHan
         break;
       }
 
+      case 'REROLL_UPGRADE': {
+        if (meta.room && meta.playerId) {
+          meta.room.handleRerollUpgrade(meta.playerId);
+        }
+        break;
+      }
+
       case 'RECONNECT': {
         const roomCode = normalizeRoomCode(msg.roomCode);
         if (!roomCode || typeof msg.reconnectToken !== 'string' || msg.reconnectToken.length === 0) {

@@ -2,16 +2,16 @@ import { PALETTE } from './palette';
 import type { ArtifactDef, ArtifactId, ClassId } from './types';
 
 /**
- * All 9 class-specific Boss Artifacts (3 per class) plus the Ascended Relic
- * fallback awarded once all 3 class artifacts have been collected.
+ * Unified 16-Artifact Shared Pool (no class or boss drop restrictions)
+ * plus the fallback relic granted once a player owns all 16 artifacts.
  */
 export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
   // ==========================================================================
-  // MAGE ARTIFACTS (3)
+  // 1-6: MERGED CORE ARTIFACTS (SHARED POOL)
   // ==========================================================================
   prismatic_focus: {
     id: 'prismatic_focus',
-    classId: 'mage',
+    classId: 'any',
     name: 'Prismatic Focus',
     iconId: 'prismatic_focus',
     color: PALETTE.lavender,
@@ -26,26 +26,9 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     },
   },
 
-  aether_chronometer: {
-    id: 'aether_chronometer',
-    classId: 'mage',
-    name: 'Aether Chronometer',
-    iconId: 'aether_chronometer',
-    color: PALETTE.babyBlue,
-    description: '-18% All Cooldowns. Every 5th ability cast automatically double-casts.',
-    passive: {
-      id: 'artifact_aether_chronometer',
-      label: '-18% All Cooldowns (Every 5th cast double-casts)',
-      modifiers: {
-        cooldownReduction: 0.18,
-      },
-    },
-    specialEffect: 'double_cast_every_5th',
-  },
-
   mana_conduit: {
     id: 'mana_conduit',
-    classId: 'mage',
+    classId: 'any',
     name: 'Mana Conduit',
     iconId: 'mana_conduit',
     color: PALETTE.rose,
@@ -60,12 +43,9 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     },
   },
 
-  // ==========================================================================
-  // RANGER ARTIFACTS (3)
-  // ==========================================================================
   quicksilver_quiver: {
     id: 'quicksilver_quiver',
-    classId: 'ranger',
+    classId: 'any',
     name: 'Quicksilver Quiver',
     iconId: 'quicksilver_quiver',
     color: PALETTE.mint,
@@ -80,46 +60,9 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     },
   },
 
-  split_fletching_charm: {
-    id: 'split_fletching_charm',
-    classId: 'ranger',
-    name: 'Split-Fletching Charm',
-    iconId: 'split_fletching_charm',
-    color: PALETTE.butter,
-    description: '+1 Projectile and +1 Pierce to all abilities.',
-    passive: {
-      id: 'artifact_split_fletching_charm',
-      label: '+1 Projectile, +1 Pierce to All Abilities',
-      modifiers: {
-        projectileBonus: 1,
-        pierceBonus: 1,
-      },
-    },
-  },
-
-  hawkeye_monocle: {
-    id: 'hawkeye_monocle',
-    classId: 'ranger',
-    name: 'Hawkeye Monocle',
-    iconId: 'hawkeye_monocle',
-    color: PALETTE.periwinkle,
-    description: '+25% Crit Chance and boosts Critical Multiplier to 2.0x (+0.4x).',
-    passive: {
-      id: 'artifact_hawkeye_monocle',
-      label: '+25% Crit Chance, +0.4x Crit Multiplier (2.0x+)',
-      modifiers: {
-        critChance: 0.25,
-        critMultiplier: 0.4,
-      },
-    },
-  },
-
-  // ==========================================================================
-  // KNIGHT ARTIFACTS (3)
-  // ==========================================================================
   valkyrie_crest: {
     id: 'valkyrie_crest',
-    classId: 'knight',
+    classId: 'any',
     name: 'Valkyrie Crest',
     iconId: 'valkyrie_crest',
     color: PALETTE.butterLight,
@@ -135,26 +78,9 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     },
   },
 
-  titans_gauntlet: {
-    id: 'titans_gauntlet',
-    classId: 'knight',
-    name: "Titan's Gauntlet",
-    iconId: 'titans_gauntlet',
-    color: PALETTE.peach,
-    description: '+30% All Damage and +40% Knockback.',
-    passive: {
-      id: 'artifact_titans_gauntlet',
-      label: '+30% All Damage, +40% Knockback',
-      modifiers: {
-        damageMult: 0.3,
-        knockbackMult: 0.4,
-      },
-    },
-  },
-
   retribution_aegis: {
     id: 'retribution_aegis',
-    classId: 'knight',
+    classId: 'any',
     name: 'Retribution Aegis',
     iconId: 'retribution_aegis',
     color: PALETTE.coral,
@@ -168,35 +94,14 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     specialEffect: 'retribution_shockwave',
   },
 
-  // ==========================================================================
-  // ALCHEMIST ARTIFACTS (3)
-  // ==========================================================================
-  philosophers_censer: {
-    id: 'philosophers_censer',
-    classId: 'alchemist',
-    name: "Philosopher's Censer",
-    iconId: 'philosophers_censer',
-    color: PALETTE.butter,
-    description: '+30% All Area, +30 Max HP, and +25% bonus radius to all healing/support auras.',
-    passive: {
-      id: 'artifact_philosophers_censer',
-      label: '+30% All Area, +30 Max HP (+25% Aura Radius)',
-      modifiers: {
-        areaMult: 0.3,
-        maxHpFlat: 30,
-      },
-    },
-    specialEffect: 'aura_radius_boost',
-  },
-
   aether_alembic: {
     id: 'aether_alembic',
-    classId: 'alchemist',
+    classId: 'any',
     name: 'Aether Alembic',
     iconId: 'aether_alembic',
     color: PALETTE.mint,
     description:
-      '+1.5 HP/s Regen and +18% All Area. Excess healing converts into temporary pastel shield HP.',
+      '+1.5 HP/s Regen and +18% All Area. Excess healing converts into capped pastel shield HP.',
     passive: {
       id: 'artifact_aether_alembic',
       label: '+1.5 HP/s Regen, +18% Area (Overheal -> Shield)',
@@ -208,70 +113,218 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     specialEffect: 'overheal_to_shield',
   },
 
-  chrono_distillate: {
-    id: 'chrono_distillate',
-    classId: 'alchemist',
-    name: 'Chrono Distillate',
-    iconId: 'chrono_distillate',
-    color: PALETTE.coral,
-    description:
-      '-18% All Cooldowns and +10% Move Speed. Passively grants nearby allies -12% Cooldown Haste.',
+  // ==========================================================================
+  // 7-16: NEW PASTEL ARTIFACTS (SHARED POOL)
+  // ==========================================================================
+  prism_sugar_lens: {
+    id: 'prism_sugar_lens',
+    classId: 'any',
+    name: 'Prism Sugar Lens',
+    iconId: 'prism_sugar_lens',
+    color: PALETTE.babyBlue,
+    description: '+1 Projectile Pierce and +15% damage to enemies more than 350 px away.',
     passive: {
-      id: 'artifact_chrono_distillate',
-      label: '-18% All Cooldowns, +10% Move Speed (Shared CD Aura)',
+      id: 'artifact_prism_sugar_lens',
+      label: '+1 Pierce, +15% Long-Range Damage (>350 px)',
       modifiers: {
-        cooldownReduction: 0.18,
-        moveSpeedMult: 0.1,
+        pierceBonus: 1,
       },
     },
-    specialEffect: 'shared_cooldown_aura',
+    specialEffect: 'long_range_damage',
+  },
+
+  whipped_mirage_bell: {
+    id: 'whipped_mirage_bell',
+    classId: 'any',
+    name: 'Whipped Mirage Bell',
+    iconId: 'whipped_mirage_bell',
+    color: PALETTE.creamDark,
+    description: 'Every 6th weapon activation triggers a non-recursive echo cast at 60% damage.',
+    passive: {
+      id: 'artifact_whipped_mirage_bell',
+      label: 'Every 6th Weapon Cast: 60% Damage Echo',
+      modifiers: {},
+    },
+    specialEffect: 'echo_cast_every_6th',
+  },
+
+  sour_lemon_battery: {
+    id: 'sour_lemon_battery',
+    classId: 'any',
+    name: 'Sour Lemon Battery',
+    iconId: 'sour_lemon_battery',
+    color: PALETTE.butter,
+    description: '15% chance on hit to arc lightning to 2 nearby enemies for 35% weapon damage.',
+    passive: {
+      id: 'artifact_sour_lemon_battery',
+      label: '15% On Hit: Chain Lightning (2 targets, 35% DMG)',
+      modifiers: {},
+    },
+    specialEffect: 'lemon_chain_lightning',
+  },
+
+  caramelized_hourglass: {
+    id: 'caramelized_hourglass',
+    classId: 'any',
+    name: 'Caramelized Hourglass',
+    iconId: 'caramelized_hourglass',
+    color: PALETTE.peach,
+    description:
+      'Enemies afflicted by slow, chill, or poison take +18% damage from all sources and keep debuffs 25% longer.',
+    passive: {
+      id: 'artifact_caramelized_hourglass',
+      label: 'Slow/Chill/Poison: +18% DMG Taken & +25% Duration',
+      modifiers: {},
+    },
+    specialEffect: 'debuff_amp_and_duration',
+  },
+
+  marshmallow_cushion: {
+    id: 'marshmallow_cushion',
+    classId: 'any',
+    name: 'Marshmallow Cushion',
+    iconId: 'marshmallow_cushion',
+    color: PALETTE.rose,
+    description:
+      '+15% Max HP; reduces single hits exceeding 25% Max HP by 35% (10s internal cooldown).',
+    passive: {
+      id: 'artifact_marshmallow_cushion',
+      label: '+15% Max HP, -35% Heavy Hit Damage (10s CD)',
+      modifiers: {
+        maxHpMult: 0.15,
+      },
+    },
+    specialEffect: 'heavy_hit_cushion',
+  },
+
+  strawberry_jam_jar: {
+    id: 'strawberry_jam_jar',
+    classId: 'any',
+    name: 'Strawberry Jam Jar',
+    iconId: 'strawberry_jam_jar',
+    color: PALETTE.coral,
+    description:
+      'Damaging bosses or killing elites spawns a Jam Droplet healing 4 HP on pickup (3s cooldown).',
+    passive: {
+      id: 'artifact_strawberry_jam_jar',
+      label: 'Boss Hit / Elite Kill: Spawn 4 HP Jam Droplet (3s CD)',
+      modifiers: {},
+    },
+    specialEffect: 'jam_droplet_spawner',
+  },
+
+  velvet_ribbon_compass: {
+    id: 'velvet_ribbon_compass',
+    classId: 'any',
+    name: 'Velvet Ribbon Compass',
+    iconId: 'velvet_ribbon_compass',
+    color: PALETTE.periwinkle,
+    description:
+      '+12% Move Speed, +35% Pickup Radius, and XP pickups grant +5% haste for 2s (caps at +15%).',
+    passive: {
+      id: 'artifact_velvet_ribbon_compass',
+      label: '+12% Move Speed, +35% Pickup Radius, XP Haste (+15% cap)',
+      modifiers: {
+        moveSpeedMult: 0.12,
+        pickupRadiusMult: 0.35,
+      },
+    },
+    specialEffect: 'xp_haste_stacks',
+  },
+
+  double_scoop_sundae: {
+    id: 'double_scoop_sundae',
+    classId: 'any',
+    name: 'Double-Scoop Sundae',
+    iconId: 'double_scoop_sundae',
+    color: PALETTE.peachLight,
+    description: '+12% Crit Chance and +25% Crit Damage specifically against Bosses and Elites.',
+    passive: {
+      id: 'artifact_double_scoop_sundae',
+      label: '+12% Crit & +25% Crit DMG vs Bosses & Elites',
+      modifiers: {},
+    },
+    specialEffect: 'boss_elite_crit',
+  },
+
+  macaron_resonance_charm: {
+    id: 'macaron_resonance_charm',
+    classId: 'any',
+    name: 'Macaron Resonance Charm',
+    iconId: 'macaron_resonance_charm',
+    color: PALETTE.sage,
+    description:
+      '+25% Ground Zone / Aura radius; in co-op, teammates within 300 px gain +8% Attack Speed (non-stacking).',
+    passive: {
+      id: 'artifact_macaron_resonance_charm',
+      label: '+25% Zone/Aura Radius; +8% Ally Attack Speed (300 px)',
+      modifiers: {},
+    },
+    specialEffect: 'macaron_resonance_aura',
+  },
+
+  cursed_licorice_dice: {
+    id: 'cursed_licorice_dice',
+    classId: 'any',
+    name: 'Cursed Licorice Dice',
+    iconId: 'cursed_licorice_dice',
+    color: PALETTE.lavenderDark,
+    description: '+25% All Damage and +1 Level-Up Reroll, at the cost of -15% Max HP.',
+    passive: {
+      id: 'artifact_cursed_licorice_dice',
+      label: '+25% All Damage, +1 Level-Up Reroll, -15% Max HP',
+      modifiers: {
+        damageMult: 0.25,
+        maxHpMult: -0.15,
+      },
+    },
+    specialEffect: 'bonus_reroll',
   },
 
   // ==========================================================================
-  // FALLBACK ARTIFACT (PAST 30:00 / ALL 3 CLASS ARTIFACTS OWNED)
+  // FALLBACK REWARD (WHEN ALL 16 ARTIFACTS ARE OWNED)
   // ==========================================================================
   ascended_relic: {
     id: 'ascended_relic',
     classId: 'any',
-    name: 'Ascended Relic',
+    name: 'Ascended Feast',
     iconId: 'ascended_relic',
     color: PALETTE.cream,
-    description: '+15% All Damage, +20 Max HP, and Full Heal.',
+    description: 'All 16 Artifacts owned! Restores Full HP and grants a large bonus XP surge.',
     passive: {
       id: 'artifact_ascended_relic',
-      label: '+15% All Damage, +20 Max HP, Full Heal',
-      modifiers: {
-        damageMult: 0.15,
-        maxHpFlat: 20,
-      },
+      label: 'Full Heal + Bonus XP Surge',
+      modifiers: {},
     },
     specialEffect: 'full_heal_on_pickup',
     isFallback: true,
   },
 };
 
-export const CLASS_ARTIFACTS: readonly ArtifactDef[] = Object.values(ARTIFACTS).filter(
+export const SHARED_ARTIFACTS: readonly ArtifactDef[] = Object.values(ARTIFACTS).filter(
   (a) => !a.isFallback
 );
+
+/** Alias preserved for any existing callers expecting `CLASS_ARTIFACTS`. */
+export const CLASS_ARTIFACTS: readonly ArtifactDef[] = SHARED_ARTIFACTS;
 
 export const ASCENDED_RELIC: ArtifactDef = ARTIFACTS.ascended_relic;
 
 export function getArtifactDef(id: ArtifactId): ArtifactDef {
-  return ARTIFACTS[id];
+  return ARTIFACTS[id] ?? ASCENDED_RELIC;
 }
 
-export function getArtifactsForClass(classId: ClassId): ArtifactDef[] {
-  return CLASS_ARTIFACTS.filter((a) => a.classId === classId);
+export function getArtifactsForClass(_classId?: ClassId): ArtifactDef[] {
+  return [...SHARED_ARTIFACTS];
 }
 
 /**
- * Returns unowned class-specific artifacts, or falls back to Ascended Relic
- * once the player has collected all 3 artifacts for their class.
+ * Returns all unowned artifacts from the unified 16-artifact shared pool,
+ * or falls back to Ascended Feast once the player owns all 16.
  */
 export function getAvailableBossArtifacts(
-  classId: ClassId,
   ownedIds: ReadonlySet<ArtifactId>
 ): ArtifactDef[] {
-  const unowned = getArtifactsForClass(classId).filter((a) => !ownedIds.has(a.id));
+  const unowned = SHARED_ARTIFACTS.filter((a) => !ownedIds.has(a.id));
   return unowned.length > 0 ? unowned : [ASCENDED_RELIC];
 }

@@ -608,6 +608,8 @@ export class GameRoom {
           shortTitle: ev.choice.shortTitle,
           abilityId: ev.choice.abilityId,
           synergyId: ev.choice.synergyId,
+          branchId: ev.choice.branchId,
+          branchRole: ev.choice.branchRole,
           artifactId: ev.choice.artifactId,
           nextLevel: ev.choice.nextLevel,
           remainingQueueCount: ev.remainingQueueCount,
@@ -629,6 +631,7 @@ export class GameRoom {
           source: nextPayload.source,
           choices: nextPayload.choices,
           pendingQueueCount: nextPayload.pendingQueueCount,
+          rerollsLeft: nextPayload.rerollsLeft,
         });
       }
     } else {
@@ -637,6 +640,31 @@ export class GameRoom {
     }
 
     this.dispatchCombatAndLifecycleEvents(events);
+  }
+
+  public handleRerollUpgrade(playerId: PlayerId): void {
+    if (this.status !== 'playing') return;
+    const session = this.sessions.get(playerId);
+    if (!session) return;
+
+    this.sim.rerollUpgrade(playerId);
+    this.touch();
+
+    const payload = this.sim.getPersonalUpgradePayload(playerId);
+    if (payload && session.ws) {
+      session.lastDeliveredBatchId = payload.batchId;
+      session.lastDeliveredQueueCount = payload.pendingQueueCount;
+      this.sendJson(session.ws, {
+        type: 'UpgradeChoices',
+        playerId: session.playerId,
+        slotId: session.slotId,
+        batchId: payload.batchId,
+        source: payload.source,
+        choices: payload.choices,
+        pendingQueueCount: payload.pendingQueueCount,
+        rerollsLeft: payload.rerollsLeft,
+      });
+    }
   }
 
   public triggerVictory(): void {
@@ -1124,6 +1152,7 @@ export class GameRoom {
             source: payload.source,
             choices: payload.choices,
             pendingQueueCount: payload.pendingQueueCount,
+            rerollsLeft: payload.rerollsLeft,
           });
         }
       }

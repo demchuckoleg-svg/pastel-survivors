@@ -1,5 +1,5 @@
 import { ABILITIES, getAbilitiesForClass } from '../data/abilities';
-import { ASCENDED_RELIC, getAvailableBossArtifacts } from '../data/artifacts';
+import { getAvailableBossArtifacts } from '../data/artifacts';
 import { CLASSES, MAX_ABILITY_LEVEL, MAX_ACTIVE_ABILITY_SLOTS } from '../data/classes';
 import { PALETTE } from '../data/palette';
 import { getSynergiesForClass } from '../data/synergies';
@@ -29,11 +29,18 @@ export function buildComputedStats(player: Pick<
   Partial<
     Pick<
       PlayerState,
-      'hasteBuffTimer' | 'starlightBuffTimer' | 'sharedCdAuraTimer' | 'totemRegenTimer'
+      | 'hasteBuffTimer'
+      | 'starlightBuffTimer'
+      | 'sharedCdAuraTimer'
+      | 'totemRegenTimer'
+      | 'compassHasteStacks'
+      | 'compassHasteTimer'
+      | 'macaronAuraTimer'
     >
   >): ComputedPlayerStats {
   const base = CLASSES[player.heroId].baseStats;
   let maxHpFlat = 0;
+  let maxHpMult = 0;
   let moveSpeedMult = 0;
   let pickupRadiusMult = 0;
   let armorBonus = 0;
@@ -51,6 +58,7 @@ export function buildComputedStats(player: Pick<
   for (let i = 0; i < player.globalPassives.length; i++) {
     const m = player.globalPassives[i].modifiers;
     if (m.maxHpFlat) maxHpFlat += m.maxHpFlat;
+    if (m.maxHpMult) maxHpMult += m.maxHpMult;
     if (m.moveSpeedMult) moveSpeedMult += m.moveSpeedMult;
     if (m.pickupRadiusMult) pickupRadiusMult += m.pickupRadiusMult;
     if (m.armor) armorBonus += m.armor;
@@ -74,9 +82,22 @@ export function buildComputedStats(player: Pick<
   const sharedCdBonus = (player.sharedCdAuraTimer ?? 0) > 0 ? 0.12 : 0;
   const totemRegenBonus = (player.totemRegenTimer ?? 0) > 0 ? 0.8 : 0;
 
+  // Velvet Ribbon Compass: +5% haste per XP pickup for 2s (caps at +15%)
+  const compassStacks =
+    (player.compassHasteTimer ?? 0) > 0
+      ? Math.min(3, Math.max(0, player.compassHasteStacks ?? 0))
+      : 0;
+  const compassHasteBonus = compassStacks * 0.05;
+
+  // Macaron Resonance Charm: co-op teammates within 300 px gain +8% Attack Speed (non-stacking)
+  const macaronAuraBonus = (player.macaronAuraTimer ?? 0) > 0 ? 0.08 : 0;
+
+  const hasMacaronResonanceCharm = player.ownedArtifacts.includes('macaron_resonance_charm');
+  const hasCursedLicoriceDice = player.ownedArtifacts.includes('cursed_licorice_dice');
+
   return {
-    maxHp: Math.round(base.maxHp + maxHpFlat),
-    moveSpeed: base.moveSpeed * (1 + moveSpeedMult + hasteMoveBonus),
+    maxHp: Math.max(40, Math.round((base.maxHp + maxHpFlat) * Math.max(0.4, 1 + maxHpMult))),
+    moveSpeed: base.moveSpeed * (1 + moveSpeedMult + hasteMoveBonus + compassHasteBonus),
     pickupRadius: base.pickupRadius * (1 + pickupRadiusMult),
     armor: Math.min(0.75, base.armor + armorBonus),
     critChance: Math.min(0.95, base.critChance + critChanceBonus + starlightCritBonus),
@@ -85,18 +106,32 @@ export function buildComputedStats(player: Pick<
     damageMult: 0.85 + damageMultBonus * 0.8 + retributionBonus,
     cooldownMult: Math.max(
       0.42,
-      1.18 - (cooldownReduction * 0.8 + hasteCdBonus + starlightCdBonus + sharedCdBonus)
+      1.18 -
+        (cooldownReduction * 0.8 +
+          hasteCdBonus +
+          starlightCdBonus +
+          sharedCdBonus +
+          compassHasteBonus +
+          macaronAuraBonus)
     ),
     areaMult: 1 + areaMultBonus,
     xpGainMult: 1 + xpGainMultBonus,
     knockbackMult: 1 + knockbackMultBonus,
     projectileBonus: Math.min(1, Math.round(projectileBonus * 0.8)),
     pierceBonus: Math.round(pierceBonus),
-    hasDoubleCast: player.ownedArtifacts.includes('aether_chronometer'),
     hasRetributionAegis: player.ownedArtifacts.includes('retribution_aegis'),
-    hasAuraRadiusBoost: player.ownedArtifacts.includes('philosophers_censer'),
     hasOverhealToShield: player.ownedArtifacts.includes('aether_alembic'),
-    hasSharedCooldownAura: player.ownedArtifacts.includes('chrono_distillate'),
+    hasAuraRadiusBoost: hasMacaronResonanceCharm,
+    hasPrismSugarLens: player.ownedArtifacts.includes('prism_sugar_lens'),
+    hasWhippedMirageBell: player.ownedArtifacts.includes('whipped_mirage_bell'),
+    hasSourLemonBattery: player.ownedArtifacts.includes('sour_lemon_battery'),
+    hasCaramelizedHourglass: player.ownedArtifacts.includes('caramelized_hourglass'),
+    hasMarshmallowCushion: player.ownedArtifacts.includes('marshmallow_cushion'),
+    hasStrawberryJamJar: player.ownedArtifacts.includes('strawberry_jam_jar'),
+    hasVelvetRibbonCompass: player.ownedArtifacts.includes('velvet_ribbon_compass'),
+    hasDoubleScoopSundae: player.ownedArtifacts.includes('double_scoop_sundae'),
+    hasMacaronResonanceCharm,
+    bonusRerolls: hasCursedLicoriceDice ? 1 : 0,
   };
 }
 
@@ -186,13 +221,36 @@ export function formatAbilityStepShortTag(step?: AbilityLevelStep): string {
 }
 
 export function formatArtifactShortTag(artifact: ArtifactDef): string {
-  if (artifact.specialEffect === 'double_cast_every_5th') return '2x CAST';
-  if (artifact.specialEffect === 'retribution_shockwave') return 'SHOCKWAVE';
-  if (artifact.specialEffect === 'full_heal_on_pickup') return 'FULL HEAL';
-  if (artifact.specialEffect === 'aura_radius_boost') return '+25% AURA';
-  if (artifact.specialEffect === 'overheal_to_shield') return 'OVERHEAL SHIELD';
-  if (artifact.specialEffect === 'shared_cooldown_aura') return 'TEAM CD AURA';
-  return formatGlobalPassiveShortTag(artifact.passive.modifiers);
+  switch (artifact.specialEffect) {
+    case 'retribution_shockwave':
+      return 'SHOCKWAVE';
+    case 'full_heal_on_pickup':
+      return 'HEAL + XP';
+    case 'overheal_to_shield':
+      return 'OVERHEAL SHIELD';
+    case 'long_range_damage':
+      return '+1 PRC · RANGE';
+    case 'echo_cast_every_6th':
+      return '6TH ECHO';
+    case 'lemon_chain_lightning':
+      return '15% ARC';
+    case 'debuff_amp_and_duration':
+      return '+18% DEBUFF';
+    case 'heavy_hit_cushion':
+      return '+15% HP · GUARD';
+    case 'jam_droplet_spawner':
+      return 'JAM HEAL';
+    case 'xp_haste_stacks':
+      return 'XP HASTE';
+    case 'boss_elite_crit':
+      return 'BOSS CRIT';
+    case 'macaron_resonance_aura':
+      return '+25% AURA';
+    case 'bonus_reroll':
+      return '+25% DMG · REROLL';
+    default:
+      return formatGlobalPassiveShortTag(artifact.passive.modifiers);
+  }
 }
 
 export function artifactToLevelUpChoice(artifact: ArtifactDef): LevelUpChoice {
@@ -204,7 +262,7 @@ export function artifactToLevelUpChoice(artifact: ArtifactDef): LevelUpChoice {
     shortTitle: artifact.name,
     shortTag: formatArtifactShortTag(artifact),
     title: artifact.name,
-    subtitle: artifact.isFallback ? 'ASCENDED RELIC' : 'BOSS ARTIFACT',
+    subtitle: artifact.isFallback ? 'ASCENDED FEAST' : 'BOSS ARTIFACT',
     description: artifact.description,
     passivePreview: artifact.passive.label,
     color: artifact.color,
@@ -212,20 +270,22 @@ export function artifactToLevelUpChoice(artifact: ArtifactDef): LevelUpChoice {
 }
 
 /**
- * Generates `count` (default 3) Boss Artifact choices for a player's personal queue.
- * Uses unowned class artifacts first, padding with Ascended Relic if fewer than 3 remain.
+ * Generates up to `count` (default 3) deduplicated Boss Artifact choices from the
+ * unified 16-artifact shared pool. Falls back to Ascended Feast (Full Heal + Bonus XP)
+ * once a player owns all 16 artifacts.
  */
 export function generateBossArtifactChoicesForPlayer(
   player: PlayerState,
+  rng?: RngSource,
   count = 3
 ): LevelUpChoice[] {
   const ownedSet = new Set(player.ownedArtifacts);
-  const available = getAvailableBossArtifacts(player.heroId, ownedSet);
-  const defs: ArtifactDef[] = [...available];
-  while (defs.length < count) {
-    defs.push(ASCENDED_RELIC);
+  const available = getAvailableBossArtifacts(ownedSet);
+  const pool: ArtifactDef[] = [...available];
+  if (rng && pool.length > 1) {
+    rng.shuffle(pool);
   }
-  return defs.slice(0, count).map(artifactToLevelUpChoice);
+  return pool.slice(0, count).map(artifactToLevelUpChoice);
 }
 
 export const ENDLESS_MASTERY_CARDS: readonly LevelUpChoice[] = [
@@ -307,36 +367,41 @@ function buildDiminishingMasteryCards(masteryCount: number): LevelUpChoice[] {
 }
 
 /**
- * Pure upgrade-roll logic: generates up to `count` level-up choice cards for a player,
- * prioritizing Synergy Evolutions, then active upgrades and new class abilities
- * (respecting the 6-slot cap), with endless mastery fallback cards once maxed.
+ * Pure upgrade-roll logic:
+ * - When a Synergy Evolution is ready, returns ONLY the 2 branching tactical forks
+ *   (`SWARM` vs `BOSS`/`TEAM`) side by side for that synergy.
+ * - Otherwise generates up to `count` ability upgrades / new abilities, with
+ *   diminishing Endless Mastery fallbacks once maxed.
  */
 export function generateLevelUpChoicesForPlayer(
   player: PlayerState,
   rng: RngSource,
   count = 3
 ): LevelUpChoice[] {
-  const choices: LevelUpChoice[] = [];
-
-  // 1. High-priority Synergy Evolution cards
+  // 1. High-priority Branching Synergy Evolution (ONLY 2 side-by-side branch cards)
   const readySynergies = getAvailableSynergyEvolutionsForPlayer(player);
-  for (const syn of readySynergies) {
-    if (choices.length >= count) break;
+  if (readySynergies.length > 0) {
+    const syn = readySynergies[0];
     const [reqA, reqB] = syn.requires;
-    choices.push({
+    return syn.branches.map((branch) => ({
       kind: 'synergy',
       synergyId: syn.id,
+      branchId: branch.id,
+      branchKey: branch.branch,
+      branchRole: branch.role,
       tier: 'synergy',
       iconId: syn.iconId,
-      shortTitle: syn.name.toUpperCase(),
-      shortTag: 'EVOLVE',
-      title: syn.name,
-      subtitle: `SYNERGY EVOLUTION (${ABILITIES[reqA].name} + ${ABILITIES[reqB].name})`,
-      description: syn.description,
-      passivePreview: `Frees 1 slot + keeps Lv5/Lv10 passives + ${syn.bonusPassive.label}`,
-      color: syn.color,
-    });
+      shortTitle: branch.shortTitle,
+      shortTag: branch.shortTag,
+      title: branch.name,
+      subtitle: `${syn.name} (${ABILITIES[reqA].name} + ${ABILITIES[reqB].name})`,
+      description: branch.description,
+      passivePreview: `Frees 1 slot + keeps Lv5/Lv10 passives + ${branch.bonusPassive.label}`,
+      color: branch.color,
+    }));
   }
+
+  const choices: LevelUpChoice[] = [];
 
   // 2. Pool of eligible upgrades and new abilities
   const pool: LevelUpChoice[] = [];
@@ -434,7 +499,7 @@ export function refreshPendingChoiceBatch(
   if (batch.source === 'boss_chest') {
     return {
       ...batch,
-      choices: generateBossArtifactChoicesForPlayer(player, 3),
+      choices: generateBossArtifactChoicesForPlayer(player, rng, 3),
     };
   }
   return {

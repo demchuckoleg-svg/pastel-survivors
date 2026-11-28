@@ -1,9 +1,10 @@
 import type {
-  AbilityId,
   ArtifactDef,
   ArtifactId,
   BossId,
+  CombatSourceId,
   EnemySpriteId,
+  EvolutionBranchId,
   PickupSpriteId,
   ProjectileSpriteId,
   SynergyId,
@@ -28,7 +29,7 @@ export type SimEvent =
   | {
       type: 'AbilityFired';
       playerId: PlayerId;
-      abilityId: AbilityId | SynergyId;
+      abilityId: CombatSourceId;
       isSynergy: boolean;
       x: number;
       y: number;
@@ -45,7 +46,7 @@ export type SimEvent =
       type: 'ProjectileSpawned';
       netId: number;
       playerId: PlayerId;
-      sourceId: AbilityId | SynergyId;
+      sourceId: CombatSourceId;
       spriteId?: ProjectileSpriteId;
       kind: ActiveProjectile['kind'];
       x: number;
@@ -153,6 +154,7 @@ export type SimEvent =
       choices: LevelUpChoice[];
       batchId?: number;
       pendingQueueCount?: number;
+      rerollsLeft?: number;
     }
   | {
       type: 'UpgradeChoicesQueued';
@@ -162,6 +164,7 @@ export type SimEvent =
       choices: LevelUpChoice[];
       pendingQueueCount: number;
       isActive: boolean;
+      rerollsLeft?: number;
     }
   | {
       type: 'UpgradePicked';
@@ -170,11 +173,13 @@ export type SimEvent =
       remainingQueueCount: number;
       nextBatchId?: number;
       nextChoices: LevelUpChoice[];
+      nextRerollsLeft?: number;
     }
   | {
       type: 'SynergyEvolved';
       playerId: PlayerId;
       synergyId: SynergyId;
+      branchId: EvolutionBranchId;
       name: string;
       color: string;
       x: number;

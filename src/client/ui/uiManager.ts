@@ -398,6 +398,25 @@ export class UIManager {
       return;
     }
 
+    // Reroll hotkey (R) when Cursed Licorice Dice reroll is available
+    if (!e.repeat && (e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (
+        (this.game.isCoopMode() &&
+          state === 'playing' &&
+          this.coopUpgradeState &&
+          this.coopUpgradeState.rerollsLeft > 0) ||
+        (!this.game.isCoopMode() && state === 'levelup' && this.game.getRerollsLeft() > 0)
+      ) {
+        e.preventDefault();
+        if (this.game.rerollLevelUp()) {
+          if (this.game.isCoopMode()) {
+            this.renderLiveUpgradeStrip();
+          }
+        }
+        return;
+      }
+    }
+
     const idx: UpgradeChoiceIndex | null =
       e.key === '1' ? 0 : e.key === '2' ? 1 : e.key === '3' ? 2 : null;
     if (idx === null) return;
@@ -1998,12 +2017,26 @@ export class UIManager {
       return;
     }
 
+    const isEvolutionFork =
+      up.choices.length === 2 && up.choices.every((c) => c.kind === 'synergy');
+
     const overflowBadgeHtml =
       up.pendingQueueCount > 0
         ? `<div class="live-upgrade-overflow" title="${up.pendingQueueCount} additional level-up(s) queued">+${up.pendingQueueCount}</div>`
         : '';
 
-    const sourceTag = up.source === 'boss_chest' ? 'BOSS CHEST' : 'LEVEL UP';
+    const rerollBtnHtml =
+      up.rerollsLeft > 0
+        ? `<button type="button" class="live-reroll-btn" data-live-reroll ${
+            up.pickInFlight ? 'disabled' : ''
+          } title="Reroll upgrade choices (Hotkey: R)">REROLL (${up.rerollsLeft}) [R]</button>`
+        : '';
+
+    const sourceTag = isEvolutionFork
+      ? 'EVOLUTION FORK'
+      : up.source === 'boss_chest'
+      ? 'BOSS CHEST'
+      : 'LEVEL UP';
 
     const cardsHtml = up.choices
       .slice(0, 3)
@@ -2017,10 +2050,20 @@ export class UIManager {
             ? 'tier-milestone'
             : 'tier-standard';
 
+        const roleBadgeHtml = choice.branchRole
+          ? `<span class="branch-role-badge role-${choice.branchRole.toLowerCase()}">${choice.branchRole}</span>`
+          : '';
+
+        const descHtml = isEvolutionFork
+          ? `<span class="live-upgrade-desc">${escapeHtml(choice.description)}</span>`
+          : '';
+
         return `
           <button
             type="button"
-            class="live-upgrade-card ${tierClass} ${up.pickInFlight ? 'picking' : ''}"
+            class="live-upgrade-card ${tierClass} ${isEvolutionFork ? 'evolution-fork-card' : ''} ${
+              up.pickInFlight ? 'picking' : ''
+            }"
             data-live-pick="${idx}"
             ${up.pickInFlight ? 'disabled' : ''}
           >
@@ -2029,9 +2072,18 @@ export class UIManager {
               <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(choice.shortTitle)}" />
             </span>
             <span class="live-upgrade-copy">
-              <span class="live-upgrade-title">${escapeHtml(choice.shortTitle)}</span>
-              <span class="live-upgrade-sep">·</span>
-              <span class="live-upgrade-tag">${escapeHtml(choice.shortTag)}</span>
+              <span class="live-upgrade-headline">
+                ${roleBadgeHtml}
+                <span class="live-upgrade-title">${escapeHtml(choice.shortTitle)}</span>
+                ${
+                  isEvolutionFork
+                    ? ''
+                    : `<span class="live-upgrade-sep">·</span><span class="live-upgrade-tag">${escapeHtml(
+                        choice.shortTag
+                      )}</span>`
+                }
+              </span>
+              ${descHtml}
             </span>
           </button>
         `;
@@ -2039,16 +2091,30 @@ export class UIManager {
       .join('');
 
     this.liveUpgradeLayer.innerHTML = `
-      <div class="live-upgrade-dock" data-source="${up.source}">
+      <div class="live-upgrade-dock ${isEvolutionFork ? 'evolution-fork' : ''}" data-source="${up.source}">
         <div class="live-upgrade-meta">
-          <span class="live-upgrade-source-pill ${up.source === 'boss_chest' ? 'chest' : ''}">${sourceTag}</span>
+          <span class="live-upgrade-source-pill ${
+            up.source === 'boss_chest' || isEvolutionFork ? 'chest' : ''
+          }">${sourceTag}</span>
+          ${rerollBtnHtml}
           ${overflowBadgeHtml}
         </div>
-        <div class="live-upgrade-cards">
+        <div class="live-upgrade-cards ${isEvolutionFork ? 'fork-cols-2' : ''}">
           ${cardsHtml}
         </div>
       </div>
     `;
+
+    const rerollBtn = this.liveUpgradeLayer.querySelector<HTMLButtonElement>('[data-live-reroll]');
+    if (rerollBtn) {
+      rerollBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      rerollBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.game.rerollCoopUpgrade()) {
+          this.renderLiveUpgradeStrip();
+        }
+      });
+    }
 
     const buttons = this.liveUpgradeLayer.querySelectorAll<HTMLButtonElement>('[data-live-pick]');
     buttons.forEach((btn) => {
@@ -2073,9 +2139,20 @@ export class UIManager {
 
   private renderLevelUpModal(choices: readonly LevelUpChoice[]): void {
     const queued = this.game.getPendingLevelUps();
+    const rerollsLeft = this.game.getRerollsLeft();
+    const isEvolutionFork =
+      choices.length === 2 && choices.every((c) => c.kind === 'synergy');
+
     const queuePill =
       queued > 0
         ? `<span class="px-pill" style="background:var(--butter)">+${queued} MORE QUEUED</span>`
+        : '';
+
+    const rerollBtnHtml =
+      rerollsLeft > 0
+        ? `<button type="button" class="px-btn px-btn-lavender modal-reroll-btn" data-modal-reroll>
+             REROLL CHOICES (${rerollsLeft}) [R]
+           </button>`
         : '';
 
     const cardsHtml = choices
@@ -2085,8 +2162,7 @@ export class UIManager {
 
         let iconUrl = '';
         let recipeHtml = '';
-        let badgeText = choice.subtitle;
-        let badgeBg = 'var(--cream-dark)';
+        let badgeHtml = '';
 
         if (isSynergy && choice.synergyId) {
           const syn = SYNERGIES[choice.synergyId];
@@ -2094,8 +2170,13 @@ export class UIManager {
           const [reqA, reqB] = syn.requires;
           const abA = ABILITIES[reqA];
           const abB = ABILITIES[reqB];
-          badgeText = '★ SYNERGY EVOLUTION';
-          badgeBg = 'var(--butter)';
+          const role = choice.branchRole ?? 'SWARM';
+          badgeHtml = `
+            <span class="choice-badge-group">
+              <span class="branch-role-badge role-${role.toLowerCase()}">${role}</span>
+              <span class="px-pill" style="background:var(--butter)">★ EVOLUTION</span>
+            </span>
+          `;
           recipeHtml = `
             <div class="choice-synergy-recipe">
               <img class="pixel-art" src="${this.game.sprites.iconUrls[abA.iconId]}" alt="${escapeHtml(abA.name)}" />
@@ -2108,6 +2189,8 @@ export class UIManager {
         } else if (choice.kind === 'ability' && choice.abilityId) {
           const ab = ABILITIES[choice.abilityId];
           iconUrl = this.game.sprites.iconUrls[ab.iconId];
+          let badgeText = choice.subtitle;
+          let badgeBg = 'var(--cream-dark)';
           if (choice.isNew) {
             badgeText = 'NEW • LV 1';
             badgeBg = 'var(--mint)';
@@ -2117,15 +2200,12 @@ export class UIManager {
           } else if (choice.nextLevel === 5) {
             badgeText = 'MILESTONE • LV 5';
             badgeBg = 'var(--baby-blue)';
-          } else {
-            badgeText = choice.subtitle;
-            badgeBg = 'var(--cream-dark)';
           }
+          badgeHtml = `<span class="px-pill" style="background:${badgeBg}">${escapeHtml(badgeText)}</span>`;
         } else {
           // Endless Mastery fallback
           iconUrl = this.game.sprites.iconUrls.ascended_relic;
-          badgeText = 'ENDLESS MASTERY';
-          badgeBg = 'var(--peach)';
+          badgeHtml = `<span class="px-pill" style="background:var(--peach)">ENDLESS MASTERY</span>`;
         }
 
         const passiveHtml = choice.passivePreview
@@ -2141,7 +2221,7 @@ export class UIManager {
             data-levelup-idx="${idx}"
           >
             <div class="choice-top-row">
-              <span class="px-pill" style="background:${badgeBg}">${escapeHtml(badgeText)}</span>
+              ${badgeHtml}
               <span class="choice-key-hint">[${idx + 1}]</span>
             </div>
 
@@ -2170,9 +2250,20 @@ export class UIManager {
     this.levelUpLayer.innerHTML = `
       <div class="modal-card">
         <div class="modal-header-center">
-          <h2 class="modal-banner">LEVEL UP! — LV ${this.game.player.level}</h2>
-          <p class="modal-sub">Choose 1 upgrade (${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} active slots used)</p>
-          ${queuePill}
+          <h2 class="modal-banner">${
+            isEvolutionFork
+              ? 'SYNERGY EVOLUTION! — CHOOSE YOUR PATH'
+              : `LEVEL UP! — LV ${this.game.player.level}`
+          }</h2>
+          <p class="modal-sub">${
+            isEvolutionFork
+              ? 'Pick 1 of 2 tactical evolution branches (SWARM wave clear vs BOSS / TEAM)'
+              : `Choose 1 upgrade (${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} active slots used)`
+          }</p>
+          <div class="modal-header-pills">
+            ${queuePill}
+            ${rerollBtnHtml}
+          </div>
         </div>
 
         <div class="choices-grid ${colsClass}">
@@ -2180,6 +2271,13 @@ export class UIManager {
         </div>
       </div>
     `;
+
+    const rerollBtn = this.levelUpLayer.querySelector<HTMLButtonElement>('[data-modal-reroll]');
+    if (rerollBtn) {
+      rerollBtn.addEventListener('click', () => {
+        this.game.rerollLevelUp();
+      });
+    }
 
     const buttons = this.levelUpLayer.querySelectorAll<HTMLButtonElement>('[data-levelup-idx]');
     buttons.forEach((btn) => {
@@ -2204,7 +2302,7 @@ export class UIManager {
           <button type="button" class="choice-card artifact-card" data-artifact-idx="${idx}">
             <div class="choice-top-row">
               <span class="px-pill" style="background:var(--butter)">
-                ${art.isFallback ? 'ASCENDED RELIC' : 'CLASS ARTIFACT'}
+                ${art.isFallback ? 'ASCENDED FEAST' : 'BOSS ARTIFACT'}
               </span>
               <span class="choice-key-hint">[${idx + 1}]</span>
             </div>
@@ -2215,7 +2313,7 @@ export class UIManager {
               </div>
               <div class="choice-title-wrap">
                 <h3 class="choice-title">${escapeHtml(art.name)}</h3>
-                <div class="choice-subtitle">Boss Chest Reward</div>
+                <div class="choice-subtitle">Shared Artifact Pool (16 Total)</div>
               </div>
             </div>
 
@@ -2292,8 +2390,11 @@ export class UIManager {
       [
         'Special',
         [
-          stats.hasDoubleCast ? '2x Cast' : '',
+          stats.hasWhippedMirageBell ? '6th Echo' : '',
           stats.hasRetributionAegis ? 'Aegis' : '',
+          stats.hasSourLemonBattery ? 'Arc 15%' : '',
+          stats.hasMarshmallowCushion ? 'Cushion' : '',
+          stats.bonusRerolls > 0 ? `+${stats.bonusRerolls} Reroll` : '',
         ]
           .filter(Boolean)
           .join(', ') || 'None',
@@ -2456,6 +2557,28 @@ export class UIManager {
             </h3>
             <div class="stats-table">
               ${statsHtml}
+            </div>
+
+            <h3 class="pause-section-title" style="margin-top:4px">
+              <span>Owned Artifacts</span>
+              <span class="px-pill">${this.game.getOwnedArtifacts().length}/16</span>
+            </h3>
+            <div class="pause-artifacts-bar">
+              ${
+                this.game.getOwnedArtifacts().length > 0
+                  ? this.game
+                      .getOwnedArtifacts()
+                      .map((artId) => {
+                        const art = getArtifactDef(artId);
+                        return `
+                          <div class="hud-artifact-chip" style="background:${art.color}" title="${escapeHtml(art.name)}: ${escapeHtml(art.description)}">
+                            <img class="pixel-art" src="${this.game.sprites.iconUrls[art.iconId]}" alt="${escapeHtml(art.name)}" />
+                          </div>
+                        `;
+                      })
+                      .join('')
+                  : '<span class="pause-artifacts-empty">Defeat bosses & open chests to collect Artifacts.</span>'
+              }
             </div>
 
             <h3 class="pause-section-title" style="margin-top:4px">

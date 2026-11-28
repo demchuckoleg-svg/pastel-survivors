@@ -1,5 +1,5 @@
 import { ABILITIES, getAbilityDef } from '../data/abilities';
-import { getArtifactDef, getAvailableBossArtifacts } from '../data/artifacts';
+import { getArtifactDef } from '../data/artifacts';
 import {
   CLASSES,
   MAX_ABILITY_LEVEL,
@@ -20,13 +20,14 @@ import {
   xpNeeded,
 } from '../data/enemies';
 import { PALETTE } from '../data/palette';
-import { getSynergyDef } from '../data/synergies';
+import { getEvolutionBranchDef, getSynergyDef } from '../data/synergies';
 import type {
   AbilityId,
   ArtifactDef,
   ArtifactId,
   BossId,
   EnemySpriteId,
+  EvolutionBranchId,
   HeroId,
   PickupSpriteId,
   SynergyDef,
@@ -430,6 +431,16 @@ export class GameSimulation {
    * Returns the private upgrade draft payload for a specific player if they have
    * an open choice batch, or `null` if their personal queue is empty.
    */
+  public getRerollsLeftForPlayer(playerId?: PlayerId): number {
+    const p = this.resolvePlayer(playerId);
+    const head = p.pendingChoiceQueue[0];
+    if (!head || head.source !== 'levelup') return 0;
+    const isEvolutionFork =
+      head.choices.length > 0 && head.choices.every((c) => c.kind === 'synergy');
+    if (isEvolutionFork) return 0;
+    return Math.max(0, p.computedStats.bonusRerolls - (head.rerollsUsed ?? 0));
+  }
+
   public getPersonalUpgradePayload(playerId: PlayerId): PersonalUpgradePayload | null {
     const p = this.players.get(playerId);
     if (!p || p.pendingChoiceQueue.length === 0) return null;
@@ -440,6 +451,7 @@ export class GameSimulation {
       source: head.source,
       choices: head.choices,
       pendingQueueCount: p.pendingQueueCount,
+      rerollsLeft: this.getRerollsLeftForPlayer(p.id),
     };
   }
 
@@ -498,6 +510,11 @@ export class GameSimulation {
       starlightBuffTimer: 0,
       sharedCdAuraTimer: 0,
       totemRegenTimer: 0,
+      cushionCooldownTimer: 0,
+      jamJarCooldownTimer: 0,
+      compassHasteStacks: 0,
+      compassHasteTimer: 0,
+      macaronAuraTimer: 0,
       alive: true,
       downed: false,
       reviveProgressSec: 0,
@@ -506,6 +523,7 @@ export class GameSimulation {
       activeSlots: [],
       consumedAbilities: new Set<AbilityId>(),
       ownedSynergies: new Set<SynergyId>(),
+      ownedSynergyBranches: new Map<SynergyId, EvolutionBranchId>(),
       ownedArtifacts: [],
       globalPassives: [],
       computedStats: {
@@ -523,11 +541,19 @@ export class GameSimulation {
         knockbackMult: 1,
         projectileBonus: 0,
         pierceBonus: 0,
-        hasDoubleCast: false,
         hasRetributionAegis: false,
-        hasAuraRadiusBoost: false,
         hasOverhealToShield: false,
-        hasSharedCooldownAura: false,
+        hasAuraRadiusBoost: false,
+        hasPrismSugarLens: false,
+        hasWhippedMirageBell: false,
+        hasSourLemonBattery: false,
+        hasCaramelizedHourglass: false,
+        hasMarshmallowCushion: false,
+        hasStrawberryJamJar: false,
+        hasVelvetRibbonCompass: false,
+        hasDoubleScoopSundae: false,
+        hasMacaronResonanceCharm: false,
+        bonusRerolls: 0,
       },
       masteryCount: 0,
       pendingLevelUps: 0,
@@ -728,11 +754,16 @@ export class GameSimulation {
     return getAvailableSynergyEvolutionsForPlayer(p);
   }
 
-  public evolveSynergy(synergyId: SynergyId, playerId?: PlayerId): boolean {
+  public evolveSynergy(
+    synergyId: SynergyId,
+    playerId?: PlayerId,
+    branchId?: EvolutionBranchId
+  ): boolean {
     const p = this.resolvePlayer(playerId);
     if (p.ownedSynergies.has(synergyId)) return false;
 
     const syn = getSynergyDef(synergyId);
+    const branch = getEvolutionBranchDef(branchId ?? synergyId);
     const [reqA, reqB] = syn.requires;
 
     const idxA = p.activeSlots.findIndex(
@@ -778,19 +809,21 @@ export class GameSimulation {
     const evolvedSlot: ActiveAbilitySlot = {
       kind: 'synergy',
       id: synergyId,
+      branchId: branch.id,
       level: 1,
       cooldownTimer: 0.05,
     };
     p.activeSlots.splice(Math.min(insertIdx, p.activeSlots.length), 0, evolvedSlot);
     p.ownedSynergies.add(synergyId);
+    p.ownedSynergyBranches.set(synergyId, branch.id);
 
     this.recordGlobalPassive(p, {
-      id: syn.bonusPassive.id,
+      id: branch.bonusPassive.id,
       sourceType: 'synergy',
-      sourceId: syn.id,
-      sourceName: `${syn.name} Synergy`,
-      label: syn.bonusPassive.label,
-      modifiers: syn.bonusPassive.modifiers,
+      sourceId: branch.id,
+      sourceName: `${branch.name} (${branch.role})`,
+      label: branch.bonusPassive.label,
+      modifiers: branch.bonusPassive.modifiers,
     });
 
     this.recomputeStats(p, true);
@@ -799,8 +832,9 @@ export class GameSimulation {
       type: 'SynergyEvolved',
       playerId: p.id,
       synergyId: syn.id,
-      name: syn.name,
-      color: syn.color,
+      branchId: branch.id,
+      name: branch.name,
+      color: branch.color,
       x: p.x,
       y: p.y,
     });
@@ -839,26 +873,40 @@ export class GameSimulation {
 
   private applyArtifactInternal(p: PlayerState, artifactId: ArtifactId): void {
     const def = getArtifactDef(artifactId);
-    p.ownedArtifacts.push(artifactId);
+    if (!def.isFallback && !p.ownedArtifacts.includes(artifactId)) {
+      p.ownedArtifacts.push(artifactId);
+    }
 
     const uniqueId = def.isFallback
-      ? `${def.passive.id}_${p.ownedArtifacts.length}`
+      ? `${def.passive.id}_${p.ownedArtifacts.length}_${this.tickCount}`
       : def.passive.id;
 
-    this.recordGlobalPassive(p, {
-      id: uniqueId,
-      sourceType: 'artifact',
-      sourceId: def.id,
-      sourceName: def.name,
-      label: def.passive.label,
-      modifiers: def.passive.modifiers,
-    });
+    if (!def.isFallback) {
+      this.recordGlobalPassive(p, {
+        id: uniqueId,
+        sourceType: 'artifact',
+        sourceId: def.id,
+        sourceName: def.name,
+        label: def.passive.label,
+        modifiers: def.passive.modifiers,
+      });
+    }
 
     this.recomputeStats(p, true);
 
     const fullHeal = def.specialEffect === 'full_heal_on_pickup';
     if (fullHeal && !p.downed) {
       p.hp = p.maxHp;
+    }
+
+    // Fallback once all 16 artifacts are owned: bonus heal + XP grant
+    if (def.isFallback && !p.downed) {
+      const bonusXp = Math.max(30, Math.round(p.xpToNext * 0.65));
+      p.xp += bonusXp;
+      while (p.xp >= p.xpToNext) {
+        p.xp -= p.xpToNext;
+        this.triggerSinglePersonalLevelUp(p);
+      }
     }
 
     this.emit({
@@ -876,6 +924,53 @@ export class GameSimulation {
   public generateLevelUpChoices(count = 3, playerId?: PlayerId): LevelUpChoice[] {
     const p = this.resolvePlayer(playerId);
     return generateLevelUpChoicesForPlayer(p, this.rng, count);
+  }
+
+  /**
+   * Consumes 1 Level-Up Reroll (granted by Cursed Licorice Dice) to re-roll the
+   * active level-up choice batch. Not usable on 2-card branching evolutions or boss chests.
+   */
+  public rerollUpgrade(playerId?: PlayerId): SimEvent[] {
+    const p = this.resolvePlayer(playerId);
+    if (this.getRerollsLeftForPlayer(p.id) <= 0) {
+      return this.drainEvents();
+    }
+    const head = p.pendingChoiceQueue[0];
+    if (!head || head.source !== 'levelup') {
+      return this.drainEvents();
+    }
+
+    head.rerollsUsed = (head.rerollsUsed ?? 0) + 1;
+    head.choices = generateLevelUpChoicesForPlayer(p, this.rng, 3);
+    this.syncPlayerChoiceState(p);
+
+    const rerollsLeft = this.getRerollsLeftForPlayer(p.id);
+    this.emit({
+      type: 'UpgradeChoicesQueued',
+      playerId: p.id,
+      batchId: head.id,
+      source: head.source,
+      choices: head.choices,
+      pendingQueueCount: p.pendingQueueCount,
+      isActive: true,
+      rerollsLeft,
+    });
+
+    if (!this.asyncLevelUps && this.state === 'levelup') {
+      this.emit({
+        type: 'LevelUpTriggered',
+        playerId: p.id,
+        newLevel: p.level,
+        x: p.x,
+        y: p.y,
+        choices: head.choices,
+        batchId: head.id,
+        pendingQueueCount: p.pendingQueueCount,
+        rerollsLeft,
+      });
+    }
+
+    return this.drainEvents();
   }
 
   /**
@@ -918,7 +1013,7 @@ export class GameSimulation {
     if (choice.kind === 'artifact' && choice.artifactId) {
       this.applyArtifactInternal(p, choice.artifactId);
     } else if (choice.kind === 'synergy' && choice.synergyId) {
-      this.evolveSynergy(choice.synergyId, p.id);
+      this.evolveSynergy(choice.synergyId, p.id, choice.branchId);
     } else if (choice.kind === 'ability' && choice.abilityId) {
       this.acquireOrUpgradeAbility(choice.abilityId, p.id);
     } else if (choice.kind === 'mastery' && choice.masteryModifiers) {
@@ -945,7 +1040,7 @@ export class GameSimulation {
     }
 
     if (p.pendingChoiceQueue.length > 0) {
-      // Refresh the newly active batch so all 3 choices reflect the player's latest build
+      // Refresh the newly active batch so all choices reflect the player's latest build
       p.pendingChoiceQueue[0] = refreshPendingChoiceBatch(p, p.pendingChoiceQueue[0], this.rng);
     }
 
@@ -960,6 +1055,7 @@ export class GameSimulation {
         remainingQueueCount: p.pendingQueueCount,
         nextBatchId: nextHead?.id,
         nextChoices: nextHead ? nextHead.choices : [],
+        nextRerollsLeft: nextHead ? this.getRerollsLeftForPlayer(p.id) : 0,
       });
     }
 
@@ -1003,6 +1099,7 @@ export class GameSimulation {
         choices: head.choices,
         batchId: head.id,
         pendingQueueCount: p.pendingQueueCount,
+        rerollsLeft: this.getRerollsLeftForPlayer(p.id),
       });
     }
   }
@@ -1019,8 +1116,7 @@ export class GameSimulation {
     player.level += 1;
     player.xpToNext = xpNeeded(player.level);
 
-    // Immediately roll 3 valid upgrade choices and push into this player's personal queue.
-    // No automatic knockback pulse — live drafting remains high-tension.
+    // Immediately roll valid upgrade choices and push into this player's personal queue.
     const rolled = this.generateLevelUpChoices(3, player.id);
     const { batch, isActive } = this.enqueueChoiceBatch(player, 'levelup', rolled);
 
@@ -1037,6 +1133,7 @@ export class GameSimulation {
       choices: isActive ? batch.choices : [],
       batchId: batch.id,
       pendingQueueCount: player.pendingQueueCount,
+      rerollsLeft: isActive ? this.getRerollsLeftForPlayer(player.id) : 0,
     });
   }
 
@@ -1049,6 +1146,7 @@ export class GameSimulation {
       id: this.nextChoiceBatchId++,
       source,
       choices,
+      rerollsUsed: 0,
     };
     const isActive = player.pendingChoiceQueue.length === 0;
     player.pendingChoiceQueue.push(batch);
@@ -1062,6 +1160,7 @@ export class GameSimulation {
       choices: batch.choices,
       pendingQueueCount: player.pendingQueueCount,
       isActive,
+      rerollsLeft: isActive ? this.getRerollsLeftForPlayer(player.id) : 0,
     });
 
     return { batch, isActive };
@@ -1442,18 +1541,52 @@ export class GameSimulation {
     if (!enemy.alive) return false;
 
     const attacker = this.resolvePlayer(opts.playerId);
+
+    // Double-Scoop Sundae: +12% Crit Chance and +25% Crit Damage vs Bosses and Elites
+    const bossEliteBonusCrit =
+      attacker.computedStats.hasDoubleScoopSundae && (enemy.isBoss || enemy.isElite) ? 0.12 : 0;
+    const bossEliteBonusCritMult =
+      attacker.computedStats.hasDoubleScoopSundae && (enemy.isBoss || enemy.isElite) ? 0.25 : 0;
+
     const critChance = Math.min(
       0.98,
-      attacker.computedStats.critChance + (opts.bonusCritChance ?? 0)
+      attacker.computedStats.critChance + (opts.bonusCritChance ?? 0) + bossEliteBonusCrit
     );
     const isCrit = this.rng.next() < critChance;
-    const critMult = attacker.computedStats.critMultiplier + (opts.bonusCritMult ?? 0);
+    const critMult =
+      attacker.computedStats.critMultiplier + (opts.bonusCritMult ?? 0) + bossEliteBonusCritMult;
 
     let finalDamage = rawDamage * (isCrit ? critMult : 1);
 
-    // Acid Flask / Caustic Singularity corrosive armor shred amplifies damage from ALL players
+    // Prism Sugar Lens: +15% damage to enemies >350 px away
+    if (attacker.computedStats.hasPrismSugarLens) {
+      const distSq =
+        (enemy.x - attacker.x) * (enemy.x - attacker.x) +
+        (enemy.y - attacker.y) * (enemy.y - attacker.y);
+      if (distSq > 350 * 350) {
+        finalDamage *= 1.15;
+      }
+    }
+
+    // Acid Flask / Caustic Singularity / Boss Branch corrosive armor shred amplifies damage from ALL players
     if (enemy.armorShredTimer > 0 && enemy.armorShredBonus > 0) {
       finalDamage *= 1 + enemy.armorShredBonus;
+    }
+
+    // Caramelized Hourglass: enemies afflicted by slow, chill, or poison/burn take +18% damage from all sources
+    if (enemy.slowTimer > 0 || enemy.chilled || enemy.freezeTimer > 0 || enemy.burnTimer > 0) {
+      let hasHourglass = attacker.computedStats.hasCaramelizedHourglass;
+      if (!hasHourglass) {
+        for (const pl of this.players.values()) {
+          if (pl.alive && !pl.downed && pl.computedStats.hasCaramelizedHourglass) {
+            hasHourglass = true;
+            break;
+          }
+        }
+      }
+      if (hasHourglass) {
+        finalDamage *= 1.18;
+      }
     }
 
     // Absolute Zero / Plague Glacier shatter bonus against frozen or chilled targets
@@ -1467,26 +1600,32 @@ export class GameSimulation {
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.11;
 
+    // Caramelized Hourglass: debuffs last 25% longer
+    const debuffDurMult = attacker.computedStats.hasCaramelizedHourglass ? 1.25 : 1;
+
     // Status effects
     if (opts.chillDuration && opts.chillDuration > 0) {
-      enemy.slowTimer = Math.max(enemy.slowTimer, opts.chillDuration);
+      enemy.slowTimer = Math.max(enemy.slowTimer, opts.chillDuration * debuffDurMult);
       enemy.slowFactor = Math.min(enemy.slowFactor, opts.chillFactor ?? 0.55);
       enemy.chilled = true;
     }
     if (opts.freezeDuration && opts.freezeDuration > 0 && !enemy.isBoss) {
-      enemy.freezeTimer = Math.max(enemy.freezeTimer, opts.freezeDuration);
+      enemy.freezeTimer = Math.max(enemy.freezeTimer, opts.freezeDuration * debuffDurMult);
     }
     if (opts.stunDuration && opts.stunDuration > 0 && !enemy.isBoss) {
       enemy.stunTimer = Math.max(enemy.stunTimer, opts.stunDuration);
     }
     if (opts.burnDps && opts.burnDuration && opts.burnDuration > 0) {
-      enemy.burnTimer = Math.max(enemy.burnTimer, opts.burnDuration);
+      enemy.burnTimer = Math.max(enemy.burnTimer, opts.burnDuration * debuffDurMult);
       enemy.burnDps = Math.max(enemy.burnDps, opts.burnDps);
       enemy.burnColor = opts.burnColor ?? PALETTE.coral;
       enemy.burnSourcePlayerId = attacker.id;
     }
     if (opts.armorShredDuration && opts.armorShredDuration > 0) {
-      enemy.armorShredTimer = Math.max(enemy.armorShredTimer, opts.armorShredDuration);
+      enemy.armorShredTimer = Math.max(
+        enemy.armorShredTimer,
+        opts.armorShredDuration * debuffDurMult
+      );
       enemy.armorShredBonus = Math.max(enemy.armorShredBonus, opts.armorShredBonus ?? 0.28);
     }
     if (opts.tauntDuration && opts.tauntDuration > 0 && !enemy.isBoss) {
@@ -1534,6 +1673,57 @@ export class GameSimulation {
       color: opts.color ?? PALETTE.cream,
       silent: opts.silent,
     });
+
+    // Strawberry Jam Jar: damaging bosses or killing elites spawns a Jam Droplet (4 HP, 3s ICD)
+    if (
+      attacker.computedStats.hasStrawberryJamJar &&
+      attacker.jamJarCooldownTimer <= 0 &&
+      (enemy.isBoss || (enemy.isElite && enemy.hp <= 0))
+    ) {
+      attacker.jamJarCooldownTimer = 3.0;
+      const ox = (this.rng.next() - 0.5) * 32;
+      const oy = (this.rng.next() - 0.5) * 32;
+      this.spawnPickup('jam_droplet', enemy.x + ox, enemy.y + oy, 4);
+    }
+
+    // Sour Lemon Battery: 15% chance on hit to arc lightning to 2 nearby enemies for 35% weapon damage
+    // Guarded by `!opts.isSecondaryProc` to strictly prevent infinite recursion.
+    if (
+      !opts.isSecondaryProc &&
+      attacker.computedStats.hasSourLemonBattery &&
+      this.rng.next() < 0.15
+    ) {
+      const arcDmg = Math.max(1, Math.round(rawDamage * 0.35));
+      const nearby = this.spatialHash.queryRadius(enemy.x, enemy.y, 220, []);
+      const targets: EnemyEntity[] = [];
+      for (let i = 0; i < nearby.length; i++) {
+        const cand = nearby[i];
+        if (!cand.alive || cand.id === enemy.id) continue;
+        targets.push(cand);
+      }
+      targets.sort(
+        (a, b) =>
+          (a.x - enemy.x) * (a.x - enemy.x) +
+          (a.y - enemy.y) * (a.y - enemy.y) -
+          ((b.x - enemy.x) * (b.x - enemy.x) + (b.y - enemy.y) * (b.y - enemy.y))
+      );
+      const runner = this.abilityRunners.get(attacker.id);
+      const pts: Array<{ x: number; y: number }> = [{ x: enemy.x, y: enemy.y }];
+      const arcCount = Math.min(2, targets.length);
+      for (let i = 0; i < arcCount; i++) {
+        const t = targets[i];
+        pts.push({ x: t.x, y: t.y });
+        this.damageEnemy(t, arcDmg, {
+          playerId: attacker.id,
+          color: PALETTE.butter,
+          silent: true,
+          isSecondaryProc: true,
+        });
+      }
+      if (pts.length > 1) {
+        runner?.addChainArc(pts, PALETTE.butter, 0.22, 3.5);
+      }
+    }
 
     if (enemy.hp <= 0) {
       this.handleEnemyDeath(enemy);
@@ -1616,6 +1806,24 @@ export class GameSimulation {
     if (!p.alive || p.downed || p.invulnTimer > 0 || this.state !== 'playing') return;
 
     let mitigated = Math.max(1, Math.round(rawDamage * (1 - p.computedStats.armor)));
+
+    // Marshmallow Cushion: reduces single hits exceeding 25% Max HP by 35% (10s internal cooldown)
+    if (
+      p.computedStats.hasMarshmallowCushion &&
+      p.cushionCooldownTimer <= 0 &&
+      mitigated > p.maxHp * 0.25
+    ) {
+      mitigated = Math.max(1, Math.round(mitigated * 0.65));
+      p.cushionCooldownTimer = 10.0;
+      this.emit({
+        type: 'VfxRing',
+        x: p.x,
+        y: p.y,
+        color: PALETTE.rose,
+        maxRadius: 42,
+        duration: 0.3,
+      });
+    }
 
     // Protective Ward / Aegis Lantern / Aether Alembic pastel shield absorbs damage first
     if (p.shieldHp > 0) {
@@ -1931,6 +2139,12 @@ export class GameSimulation {
 
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       if (p.hitFlashTimer > 0) p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
+      if (p.cushionCooldownTimer > 0) {
+        p.cushionCooldownTimer = Math.max(0, p.cushionCooldownTimer - dt);
+      }
+      if (p.jamJarCooldownTimer > 0) {
+        p.jamJarCooldownTimer = Math.max(0, p.jamJarCooldownTimer - dt);
+      }
 
       let needsRecompute = false;
       if (p.retributionBuffTimer > 0) {
@@ -1953,6 +2167,17 @@ export class GameSimulation {
         p.totemRegenTimer = Math.max(0, p.totemRegenTimer - dt);
         if (p.totemRegenTimer === 0) needsRecompute = true;
       }
+      if (p.compassHasteTimer > 0) {
+        p.compassHasteTimer = Math.max(0, p.compassHasteTimer - dt);
+        if (p.compassHasteTimer === 0) {
+          p.compassHasteStacks = 0;
+          needsRecompute = true;
+        }
+      }
+      if (p.macaronAuraTimer > 0) {
+        p.macaronAuraTimer = Math.max(0, p.macaronAuraTimer - dt);
+        if (p.macaronAuraTimer === 0) needsRecompute = true;
+      }
       if (p.shieldTimer > 0) {
         p.shieldTimer = Math.max(0, p.shieldTimer - dt);
         if (p.shieldTimer === 0) {
@@ -1963,17 +2188,16 @@ export class GameSimulation {
         this.recomputeStats(p, false);
       }
 
-      // Chrono Distillate artifact: passively grant nearby allies -12% Cooldown Haste
-      if (p.computedStats.hasSharedCooldownAura) {
-        const auraR = 220 * p.computedStats.areaMult * (p.computedStats.hasAuraRadiusBoost ? 1.25 : 1);
-        const auraRSq = auraR * auraR;
+      // Macaron Resonance Charm: in co-op, teammates within 300 px gain +8% Attack Speed (non-stacking)
+      if (p.computedStats.hasMacaronResonanceCharm) {
+        const auraRSq = 300 * 300;
         for (const ally of this.players.values()) {
           if (ally.id === p.id || !ally.alive || ally.downed) continue;
           const adx = ally.x - p.x;
           const ady = ally.y - p.y;
           if (adx * adx + ady * ady <= auraRSq) {
-            const wasInactive = ally.sharedCdAuraTimer <= 0;
-            ally.sharedCdAuraTimer = Math.max(ally.sharedCdAuraTimer, 0.35);
+            const wasInactive = ally.macaronAuraTimer <= 0;
+            ally.macaronAuraTimer = Math.max(ally.macaronAuraTimer, 0.35);
             if (wasInactive) {
               this.recomputeStats(ally, false);
             }
@@ -2661,6 +2885,17 @@ export class GameSimulation {
       const gained = Math.max(1, Math.round(item.value * player.computedStats.xpGainMult));
       player.xp += gained;
 
+      // Velvet Ribbon Compass: XP pickups grant +5% haste for 2s (caps at +15%)
+      if (player.computedStats.hasVelvetRibbonCompass) {
+        const nextStacks = Math.min(3, player.compassHasteStacks + 1);
+        const changed = nextStacks !== player.compassHasteStacks || player.compassHasteTimer <= 0;
+        player.compassHasteStacks = nextStacks;
+        player.compassHasteTimer = 2.0;
+        if (changed) {
+          this.recomputeStats(player, false);
+        }
+      }
+
       const tier: 1 | 2 | 3 =
         item.kind === 'xp_large' ? 3 : item.kind === 'xp_medium' ? 2 : 1;
 
@@ -2678,6 +2913,20 @@ export class GameSimulation {
         player.xp -= player.xpToNext;
         this.triggerSinglePersonalLevelUp(player);
       }
+      return;
+    }
+
+    if (item.kind === 'jam_droplet') {
+      const healAmt = Math.max(1, item.value || 4);
+      this.emit({
+        type: 'PickupCollected',
+        playerId: player.id,
+        kind: 'jam_droplet',
+        x: item.x,
+        y: item.y,
+        value: healAmt,
+      });
+      this.healPlayer(healAmt, player.id);
       return;
     }
 
@@ -2732,15 +2981,16 @@ export class GameSimulation {
 
     if (item.kind === 'chest') {
       if (this.asyncLevelUps || this.players.size > 1) {
-        // Shared Boss Chest: heal all living players and simultaneously push a
-        // 3-option Boss Artifact choice batch into EVERY player's personal queue (zero loot stealing).
+        // Shared Boss Chest: heal all living players and simultaneously push
+        // deduplicated Boss Artifact choices from the unified 16-artifact pool into EVERY player's queue.
         for (const p of this.players.values()) {
           if (p.alive && !p.downed) {
             this.healPlayer(Math.round(p.maxHp * 0.35), p.id);
           }
-          const ownedSet = new Set(p.ownedArtifacts);
-          const availableDefs = getAvailableBossArtifacts(p.heroId, ownedSet);
-          const artifactChoices = generateBossArtifactChoicesForPlayer(p, 3);
+          const artifactChoices = generateBossArtifactChoicesForPlayer(p, this.rng, 3);
+          const availableDefs: ArtifactDef[] = artifactChoices
+            .filter((c): c is LevelUpChoice & { artifactId: ArtifactId } => Boolean(c.artifactId))
+            .map((c) => getArtifactDef(c.artifactId));
           const { batch } = this.enqueueChoiceBatch(p, 'boss_chest', artifactChoices);
 
           this.emit({
@@ -2758,9 +3008,10 @@ export class GameSimulation {
       } else {
         // Solo offline mode: pause and present modal
         this.healPlayer(Math.round(player.maxHp * 0.35), player.id);
-        const ownedSet = new Set(player.ownedArtifacts);
-        const availableDefs = getAvailableBossArtifacts(player.heroId, ownedSet);
-        const artifactChoices = generateBossArtifactChoicesForPlayer(player, 3);
+        const artifactChoices = generateBossArtifactChoicesForPlayer(player, this.rng, 3);
+        const availableDefs: ArtifactDef[] = artifactChoices
+          .filter((c): c is LevelUpChoice & { artifactId: ArtifactId } => Boolean(c.artifactId))
+          .map((c) => getArtifactDef(c.artifactId));
         const { batch, isActive } = this.enqueueChoiceBatch(player, 'boss_chest', artifactChoices);
         if (isActive) {
           player.pendingArtifactChoices = availableDefs;

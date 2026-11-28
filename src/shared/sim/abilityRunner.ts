@@ -1,10 +1,12 @@
 import { ABILITIES, getAbilityStatsAtLevel } from '../data/abilities';
 import { PALETTE } from '../data/palette';
-import { SYNERGIES } from '../data/synergies';
+import { getEvolutionBranchDef } from '../data/synergies';
 import type {
   AbilityId,
   AbilityStats,
   ClassId,
+  CombatSourceId,
+  EvolutionBranchDef,
   SynergyId,
 } from '../data/types';
 import { normalizeAngle, pointToSegmentDistSq } from './math';
@@ -85,7 +87,7 @@ export interface CombatContext {
   ) => void;
   addScreenShake: (intensity: number, durationSec: number) => void;
   onAbilityFired?: (
-    abilityId: AbilityId | SynergyId,
+    abilityId: CombatSourceId,
     isSynergy: boolean,
     color: string,
     isDoubleCast: boolean,
@@ -200,6 +202,16 @@ export class AbilityRunner {
     ctx.addScreenShake(4.5, 0.16);
   }
 
+  public addChainArc(
+    points: Array<{ x: number; y: number }>,
+    color: string,
+    maxLife = 0.24,
+    lineWidth = 3.5
+  ): void {
+    if (points.length < 2) return;
+    this.chainArcs.push({ points, color, age: 0, maxLife, lineWidth });
+  }
+
   /**
    * Ticks all active ability slots, fires ready abilities/synergies, and updates
    * all active projectiles, beams, novas, orbits, melee arcs, strikes, turrets, trails, zones, and totems.
@@ -215,16 +227,17 @@ export class AbilityRunner {
           const stats = getAbilityStatsAtLevel(def, slot.level);
           const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
           slot.cooldownTimer = effectiveCd;
-          this.castWithChronometer(ctx, def.id, false, def.color, (aimAngle) =>
-            this.executeAbility(def.id, stats, ctx, aimAngle)
+          this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
+            this.executeAbility(def.id, stats, runCtx, aimAngle)
           );
         } else {
-          const syn = SYNERGIES[slot.id as SynergyId];
-          const stats = syn.evolvedSpec.stats;
+          const synId = slot.id as SynergyId;
+          const branch = getEvolutionBranchDef(slot.branchId ?? synId);
+          const stats = branch.evolvedSpec.stats;
           const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
           slot.cooldownTimer = effectiveCd;
-          this.castWithChronometer(ctx, syn.id, true, syn.color, (aimAngle) =>
-            this.executeSynergy(syn.id, stats, ctx, aimAngle)
+          this.castWithMirageBell(ctx, branch.id, true, branch.color, (aimAngle, runCtx) =>
+            this.executeSynergy(synId, branch, stats, runCtx, aimAngle)
           );
         }
       }
@@ -312,25 +325,33 @@ export class AbilityRunner {
     }
   }
 
-  private castWithChronometer(
+  private castWithMirageBell(
     ctx: CombatContext,
-    abilityId: AbilityId | SynergyId,
+    abilityId: CombatSourceId,
     isSynergy: boolean,
     color: string,
-    castFn: (aimAngle: number) => void
+    castFn: (aimAngle: number, runCtx: CombatContext) => void
   ): void {
     const aimAngle = this.getAimAngle(ctx);
-    castFn(aimAngle);
+    castFn(aimAngle, ctx);
     ctx.onAbilityFired?.(abilityId, isSynergy, color, false, aimAngle);
     this.castCounter++;
-    if (ctx.stats.hasDoubleCast && this.castCounter % 5 === 0) {
+    // Whipped Mirage Bell: every 6th weapon activation triggers a non-recursive echo cast at 60% damage.
+    if (ctx.stats.hasWhippedMirageBell && this.castCounter % 6 === 0) {
       this.delayedCasts.push({
-        timer: 0.12,
+        timer: 0.14,
         action: () => {
-          const doubleAimAngle = this.getAimAngle(ctx);
-          castFn(doubleAimAngle);
-          ctx.onAbilityFired?.(abilityId, isSynergy, color, true, doubleAimAngle);
-          ctx.spawnRingParticle(ctx.player.x, ctx.player.y, PALETTE.babyBlue, 38, 0.25);
+          const echoAimAngle = this.getAimAngle(ctx);
+          const echoCtx: CombatContext = {
+            ...ctx,
+            stats: {
+              ...ctx.stats,
+              damageMult: ctx.stats.damageMult * 0.6,
+            },
+          };
+          castFn(echoAimAngle, echoCtx);
+          ctx.onAbilityFired?.(abilityId, isSynergy, color, true, echoAimAngle);
+          ctx.spawnRingParticle(ctx.player.x, ctx.player.y, PALETTE.creamDark, 38, 0.25);
         },
       });
     }
@@ -1601,10 +1622,89 @@ export class AbilityRunner {
   }
 
   // ==========================================================================
-  // EXECUTION FOR ALL 15 EVOLVED SYNERGIES (EXHAUSTIVE)
+  // EXECUTION FOR ALL 20 EVOLVED SYNERGIES (40 BRANCHING FORKS)
   // ==========================================================================
 
   private executeSynergy(
+    id: SynergyId,
+    branch: EvolutionBranchDef,
+    stats: AbilityStats,
+    ctx: CombatContext,
+    baseAngle: number
+  ): void {
+    const projStart = this.projectiles.length;
+    const beamStart = this.beams.length;
+    const novaStart = this.novas.length;
+    const orbitStart = this.orbits.length;
+    const zoneStart = this.zones.length;
+
+    this.executeSynergyCore(id, stats, ctx, baseAngle);
+
+    // Stamp exact branchId & distinct branch color onto newly spawned effects
+    // so co-op binary replication and client renderers display the chosen fork accurately.
+    for (let i = projStart; i < this.projectiles.length; i++) {
+      const pr = this.projectiles[i];
+      pr.sourceId = branch.id;
+      pr.color = branch.color;
+      if (branch.branch === 'B' && branch.role === 'BOSS') {
+        pr.armorShredDuration = Math.max(pr.armorShredDuration ?? 0, 3.5);
+        pr.armorShredBonus = Math.max(pr.armorShredBonus ?? 0, 0.25);
+        pr.bonusCritChance = Math.max(pr.bonusCritChance ?? 0, 0.18);
+      }
+    }
+    for (let i = beamStart; i < this.beams.length; i++) {
+      const bm = this.beams[i];
+      bm.sourceId = branch.id;
+      bm.color = branch.color;
+      if (branch.branch === 'B' && branch.role === 'BOSS') {
+        bm.bonusCritChance = Math.max(bm.bonusCritChance ?? 0, 0.25);
+        bm.bonusCritMult = Math.max(bm.bonusCritMult ?? 0, 0.45);
+      }
+    }
+    for (let i = novaStart; i < this.novas.length; i++) {
+      const nv = this.novas[i];
+      nv.sourceId = branch.id;
+      nv.color = branch.color;
+    }
+    for (let i = orbitStart; i < this.orbits.length; i++) {
+      const orb = this.orbits[i];
+      orb.sourceId = branch.id;
+      orb.color = branch.color;
+    }
+    for (let i = zoneStart; i < this.zones.length; i++) {
+      const zn = this.zones[i];
+      zn.sourceId = branch.id;
+      zn.color = branch.color;
+      if (branch.branch === 'B') {
+        if (branch.role === 'BOSS') {
+          zn.armorShredDuration = Math.max(zn.armorShredDuration ?? 0, 4.0);
+          zn.armorShredBonus = Math.max(zn.armorShredBonus ?? 0, 0.55);
+        } else if (branch.role === 'TEAM') {
+          if (zn.healPerTick) zn.healPerTick = Math.round(zn.healPerTick * 1.4);
+          if (zn.grantHasteSec) zn.grantHasteSec *= 1.4;
+        }
+      }
+    }
+
+    // Branch B TEAM utility procs
+    if (branch.branch === 'B' && branch.role === 'TEAM') {
+      const p = ctx.player;
+      const area = stats.area * ctx.stats.areaMult * (ctx.stats.hasAuraRadiusBoost ? 1.25 : 1);
+      if (id === 'bastion_quake') {
+        ctx.grantShieldInRadius?.(p.x, p.y, area * 1.15, Math.round(p.maxHp * 0.16), 4.0);
+      } else if (id === 'artillery_barrage') {
+        ctx.grantHasteInRadius?.(p.x, p.y, 260, 3.0);
+      } else if (id === 'divine_judgment') {
+        ctx.healAlliesInRadius?.(p.x, p.y, area * 1.35, 8, ctx.stats.hasOverhealToShield);
+      } else if (id === 'aegis_lantern') {
+        ctx.grantShieldInRadius?.(p.x, p.y, area * 1.2, Math.round(p.maxHp * 0.18), 4.5);
+      } else if (id === 'celestial_panacea') {
+        ctx.grantStarlightInRadius?.(p.x, p.y, 280, 4.0);
+      }
+    }
+  }
+
+  private executeSynergyCore(
     id: SynergyId,
     stats: AbilityStats,
     ctx: CombatContext,

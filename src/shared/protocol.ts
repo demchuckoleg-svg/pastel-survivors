@@ -1,12 +1,17 @@
 import type {
   AbilityId,
+  ArtifactId,
   BossId,
+  CombatSourceId,
   EnemySpriteId,
+  EvolutionBranchId,
+  EvolutionBranchRole,
   HeroId,
   PickupSpriteId,
   ProjectileSpriteId,
   SynergyId,
 } from './data/types';
+import { EVOLUTION_BRANCH_IDS } from './evolutions';
 import type {
   BossPhaseState,
   GameState,
@@ -243,6 +248,7 @@ export const PICKUP_KINDS: readonly PickupSpriteId[] = [
   'heart',
   'magnet',
   'chest',
+  'jam_droplet',
 ] as const;
 
 export function encodePickupKind(kind: PickupSpriteId): number {
@@ -272,7 +278,7 @@ export function decodeGameState(code: number): GameState {
   return GAME_STATES[code] ?? 'playing';
 }
 
-export const ABILITY_AND_SYNERGY_IDS: readonly (AbilityId | SynergyId)[] = [
+export const ABILITY_AND_SYNERGY_IDS: readonly CombatSourceId[] = [
   // Mage abilities (0..9)
   'fireball',
   'wind_blade',
@@ -341,18 +347,52 @@ export const ABILITY_AND_SYNERGY_IDS: readonly (AbilityId | SynergyId)[] = [
   'aegis_lantern',
   'plague_glacier',
   'celestial_panacea',
+  // Branching Synergy Evolutions (60..99, 40 branch IDs)
+  ...EVOLUTION_BRANCH_IDS,
 ] as const;
 
 const ABILITY_TO_CODE = new Map<string, number>(
   ABILITY_AND_SYNERGY_IDS.map((id, i) => [id, i])
 );
 
-export function encodeAbilityId(id: AbilityId | SynergyId): number {
+export function encodeAbilityId(id: CombatSourceId): number {
   return ABILITY_TO_CODE.get(id) ?? 0;
 }
 
-export function decodeAbilityId(code: number): AbilityId | SynergyId {
+export function decodeAbilityId(code: number): CombatSourceId {
   return ABILITY_AND_SYNERGY_IDS[code] ?? 'fireball';
+}
+
+export const ARTIFACT_IDS: readonly ArtifactId[] = [
+  'prismatic_focus',
+  'mana_conduit',
+  'quicksilver_quiver',
+  'valkyrie_crest',
+  'retribution_aegis',
+  'aether_alembic',
+  'prism_sugar_lens',
+  'whipped_mirage_bell',
+  'sour_lemon_battery',
+  'caramelized_hourglass',
+  'marshmallow_cushion',
+  'strawberry_jam_jar',
+  'velvet_ribbon_compass',
+  'double_scoop_sundae',
+  'macaron_resonance_charm',
+  'cursed_licorice_dice',
+  'ascended_relic',
+] as const;
+
+const ARTIFACT_TO_CODE = new Map<string, number>(
+  ARTIFACT_IDS.map((id, i) => [id, i])
+);
+
+export function encodeArtifactId(id: ArtifactId): number {
+  return ARTIFACT_TO_CODE.get(id) ?? 0;
+}
+
+export function decodeArtifactId(code: number): ArtifactId {
+  return ARTIFACT_IDS[code] ?? 'ascended_relic';
 }
 
 export const PROJECTILE_SPRITE_IDS: readonly ProjectileSpriteId[] = [
@@ -488,7 +528,7 @@ export type BinaryCombatEvent =
   | {
       type: 'AbilityFired';
       playerId: number;
-      abilityId: AbilityId | SynergyId;
+      abilityId: CombatSourceId;
       isSynergy: boolean;
       isDoubleCast: boolean;
       x: number;
@@ -558,7 +598,7 @@ export type BinaryCombatEvent =
       netId: number;
       /** Player slot ID (`1..4`), or `0` for enemy/boss projectiles. */
       playerId: number;
-      sourceId: AbilityId | SynergyId;
+      sourceId: CombatSourceId;
       spriteId?: ProjectileSpriteId;
       x: number;
       y: number;
@@ -601,6 +641,7 @@ export type ServerRichEventMessage =
       source: PendingChoiceSource;
       choices: LevelUpChoice[];
       pendingQueueCount: number;
+      rerollsLeft?: number;
     }
   | {
       type: 'UpgradeApplied';
@@ -612,7 +653,9 @@ export type ServerRichEventMessage =
       shortTitle: string;
       abilityId?: AbilityId;
       synergyId?: SynergyId;
-      artifactId?: string;
+      branchId?: EvolutionBranchId;
+      branchRole?: EvolutionBranchRole;
+      artifactId?: ArtifactId;
       nextLevel?: number;
       remainingQueueCount: number;
     }
@@ -665,6 +708,7 @@ export type ClientControlMessage =
   | { type: 'TOGGLE_READY'; ready?: boolean }
   | { type: 'SET_PACE'; paceMode: RoomPaceMode }
   | { type: 'START_MATCH' }
+  | { type: 'REROLL_UPGRADE' }
   | { type: 'RECONNECT'; roomCode: string; reconnectToken: string }
   | { type: 'PING'; ts?: number }
   | { type: 'PONG'; ts?: number };
