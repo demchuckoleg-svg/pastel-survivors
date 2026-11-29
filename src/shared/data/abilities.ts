@@ -40,7 +40,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'fireball',
     color: PALETTE.coral,
     behavior: 'projectile',
-    description: 'Hurls an explosive pastel flame orb that detonates on impact.',
+    description: 'Hurls a toasted marshmallow-flame bomb that pops on impact.',
     baseStats: {
       damage: 24,
       cooldown: 1.45,
@@ -74,7 +74,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'arcane',
     color: PALETTE.rose,
     behavior: 'boomerang',
-    description: 'Launches swirling pastel vortexes that pierce and pull swarms inward.',
+    description: 'Launches swirling cotton-candy tornadoes that pierce and pull swarms inward.',
     baseStats: {
       damage: 17,
       cooldown: 1.32,
@@ -114,7 +114,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'ice',
     color: PALETTE.babyBlue,
     behavior: 'projectile',
-    description: 'Fires crisp crystalline icicles that pierce and chill foes.',
+    description: 'Fires crisp rock-candy icicles that pierce and chill foes.',
     baseStats: {
       damage: 15,
       cooldown: 1.05,
@@ -147,7 +147,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'frost_nova',
     color: PALETTE.babyBlueLight,
     behavior: 'nova',
-    description: 'Unleashes an expanding glacial blizzard that chills and briefly stuns/freezes swarms.',
+    description: 'Unleashes an expanding brain-freeze blizzard that chills and briefly freezes swarms.',
     baseStats: {
       damage: 22,
       cooldown: 2.55,
@@ -217,7 +217,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'plasma_beam',
     color: PALETTE.rose,
     behavior: 'beam',
-    description: 'Projects a focused pastel beam that sears every foe in a line.',
+    description: 'Projects a focused sugar-laser ray that toasts every foe in a line.',
     baseStats: {
       damage: 28,
       cooldown: 2.3,
@@ -251,7 +251,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'arcane',
     color: PALETTE.lavender,
     behavior: 'orbit',
-    description: 'Summons luminous arcane spheres that orbit and batter nearby enemies.',
+    description: 'Spins chewy pastel gumball orbs that orbit and bonk nearby enemies.',
     baseStats: {
       damage: 16,
       cooldown: 3.4,
@@ -288,7 +288,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'shadow',
     color: PALETTE.lavenderDark,
     behavior: 'homing',
-    description: 'Releases seeking dusk wisps that curve relentlessly toward enemies.',
+    description: 'Releases seeking dark-cocoa truffles that curve relentlessly toward enemies.',
     baseStats: {
       damage: 19,
       cooldown: 1.3,
@@ -321,7 +321,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'earth_spike',
     color: PALETTE.sage,
     behavior: 'strike',
-    description: 'Erupts pastel stone spires directly beneath clustered enemies.',
+    description: 'Pops crunchy pastel sugar spires directly beneath clustered enemies.',
     baseStats: {
       damage: 26,
       cooldown: 1.85,
@@ -358,7 +358,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'fireball',
     color: PALETTE.peachDark,
     behavior: 'rain',
-    description: 'Calls down blazing pastel meteors that crush foes in wide craters.',
+    description: 'Drops sizzling jawbreaker meteors that crush foes in wide frosting craters.',
     baseStats: {
       damage: 36,
       cooldown: 3.1,
@@ -436,7 +436,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'arrow',
     color: PALETTE.mint,
     behavior: 'homing',
-    description: 'Looses enchanted arrows that bend mid-flight to lock onto foes.',
+    description: 'Looses candy-coated arrows that curve mid-flight to lock onto foes.',
     baseStats: {
       damage: 17,
       cooldown: 1.25,
@@ -474,7 +474,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     color: PALETTE.periwinkle,
     behavior: 'projectile',
     description:
-      'Fires narrow, hyper-velocity crystalline bolts with +12% crit, +0.35x crit mult, and +30% Boss/Elite damage.',
+      'Fires narrow, hyper-velocity rock-candy bolts with +12% crit, +0.35x crit mult, and +30% Boss/Elite damage.',
     baseStats: {
       damage: 36,
       cooldown: 1.62,
@@ -807,7 +807,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'orbiting_blades',
     color: PALETTE.periwinkle,
     behavior: 'orbit',
-    description: 'Conjures spinning knightly blades that carve through approaching foes.',
+    description: 'Spins crisp sugar-wafer blades around you to slice approaching foes.',
     baseStats: {
       damage: 17,
       cooldown: 3.2,
@@ -986,7 +986,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'ground_slam',
     color: PALETTE.peachDark,
     behavior: 'strike',
-    description: 'Shatters the earth ahead with crushing fissures that erupt under foes.',
+    description: 'Cracks the floor ahead with crunchy biscuit fissures that erupt under foes.',
     baseStats: {
       damage: 30,
       cooldown: 2.05,
@@ -1023,7 +1023,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'hammer',
     color: PALETTE.butterLight,
     behavior: 'rain',
-    description: 'Drops radiant golden warhammers onto nearby enemies with holy impact.',
+    description: 'Drops whipped-gold meringue mallets onto nearby enemies with sweet impact.',
     baseStats: {
       damage: 34,
       cooldown: 2.4,
@@ -1060,7 +1060,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'spear',
     color: PALETTE.mint,
     behavior: 'beam',
-    description: 'Lunges a gleaming pastel lance forward, skewering every enemy in line.',
+    description: 'Lunges a crisp biscotti lance forward, skewering every enemy in line.',
     baseStats: {
       damage: 24,
       cooldown: 1.15,
@@ -1093,7 +1093,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'blade_dash',
     color: PALETTE.rose,
     behavior: 'dash',
-    description: 'Sends a phantom blade-afterimage surging through enemy ranks.',
+    description: 'Sends a buttery shortbread-afterimage zipping through enemy ranks.',
     baseStats: {
       damage: 26,
       cooldown: 1.9,
@@ -1248,7 +1248,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     color: PALETTE.butterLight,
     behavior: 'orbit',
     description:
-      'Summons orbiting pastel barrier wards that grant temporary shield HP to self and nearby teammates.',
+      'Spins pastel sugar-glaze shields around you that grant temporary shield HP to self and nearby teammates.',
     baseStats: {
       damage: 14,
       cooldown: 5.2,
@@ -1284,7 +1284,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     iconId: 'venom_nova',
     color: PALETTE.sage,
     behavior: 'nova',
-    description: 'Unleashes an expanding pastel venom ring that inflicts corrosive poison damage-over-time.',
+    description: 'Unleashes an expanding sour-gummy ring that inflicts tangy damage-over-time.',
     baseStats: {
       damage: 20,
       cooldown: 2.6,
@@ -1356,7 +1356,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     projectileSprite: 'vial',
     color: PALETTE.coral,
     behavior: 'ricochet',
-    description: 'Throws a pressurized pastel potion bottle that ricochets briskly between enemies.',
+    description: 'Throws a fizzy soda-pop bottle that ricochets briskly between enemies.',
     baseStats: {
       damage: 20,
       cooldown: 1.15,
@@ -1469,7 +1469,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     color: PALETTE.coralLight,
     behavior: 'homing',
     description:
-      'Fires homing pastel starlight bolts that briefly buff crit chance and attack speed on hit.',
+      'Fires homing sparkling-soda bolts that briefly boost crit chance and attack speed on hit.',
     baseStats: {
       damage: 19,
       cooldown: 1.25,
@@ -1509,12 +1509,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     color: PALETTE.rose,
     behavior: 'melee_arc',
     description:
-      'Throws rapid alternating close-range crescent shockwaves that trigger Berry Lifesteal.',
+      'Throws rapid, forward-jabbing whipped-cream punches that can trigger Berry Lifesteal.',
     baseStats: {
       damage: 20,
       cooldown: 0.72,
       count: 1,
-      area: 72,
+      area: 58,
       pierce: 999,
       duration: 0.2,
       speed: 0,
@@ -1589,7 +1589,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     color: PALETTE.coral,
     behavior: 'dash',
     description:
-      'Launches a strawberry bruiser-phantom lunging through frontlines with heavy stagger.',
+      'Launches a strawberry mochi dropkick lunging through frontlines with heavy stagger.',
     baseStats: {
       damage: 28,
       cooldown: 1.8,
@@ -1701,7 +1701,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     color: PALETTE.roseDark,
     behavior: 'orbit',
     description:
-      'Conjures spinning berry-jam fists tightly orbiting the Brawler to pummel close threats.',
+      'Spins berry-jam fists tightly orbiting the Brawler to pummel close threats.',
     baseStats: {
       damage: 18,
       cooldown: 3.0,
@@ -1884,85 +1884,11 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   },
 
   // ==========================================================================
-  // SHARED SWEET POOL (6 UNIVERSAL ABILITIES: 4 WEAPONS + 2 PASSIVES -> 3 FUSIONS)
+  // MAGE +6 CLASS-EXCLUSIVE SWEET ABILITIES (11..16)
   // ==========================================================================
-  caramel_beam: {
-    id: 'caramel_beam',
-    classId: 'any',
-    name: 'Caramel Beam',
-    iconId: 'caramel_beam',
-    color: PALETTE.peachDark,
-    behavior: 'beam',
-    description:
-      'Projects a golden-caramel prism ray that sears enemies in a crisp line across the viewport.',
-    baseStats: {
-      damage: 26,
-      cooldown: 2.15,
-      count: 1,
-      area: 20,
-      pierce: 999,
-      duration: 0.4,
-      speed: 0,
-      knockback: 45,
-    },
-    levels: [
-      step(2, '+6 Damage, +3 Beam Width', { damage: 6, area: 3 }),
-      step(3, '-0.16s Cooldown', { cooldown: -0.16 }),
-      step(4, '+8 Damage, +0.08s Duration', { damage: 8, duration: 0.08 }),
-      step(5, '+4 Beam Width, -0.14s Cooldown', { area: 4, cooldown: -0.14 }),
-      step(6, '+9 Damage', { damage: 9 }),
-      step(7, '+1 Mirrored Beam', { count: 1 }),
-      step(8, '+10 Damage, +4 Beam Width', { damage: 10, area: 4 }),
-      step(9, '-0.16s Cooldown, +0.08s Duration', { cooldown: -0.16, duration: 0.08 }),
-      step(10, '+15 Damage, +6 Beam Width', { damage: 15, area: 6 }),
-    ],
-    lv5Passive: passive('caramel_beam_lv5', '+7% All Damage', { damageMult: 0.07 }),
-    lv10Passive: passive('caramel_beam_lv10', '+12% All Damage, -5% Cooldowns', {
-      damageMult: 0.12,
-      cooldownReduction: 0.05,
-    }),
-  },
-
-  frosting_nova: {
-    id: 'frosting_nova',
-    classId: 'any',
-    name: 'Frosting Nova',
-    iconId: 'frosting_nova',
-    color: PALETTE.rose,
-    behavior: 'nova',
-    description:
-      'Bursts a whipped pastel frosting ring that damages, slows, and pushes back approaching crowds.',
-    baseStats: {
-      damage: 21,
-      cooldown: 2.55,
-      count: 1,
-      area: 86,
-      pierce: 999,
-      duration: 0.5,
-      speed: 0,
-      knockback: 110,
-    },
-    levels: [
-      step(2, '+5 Damage, +10 Radius', { damage: 5, area: 10 }),
-      step(3, '-0.18s Cooldown', { cooldown: -0.18 }),
-      step(4, '+7 Damage, +12 Radius', { damage: 7, area: 12 }),
-      step(5, '-0.18s Cooldown, +7 Damage', { cooldown: -0.18, damage: 7 }),
-      step(6, '+14 Radius, +0.12s Duration', { area: 14, duration: 0.12 }),
-      step(7, '+9 Damage, -0.18s Cooldown', { damage: 9, cooldown: -0.18 }),
-      step(8, '+16 Radius, +8 Damage', { area: 16, damage: 8 }),
-      step(9, '-0.18s Cooldown, +10 Damage', { cooldown: -0.18, damage: 10 }),
-      step(10, '+15 Damage, +22 Radius', { damage: 15, area: 22 }),
-    ],
-    lv5Passive: passive('frosting_nova_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('frosting_nova_lv10', '+15% All Area, +15% Knockback', {
-      areaMult: 0.15,
-      knockbackMult: 0.15,
-    }),
-  },
-
   boba_volley: {
     id: 'boba_volley',
-    classId: 'any',
+    classId: 'mage',
     name: 'Boba Volley',
     iconId: 'boba_volley',
     projectileSprite: 'arcane',
@@ -2000,22 +1926,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
 
   sour_candy_core: {
     id: 'sour_candy_core',
-    classId: 'any',
+    classId: 'mage',
     name: 'Sour Candy Core',
     iconId: 'sour_candy_core',
     color: PALETTE.butter,
     behavior: 'passive',
     description:
-      'Close-range crit passive: boosts Crit Chance (+1.5%/lv) plus Close-Range Crit (+2%/lv) & Damage (+3%/lv) within 240 px.',
-    baseStats: {
-      damage: 1,
-      cooldown: 99,
-      count: 1,
-      area: 240,
-      pierce: 0,
-      duration: 1,
-      speed: 0,
-    },
+      'Tangy crit passive: boosts Crit Chance (+1.5%/lv) plus Close-Range Crit (+2%/lv) & Damage (+3%/lv) within 240 px.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 240, pierce: 0, duration: 1, speed: 0 },
     levels: [
       step(2, '+1.5% Crit, +2% Close Crit, +3% Close DMG', { damage: 1 }),
       step(3, '+1.5% Crit, +2% Close Crit, +3% Close DMG', { damage: 1 }),
@@ -2034,16 +1952,795 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     }),
   },
 
+  marshmallow_turret: {
+    id: 'marshmallow_turret',
+    classId: 'mage',
+    name: 'Marshmallow Dispenser',
+    iconId: 'marshmallow_turret',
+    projectileSprite: 'fireball',
+    color: PALETTE.cream,
+    behavior: 'turret',
+    description:
+      'Deploys a fluffy pastel marshmallow turret that lobs toasted puff-shots at nearby crowds.',
+    baseStats: {
+      damage: 14,
+      cooldown: 6.5,
+      count: 1,
+      area: 22,
+      pierce: 1,
+      duration: 9.0,
+      speed: 320,
+      knockback: 45,
+    },
+    levels: [
+      step(2, '+4 Damage, +1.0s Duration', { damage: 4, duration: 1.0 }),
+      step(3, '-0.5s Cooldown', { cooldown: -0.5 }),
+      step(4, '+5 Damage, +1 Pierce', { damage: 5, pierce: 1 }),
+      step(5, '+1 Dispenser', { count: 1 }),
+      step(6, '+6 Damage, +1.2s Duration', { damage: 6, duration: 1.2 }),
+      step(7, '-0.6s Cooldown, +6 Damage', { cooldown: -0.6, damage: 6 }),
+      step(8, '+8 Damage, +4 Puff Area', { damage: 8, area: 4 }),
+      step(9, '+1.5s Duration, -0.5s Cooldown', { duration: 1.5, cooldown: -0.5 }),
+      step(10, '+1 Dispenser, +10 Damage', { count: 1, damage: 10 }),
+    ],
+    lv5Passive: passive('marshmallow_turret_lv5', '+8% All Area', { areaMult: 0.08 }),
+    lv10Passive: passive('marshmallow_turret_lv10', '+12% All Area, +8% All Damage', {
+      areaMult: 0.12,
+      damageMult: 0.08,
+    }),
+  },
+
+  cotton_candy_mist: {
+    id: 'cotton_candy_mist',
+    classId: 'mage',
+    name: 'Cotton Candy Cloud',
+    iconId: 'cotton_candy_mist',
+    color: PALETTE.rose,
+    behavior: 'zone',
+    description:
+      'Spins a lingering spun-sugar cloud that slows crowds and deals steady sugary damage over time.',
+    baseStats: {
+      damage: 11,
+      cooldown: 3.4,
+      count: 1,
+      area: 78,
+      pierce: 999,
+      duration: 4.0,
+      speed: 0,
+      knockback: 15,
+    },
+    levels: [
+      step(2, '+3 Tick Damage, +10 Radius', { damage: 3, area: 10 }),
+      step(3, '-0.25s Cooldown', { cooldown: -0.25 }),
+      step(4, '+4 Tick Damage, +0.6s Duration', { damage: 4, duration: 0.6 }),
+      step(5, '+12 Radius, -0.25s Cooldown', { area: 12, cooldown: -0.25 }),
+      step(6, '+5 Tick Damage', { damage: 5 }),
+      step(7, '+1 Cloud, +0.6s Duration', { count: 1, duration: 0.6 }),
+      step(8, '+6 Tick Damage, +14 Radius', { damage: 6, area: 14 }),
+      step(9, '-0.3s Cooldown, +6 Tick Damage', { cooldown: -0.3, damage: 6 }),
+      step(10, '+10 Tick Damage, +16 Radius', { damage: 10, area: 16 }),
+    ],
+    lv5Passive: passive('cotton_candy_mist_lv5', '+10% All Area', { areaMult: 0.1 }),
+    lv10Passive: passive('cotton_candy_mist_lv10', '+16% All Area, -5% Cooldowns', {
+      areaMult: 0.16,
+      cooldownReduction: 0.05,
+    }),
+  },
+
+  licorice_whip: {
+    id: 'licorice_whip',
+    classId: 'mage',
+    name: 'Licorice Snap',
+    iconId: 'licorice_whip',
+    projectileSprite: 'shadow',
+    color: PALETTE.lavender,
+    behavior: 'ricochet',
+    description:
+      'Snaps a springy licorice ribbon that ricochets briskly between nearby sweet-tooth foes.',
+    baseStats: {
+      damage: 19,
+      cooldown: 1.45,
+      count: 1,
+      area: 14,
+      pierce: 3,
+      duration: 1.9,
+      speed: 410,
+      knockback: 50,
+    },
+    levels: [
+      step(2, '+5 Damage, +1 Bounce', { damage: 5, pierce: 1 }),
+      step(3, '-0.1s Cooldown', { cooldown: -0.1 }),
+      step(4, '+1 Licorice Ribbon', { count: 1 }),
+      step(5, '+6 Damage, +1 Bounce', { damage: 6, pierce: 1 }),
+      step(6, '-0.1s Cooldown, +40 Speed', { cooldown: -0.1, speed: 40 }),
+      step(7, '+8 Damage, +1 Bounce', { damage: 8, pierce: 1 }),
+      step(8, '+1 Licorice Ribbon', { count: 1 }),
+      step(9, '-0.1s Cooldown, +9 Damage', { cooldown: -0.1, damage: 9 }),
+      step(10, '+12 Damage, +2 Bounces', { damage: 12, pierce: 2 }),
+    ],
+    lv5Passive: passive('licorice_whip_lv5', '+6% Move Speed', { moveSpeedMult: 0.06 }),
+    lv10Passive: passive('licorice_whip_lv10', '+10% Move Speed, +1 Pierce to All', {
+      moveSpeedMult: 0.1,
+      pierceBonus: 1,
+    }),
+  },
+
+  rock_candy_prism: {
+    id: 'rock_candy_prism',
+    classId: 'mage',
+    name: 'Rock Candy Prism',
+    iconId: 'rock_candy_prism',
+    color: PALETTE.babyBlue,
+    behavior: 'passive',
+    description:
+      'Crystalline sugar passive: refracts attacks for +4% All Area per level and bonus Pierce at high ranks.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+4% All Area', { damage: 1 }),
+      step(3, '+4% All Area', { damage: 1 }),
+      step(4, '+4% All Area', { damage: 1 }),
+      step(5, '+4% All Area, +1 Pierce', { damage: 1 }),
+      step(6, '+4% All Area', { damage: 1 }),
+      step(7, '+4% All Area', { damage: 1 }),
+      step(8, '+4% All Area', { damage: 1 }),
+      step(9, '+4% All Area', { damage: 1 }),
+      step(10, '+4% All Area, +1 Pierce', { damage: 1 }),
+    ],
+    lv5Passive: passive('rock_candy_prism_lv5', '+10% All Area, +1 Pierce', {
+      areaMult: 0.1,
+      pierceBonus: 1,
+    }),
+    lv10Passive: passive('rock_candy_prism_lv10', '+16% All Area, +1 Pierce', {
+      areaMult: 0.16,
+      pierceBonus: 1,
+    }),
+  },
+
+  // ==========================================================================
+  // RANGER +6 CLASS-EXCLUSIVE SWEET ABILITIES (11..16)
+  // ==========================================================================
+  frosting_nova: {
+    id: 'frosting_nova',
+    classId: 'ranger',
+    name: 'Frosting Nova',
+    iconId: 'frosting_nova',
+    color: PALETTE.rose,
+    behavior: 'nova',
+    description:
+      'Bursts a whipped pastel frosting ring that damages, slows, and pushes back approaching crowds.',
+    baseStats: {
+      damage: 21,
+      cooldown: 2.55,
+      count: 1,
+      area: 86,
+      pierce: 999,
+      duration: 0.5,
+      speed: 0,
+      knockback: 110,
+    },
+    levels: [
+      step(2, '+5 Damage, +10 Radius', { damage: 5, area: 10 }),
+      step(3, '-0.18s Cooldown', { cooldown: -0.18 }),
+      step(4, '+7 Damage, +12 Radius', { damage: 7, area: 12 }),
+      step(5, '-0.18s Cooldown, +7 Damage', { cooldown: -0.18, damage: 7 }),
+      step(6, '+14 Radius, +0.12s Duration', { area: 14, duration: 0.12 }),
+      step(7, '+9 Damage, -0.18s Cooldown', { damage: 9, cooldown: -0.18 }),
+      step(8, '+16 Radius, +8 Damage', { area: 16, damage: 8 }),
+      step(9, '-0.18s Cooldown, +10 Damage', { cooldown: -0.18, damage: 10 }),
+      step(10, '+15 Damage, +22 Radius', { damage: 15, area: 22 }),
+    ],
+    lv5Passive: passive('frosting_nova_lv5', '+10% All Area', { areaMult: 0.1 }),
+    lv10Passive: passive('frosting_nova_lv10', '+15% All Area, +15% Knockback', {
+      areaMult: 0.15,
+      knockbackMult: 0.15,
+    }),
+  },
+
+  wafer_scope: {
+    id: 'wafer_scope',
+    classId: 'ranger',
+    name: 'Wafer Sight Lens',
+    iconId: 'wafer_scope',
+    color: PALETTE.butter,
+    behavior: 'passive',
+    description:
+      'Precision sugar-glass optics passive: grants +2% Crit Chance and +0.05x Crit Multiplier per level.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(3, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(4, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(5, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(6, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(7, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(8, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(9, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+      step(10, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
+    ],
+    lv5Passive: passive('wafer_scope_lv5', '+6% Crit Chance', { critChance: 0.06 }),
+    lv10Passive: passive('wafer_scope_lv10', '+10% Crit Chance, +0.25x Crit Mult', {
+      critChance: 0.1,
+      critMultiplier: 0.25,
+    }),
+  },
+
+  jawbreaker_sling: {
+    id: 'jawbreaker_sling',
+    classId: 'ranger',
+    name: 'Jawbreaker Sling',
+    iconId: 'jawbreaker_sling',
+    projectileSprite: 'bullet',
+    color: PALETTE.coral,
+    behavior: 'boomerang',
+    description:
+      'Slings heavy striped jawbreakers that punch straight through lines and boomerang back.',
+    baseStats: {
+      damage: 24,
+      cooldown: 1.65,
+      count: 1,
+      area: 18,
+      pierce: 999,
+      duration: 1.75,
+      speed: 380,
+      knockback: 85,
+    },
+    levels: [
+      step(2, '+6 Damage, +3 Size', { damage: 6, area: 3 }),
+      step(3, '-0.12s Cooldown', { cooldown: -0.12 }),
+      step(4, '+1 Jawbreaker', { count: 1 }),
+      step(5, '+8 Damage, +30 Speed', { damage: 8, speed: 30 }),
+      step(6, '-0.12s Cooldown, +4 Size', { cooldown: -0.12, area: 4 }),
+      step(7, '+10 Damage', { damage: 10 }),
+      step(8, '+1 Jawbreaker', { count: 1 }),
+      step(9, '-0.12s Cooldown, +10 Damage', { cooldown: -0.12, damage: 10 }),
+      step(10, '+15 Damage, +5 Size', { damage: 15, area: 5 }),
+    ],
+    lv5Passive: passive('jawbreaker_sling_lv5', '+8% All Damage', { damageMult: 0.08 }),
+    lv10Passive: passive('jawbreaker_sling_lv10', '+14% All Damage, +15% Knockback', {
+      damageMult: 0.14,
+      knockbackMult: 0.15,
+    }),
+  },
+
+  pop_rocks_mine: {
+    id: 'pop_rocks_mine',
+    classId: 'ranger',
+    name: 'Pop-Rocks Mine',
+    iconId: 'pop_rocks_mine',
+    color: PALETTE.peach,
+    behavior: 'zone',
+    description:
+      'Drops crackling pop-rocks candy patches that fizz and burst rapidly under stepping foes.',
+    baseStats: {
+      damage: 16,
+      cooldown: 2.8,
+      count: 1,
+      area: 62,
+      pierce: 999,
+      duration: 3.6,
+      speed: 0,
+      knockback: 55,
+    },
+    levels: [
+      step(2, '+4 Burst Damage, +8 Radius', { damage: 4, area: 8 }),
+      step(3, '-0.2s Cooldown', { cooldown: -0.2 }),
+      step(4, '+1 Pop-Rocks Patch', { count: 1 }),
+      step(5, '+6 Burst Damage, +0.6s Duration', { damage: 6, duration: 0.6 }),
+      step(6, '-0.2s Cooldown, +10 Radius', { cooldown: -0.2, area: 10 }),
+      step(7, '+8 Burst Damage', { damage: 8 }),
+      step(8, '+1 Pop-Rocks Patch', { count: 1 }),
+      step(9, '-0.25s Cooldown, +8 Burst Damage', { cooldown: -0.25, damage: 8 }),
+      step(10, '+12 Burst Damage, +14 Radius', { damage: 12, area: 14 }),
+    ],
+    lv5Passive: passive('pop_rocks_mine_lv5', '+8% All Area', { areaMult: 0.08 }),
+    lv10Passive: passive('pop_rocks_mine_lv10', '+12% All Area, +8% All Damage', {
+      areaMult: 0.12,
+      damageMult: 0.08,
+    }),
+  },
+
+  taffy_tether: {
+    id: 'taffy_tether',
+    classId: 'ranger',
+    name: 'Taffy Snare Bolt',
+    iconId: 'taffy_tether',
+    color: PALETTE.mint,
+    behavior: 'chain',
+    description:
+      'Fires a stretchy mint-taffy line that snaps across nearby enemies, dealing burst damage and slowing them.',
+    baseStats: {
+      damage: 20,
+      cooldown: 1.7,
+      count: 3,
+      area: 170,
+      pierce: 0,
+      duration: 0.28,
+      speed: 0,
+      knockback: 35,
+    },
+    levels: [
+      step(2, '+5 Damage, +1 Jump', { damage: 5, count: 1 }),
+      step(3, '-0.12s Cooldown', { cooldown: -0.12 }),
+      step(4, '+6 Damage, +25 Reach', { damage: 6, area: 25 }),
+      step(5, '+1 Jump, -0.12s Cooldown', { count: 1, cooldown: -0.12 }),
+      step(6, '+8 Damage', { damage: 8 }),
+      step(7, '+1 Jump, +25 Reach', { count: 1, area: 25 }),
+      step(8, '+9 Damage, -0.12s Cooldown', { damage: 9, cooldown: -0.12 }),
+      step(9, '+1 Jump, +9 Damage', { count: 1, damage: 9 }),
+      step(10, '+14 Damage, +2 Jumps', { damage: 14, count: 2 }),
+    ],
+    lv5Passive: passive('taffy_tether_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
+    lv10Passive: passive('taffy_tether_lv10', '-8% All Cooldowns, +8% Move Speed', {
+      cooldownReduction: 0.08,
+      moveSpeedMult: 0.08,
+    }),
+  },
+
+  cinnamon_boots: {
+    id: 'cinnamon_boots',
+    classId: 'ranger',
+    name: 'Cinnamon Stride',
+    iconId: 'cinnamon_boots',
+    color: PALETTE.coralDark,
+    behavior: 'passive',
+    description:
+      'Spicy-sweet agility passive: grants +2.5% Move Speed and -1.2% All Cooldowns per level.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(3, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(4, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(5, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(6, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(7, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(8, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(9, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+      step(10, '+2.5% Move Speed, -1.2% Cooldowns', { damage: 1 }),
+    ],
+    lv5Passive: passive('cinnamon_boots_lv5', '+8% Move Speed', { moveSpeedMult: 0.08 }),
+    lv10Passive: passive('cinnamon_boots_lv10', '+12% Move Speed, -6% Cooldowns', {
+      moveSpeedMult: 0.12,
+      cooldownReduction: 0.06,
+    }),
+  },
+
+  // ==========================================================================
+  // KNIGHT +6 CLASS-EXCLUSIVE SWEET ABILITIES (11..16)
+  // ==========================================================================
+  sponge_cake_padding: {
+    id: 'sponge_cake_padding',
+    classId: 'knight',
+    name: 'Sponge Cake Padding',
+    iconId: 'sponge_cake_padding',
+    color: PALETTE.creamDark,
+    behavior: 'passive',
+    description:
+      'Fluffy frontline passive: cushions melee collisions (-3% contact damage/lv) and adds +6 Max HP per level.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 48, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(3, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(4, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(5, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(6, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(7, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(8, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(9, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(10, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+    ],
+    lv5Passive: passive('sponge_cake_padding_lv5', '+4% Armor, +20 Max HP', {
+      armor: 0.04,
+      maxHpFlat: 20,
+    }),
+    lv10Passive: passive('sponge_cake_padding_lv10', '+7% Armor, +35 Max HP', {
+      armor: 0.07,
+      maxHpFlat: 35,
+    }),
+  },
+
+  waffle_bulwark: {
+    id: 'waffle_bulwark',
+    classId: 'knight',
+    name: 'Waffle Bulwark',
+    iconId: 'waffle_bulwark',
+    color: PALETTE.peachDark,
+    behavior: 'zone',
+    description:
+      'Plants a crisp toasted waffle zone that gently restores ally HP inside while crisping nearby enemies.',
+    baseStats: {
+      damage: 12,
+      cooldown: 4.5,
+      count: 1,
+      area: 78,
+      pierce: 999,
+      duration: 4.5,
+      speed: 0,
+      knockback: 45,
+    },
+    levels: [
+      step(2, '+3 Tick Damage, +10 Radius', { damage: 3, area: 10 }),
+      step(3, '-0.3s Cooldown', { cooldown: -0.3 }),
+      step(4, '+4 Tick Damage, +0.7s Duration', { damage: 4, duration: 0.7 }),
+      step(5, '+12 Radius, +4 Tick Damage', { area: 12, damage: 4 }),
+      step(6, '-0.35s Cooldown', { cooldown: -0.35 }),
+      step(7, '+6 Tick Damage, +0.8s Duration', { damage: 6, duration: 0.8 }),
+      step(8, '+14 Radius, +6 Tick Damage', { area: 14, damage: 6 }),
+      step(9, '-0.35s Cooldown, +7 Tick Damage', { cooldown: -0.35, damage: 7 }),
+      step(10, '+10 Tick Damage, +16 Radius', { damage: 10, area: 16 }),
+    ],
+    lv5Passive: passive('waffle_bulwark_lv5', '+1.0 HP/s Regen', { hpRegen: 1.0 }),
+    lv10Passive: passive('waffle_bulwark_lv10', '+1.5 HP/s Regen, +5% Armor', {
+      hpRegen: 1.5,
+      armor: 0.05,
+    }),
+  },
+
+  caramel_lance_volley: {
+    id: 'caramel_lance_volley',
+    classId: 'knight',
+    name: 'Caramel Javelins',
+    iconId: 'caramel_lance_volley',
+    projectileSprite: 'spear',
+    color: PALETTE.butterDark,
+    behavior: 'homing',
+    description:
+      'Launches seeking sugar-glazed javelins that curve into distant threats with firm knockback.',
+    baseStats: {
+      damage: 18,
+      cooldown: 1.55,
+      count: 2,
+      area: 15,
+      pierce: 1,
+      duration: 1.9,
+      speed: 350,
+      knockback: 75,
+    },
+    levels: [
+      step(2, '+5 Damage, +30 Speed', { damage: 5, speed: 30 }),
+      step(3, '+1 Caramel Javelin', { count: 1 }),
+      step(4, '-0.11s Cooldown, +5 Damage', { cooldown: -0.11, damage: 5 }),
+      step(5, '+6 Damage, +1 Pierce', { damage: 6, pierce: 1 }),
+      step(6, '-0.11s Cooldown, +35 Speed', { cooldown: -0.11, speed: 35 }),
+      step(7, '+1 Caramel Javelin', { count: 1 }),
+      step(8, '+8 Damage, +1 Pierce', { damage: 8, pierce: 1 }),
+      step(9, '-0.11s Cooldown, +8 Damage', { cooldown: -0.11, damage: 8 }),
+      step(10, '+1 Caramel Javelin, +12 Damage', { count: 1, damage: 12 }),
+    ],
+    lv5Passive: passive('caramel_lance_volley_lv5', '+8% All Damage', { damageMult: 0.08 }),
+    lv10Passive: passive('caramel_lance_volley_lv10', '+12% All Damage, +1 Projectile to All', {
+      damageMult: 0.12,
+      projectileBonus: 1,
+    }),
+  },
+
+  nougat_gauntlets: {
+    id: 'nougat_gauntlets',
+    classId: 'knight',
+    name: 'Nougat Gauntlets',
+    iconId: 'nougat_gauntlets',
+    color: PALETTE.peach,
+    behavior: 'passive',
+    description:
+      'Chewy powerhouse passive: boosts All Damage (+3%/lv) and Knockback (+5%/lv) across all attacks.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(3, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(4, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(5, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(6, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(7, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(8, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(9, '+3% All Damage, +5% Knockback', { damage: 1 }),
+      step(10, '+3% All Damage, +5% Knockback', { damage: 1 }),
+    ],
+    lv5Passive: passive('nougat_gauntlets_lv5', '+8% All Damage', { damageMult: 0.08 }),
+    lv10Passive: passive('nougat_gauntlets_lv10', '+14% All Damage, +20% Knockback', {
+      damageMult: 0.14,
+      knockbackMult: 0.2,
+    }),
+  },
+
+  gingerbread_sentry: {
+    id: 'gingerbread_sentry',
+    classId: 'knight',
+    name: 'Gingerbread Sentry',
+    iconId: 'gingerbread_sentry',
+    projectileSprite: 'hammer',
+    color: PALETTE.peachDark,
+    behavior: 'turret',
+    description:
+      'Deploys a sturdy frosted gingerbread sentry that tosses crunchy cookie discs at encroaching mobs.',
+    baseStats: {
+      damage: 16,
+      cooldown: 6.8,
+      count: 1,
+      area: 20,
+      pierce: 1,
+      duration: 9.5,
+      speed: 310,
+      knockback: 70,
+    },
+    levels: [
+      step(2, '+4 Damage, +1.0s Duration', { damage: 4, duration: 1.0 }),
+      step(3, '-0.5s Cooldown', { cooldown: -0.5 }),
+      step(4, '+6 Damage, +1 Pierce', { damage: 6, pierce: 1 }),
+      step(5, '+1 Sentry', { count: 1 }),
+      step(6, '+6 Damage, +1.2s Duration', { damage: 6, duration: 1.2 }),
+      step(7, '-0.6s Cooldown, +7 Damage', { cooldown: -0.6, damage: 7 }),
+      step(8, '+8 Damage, +4 Disc Size', { damage: 8, area: 4 }),
+      step(9, '+1.5s Duration, -0.5s Cooldown', { duration: 1.5, cooldown: -0.5 }),
+      step(10, '+1 Sentry, +12 Damage', { count: 1, damage: 12 }),
+    ],
+    lv5Passive: passive('gingerbread_sentry_lv5', '+25 Max HP', { maxHpFlat: 25 }),
+    lv10Passive: passive('gingerbread_sentry_lv10', '+40 Max HP, +5% Armor', {
+      maxHpFlat: 40,
+      armor: 0.05,
+    }),
+  },
+
+  choco_bell_chime: {
+    id: 'choco_bell_chime',
+    classId: 'knight',
+    name: 'Choco-Bell Chime',
+    iconId: 'choco_bell_chime',
+    color: PALETTE.butter,
+    behavior: 'chain',
+    description:
+      'Rings a cocoa-bronze bell whose golden chime arcs between nearby foes, rattling and taunting them.',
+    baseStats: {
+      damage: 19,
+      cooldown: 1.9,
+      count: 3,
+      area: 165,
+      pierce: 0,
+      duration: 0.3,
+      speed: 0,
+      knockback: 65,
+    },
+    levels: [
+      step(2, '+5 Damage, +1 Chime Arc', { damage: 5, count: 1 }),
+      step(3, '-0.14s Cooldown', { cooldown: -0.14 }),
+      step(4, '+6 Damage, +25 Reach', { damage: 6, area: 25 }),
+      step(5, '+1 Chime Arc, -0.14s Cooldown', { count: 1, cooldown: -0.14 }),
+      step(6, '+8 Damage', { damage: 8 }),
+      step(7, '+1 Chime Arc, +25 Reach', { count: 1, area: 25 }),
+      step(8, '+9 Damage, -0.14s Cooldown', { damage: 9, cooldown: -0.14 }),
+      step(9, '+1 Chime Arc, +9 Damage', { count: 1, damage: 9 }),
+      step(10, '+14 Damage, +2 Chime Arcs', { damage: 14, count: 2 }),
+    ],
+    lv5Passive: passive('choco_bell_chime_lv5', '+10% All Area', { areaMult: 0.1 }),
+    lv10Passive: passive('choco_bell_chime_lv10', '+15% All Area, +15% Knockback', {
+      areaMult: 0.15,
+      knockbackMult: 0.15,
+    }),
+  },
+
+  // ==========================================================================
+  // ALCHEMIST +6 CLASS-EXCLUSIVE SWEET ABILITIES (11..16)
+  // ==========================================================================
+  caramel_beam: {
+    id: 'caramel_beam',
+    classId: 'alchemist',
+    name: 'Caramel Beam',
+    iconId: 'caramel_beam',
+    color: PALETTE.peachDark,
+    behavior: 'beam',
+    description:
+      'Projects a golden-caramel sugar ray that toasts enemies in a crisp line across the viewport.',
+    baseStats: {
+      damage: 26,
+      cooldown: 2.15,
+      count: 1,
+      area: 20,
+      pierce: 999,
+      duration: 0.4,
+      speed: 0,
+      knockback: 45,
+    },
+    levels: [
+      step(2, '+6 Damage, +3 Beam Width', { damage: 6, area: 3 }),
+      step(3, '-0.16s Cooldown', { cooldown: -0.16 }),
+      step(4, '+8 Damage, +0.08s Duration', { damage: 8, duration: 0.08 }),
+      step(5, '+4 Beam Width, -0.14s Cooldown', { area: 4, cooldown: -0.14 }),
+      step(6, '+9 Damage', { damage: 9 }),
+      step(7, '+1 Mirrored Beam', { count: 1 }),
+      step(8, '+10 Damage, +4 Beam Width', { damage: 10, area: 4 }),
+      step(9, '-0.16s Cooldown, +0.08s Duration', { cooldown: -0.16, duration: 0.08 }),
+      step(10, '+15 Damage, +6 Beam Width', { damage: 15, area: 6 }),
+    ],
+    lv5Passive: passive('caramel_beam_lv5', '+7% All Damage', { damageMult: 0.07 }),
+    lv10Passive: passive('caramel_beam_lv10', '+12% All Damage, -5% Cooldowns', {
+      damageMult: 0.12,
+      cooldownReduction: 0.05,
+    }),
+  },
+
+  sugar_glass_lens: {
+    id: 'sugar_glass_lens',
+    classId: 'alchemist',
+    name: 'Sugar-Glass Lens',
+    iconId: 'sugar_glass_lens',
+    color: PALETTE.butterLight,
+    behavior: 'passive',
+    description:
+      'Spun-sugar condenser passive: widens All Area (+3.5%/lv) and trims All Cooldowns (-1.2%/lv).',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(3, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(4, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(5, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(6, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(7, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(8, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(9, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+      step(10, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
+    ],
+    lv5Passive: passive('sugar_glass_lens_lv5', '+10% All Area', { areaMult: 0.1 }),
+    lv10Passive: passive('sugar_glass_lens_lv10', '+14% All Area, -7% Cooldowns', {
+      areaMult: 0.14,
+      cooldownReduction: 0.07,
+    }),
+  },
+
+  honeycomb_drones: {
+    id: 'honeycomb_drones',
+    classId: 'alchemist',
+    name: 'Honeycomb Seekers',
+    iconId: 'honeycomb_drones',
+    projectileSprite: 'vial',
+    color: PALETTE.butter,
+    behavior: 'homing',
+    description:
+      'Releases buzzing golden honey-drops that home into foes and splash gentle nectar healing nearby.',
+    baseStats: {
+      damage: 14,
+      cooldown: 1.5,
+      count: 2,
+      area: 14,
+      pierce: 0,
+      duration: 2.1,
+      speed: 310,
+      knockback: 35,
+    },
+    levels: [
+      step(2, '+4 Damage, +25 Speed', { damage: 4, speed: 25 }),
+      step(3, '+1 Honey Seeker', { count: 1 }),
+      step(4, '-0.1s Cooldown, +4 Damage', { cooldown: -0.1, damage: 4 }),
+      step(5, '+5 Damage, +1 Pierce', { damage: 5, pierce: 1 }),
+      step(6, '-0.1s Cooldown, +30 Speed', { cooldown: -0.1, speed: 30 }),
+      step(7, '+1 Honey Seeker', { count: 1 }),
+      step(8, '+7 Damage, +1 Pierce', { damage: 7, pierce: 1 }),
+      step(9, '-0.12s Cooldown, +7 Damage', { cooldown: -0.12, damage: 7 }),
+      step(10, '+1 Honey Seeker, +10 Damage', { count: 1, damage: 10 }),
+    ],
+    lv5Passive: passive('honeycomb_drones_lv5', '+0.8 HP/s Regen', { hpRegen: 0.8 }),
+    lv10Passive: passive('honeycomb_drones_lv10', '+1.4 HP/s Regen, +10% Pickup Radius', {
+      hpRegen: 1.4,
+      pickupRadiusMult: 0.1,
+    }),
+  },
+
+  vanilla_censer: {
+    id: 'vanilla_censer',
+    classId: 'alchemist',
+    name: 'Vanilla Bean Diffuser',
+    iconId: 'vanilla_censer',
+    color: PALETTE.cream,
+    behavior: 'passive',
+    description:
+      'Warm bakery aroma passive: grants +0.35 HP/s Regen and +6% Pickup Radius per level.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(3, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(4, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(5, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(6, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(7, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(8, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(9, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+      step(10, '+0.35 HP/s Regen, +6% Pickup Radius', { damage: 1 }),
+    ],
+    lv5Passive: passive('vanilla_censer_lv5', '+15% Pickup Radius, +10% XP Gain', {
+      pickupRadiusMult: 0.15,
+      xpGainMult: 0.1,
+    }),
+    lv10Passive: passive('vanilla_censer_lv10', '+20% Pickup Radius, +1.5 HP/s Regen', {
+      pickupRadiusMult: 0.2,
+      hpRegen: 1.5,
+    }),
+  },
+
+  fizzy_soda_arc: {
+    id: 'fizzy_soda_arc',
+    classId: 'alchemist',
+    name: 'Fizzy Soda Arc',
+    iconId: 'fizzy_soda_arc',
+    color: PALETTE.mint,
+    behavior: 'chain',
+    description:
+      'Zaps nearby mobs with sparkling citrus-soda arcs that jump rapidly and fizzle enemy defenses.',
+    baseStats: {
+      damage: 16,
+      cooldown: 1.65,
+      count: 3,
+      area: 175,
+      pierce: 0,
+      duration: 0.26,
+      speed: 0,
+      knockback: 25,
+    },
+    levels: [
+      step(2, '+4 Damage, +1 Soda Jump', { damage: 4, count: 1 }),
+      step(3, '-0.12s Cooldown', { cooldown: -0.12 }),
+      step(4, '+5 Damage, +25 Reach', { damage: 5, area: 25 }),
+      step(5, '+1 Soda Jump, -0.12s Cooldown', { count: 1, cooldown: -0.12 }),
+      step(6, '+6 Damage', { damage: 6 }),
+      step(7, '+1 Soda Jump, +25 Reach', { count: 1, area: 25 }),
+      step(8, '+8 Damage, -0.12s Cooldown', { damage: 8, cooldown: -0.12 }),
+      step(9, '+1 Soda Jump, +8 Damage', { count: 1, damage: 8 }),
+      step(10, '+12 Damage, +2 Soda Jumps', { damage: 12, count: 2 }),
+    ],
+    lv5Passive: passive('fizzy_soda_arc_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
+    lv10Passive: passive('fizzy_soda_arc_lv10', '-8% All Cooldowns, +10% All Area', {
+      cooldownReduction: 0.08,
+      areaMult: 0.1,
+    }),
+  },
+
+  gelatin_dispenser: {
+    id: 'gelatin_dispenser',
+    classId: 'alchemist',
+    name: 'Gelatin Dispenser',
+    iconId: 'gelatin_dispenser',
+    projectileSprite: 'vial',
+    color: PALETTE.mintLight,
+    behavior: 'turret',
+    description:
+      'Deploys a bouncy pastel jelly dispenser that lobs sticky fruit-gelatin blobs to slow packs.',
+    baseStats: {
+      damage: 13,
+      cooldown: 6.4,
+      count: 1,
+      area: 20,
+      pierce: 1,
+      duration: 9.5,
+      speed: 300,
+      knockback: 40,
+    },
+    levels: [
+      step(2, '+3 Damage, +1.0s Duration', { damage: 3, duration: 1.0 }),
+      step(3, '-0.5s Cooldown', { cooldown: -0.5 }),
+      step(4, '+5 Damage, +1 Pierce', { damage: 5, pierce: 1 }),
+      step(5, '+1 Dispenser', { count: 1 }),
+      step(6, '+5 Damage, +1.2s Duration', { damage: 5, duration: 1.2 }),
+      step(7, '-0.6s Cooldown, +6 Damage', { cooldown: -0.6, damage: 6 }),
+      step(8, '+7 Damage, +4 Blob Size', { damage: 7, area: 4 }),
+      step(9, '+1.5s Duration, -0.5s Cooldown', { duration: 1.5, cooldown: -0.5 }),
+      step(10, '+1 Dispenser, +10 Damage', { count: 1, damage: 10 }),
+    ],
+    lv5Passive: passive('gelatin_dispenser_lv5', '+8% All Area', { areaMult: 0.08 }),
+    lv10Passive: passive('gelatin_dispenser_lv10', '+12% All Area, -6% Cooldowns', {
+      areaMult: 0.12,
+      cooldownReduction: 0.06,
+    }),
+  },
+
+  // ==========================================================================
+  // MOCHI BRAWLER +6 CLASS-EXCLUSIVE SWEET ABILITIES (11..16)
+  // ==========================================================================
   sprinkle_chakram: {
     id: 'sprinkle_chakram',
-    classId: 'any',
+    classId: 'mochi_brawler',
     name: 'Sprinkle Chakram',
     iconId: 'sprinkle_chakram',
     projectileSprite: 'axe',
     color: PALETTE.mint,
     behavior: 'boomerang',
     description:
-      'Hurls frosted sprinkle rings that slice outward through waves and boomerang back to you.',
+      'Mochi Brawler exclusive: hurls frosted sprinkle rings that slice outward through waves and boomerang back.',
     baseStats: {
       damage: 21,
       cooldown: 1.5,
@@ -2072,42 +2769,177 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     }),
   },
 
-  sponge_cake_padding: {
-    id: 'sponge_cake_padding',
-    classId: 'any',
-    name: 'Sponge Cake Padding',
-    iconId: 'sponge_cake_padding',
-    color: PALETTE.creamDark,
+  mochi_glaze_wraps: {
+    id: 'mochi_glaze_wraps',
+    classId: 'mochi_brawler',
+    name: 'Mochi Hand Wraps',
+    iconId: 'mochi_glaze_wraps',
+    color: PALETTE.rose,
     behavior: 'passive',
     description:
-      'Contact-reduction passive: cushions melee collisions (-3% contact damage/lv) and adds +6 Max HP per level.',
+      'Tough mochi-dough hand wraps: adds +8 Max HP and +2.5% Contact Damage Resist per level.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 48, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(3, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(4, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(5, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(6, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(7, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(8, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(9, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+      step(10, '+8 Max HP, +2.5% Contact Resist', { damage: 1 }),
+    ],
+    lv5Passive: passive('mochi_glaze_wraps_lv5', '+25 Max HP, +4% Armor', {
+      maxHpFlat: 25,
+      armor: 0.04,
+    }),
+    lv10Passive: passive('mochi_glaze_wraps_lv10', '+45 Max HP, +7% Armor', {
+      maxHpFlat: 45,
+      armor: 0.07,
+    }),
+  },
+
+  lychee_haymaker_wave: {
+    id: 'lychee_haymaker_wave',
+    classId: 'mochi_brawler',
+    name: 'Lychee Bounce Orb',
+    iconId: 'lychee_haymaker_wave',
+    projectileSprite: 'arcane',
+    color: PALETTE.rose,
+    behavior: 'ricochet',
+    description:
+      'Punches a bouncy lychee jelly sphere that ricochets sharply between brawling enemies.',
     baseStats: {
-      damage: 1,
-      cooldown: 99,
+      damage: 20,
+      cooldown: 1.4,
       count: 1,
-      area: 48,
-      pierce: 0,
-      duration: 1,
-      speed: 0,
+      area: 15,
+      pierce: 3,
+      duration: 1.8,
+      speed: 390,
+      knockback: 65,
     },
     levels: [
-      step(2, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(3, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(4, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(5, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(6, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(7, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(8, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(9, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
-      step(10, '+3% Contact Resist, +6 Max HP', { damage: 1 }),
+      step(2, '+5 Damage, +1 Bounce', { damage: 5, pierce: 1 }),
+      step(3, '-0.1s Cooldown', { cooldown: -0.1 }),
+      step(4, '+1 Lychee Orb', { count: 1 }),
+      step(5, '+7 Damage, +1 Bounce', { damage: 7, pierce: 1 }),
+      step(6, '-0.1s Cooldown, +35 Speed', { cooldown: -0.1, speed: 35 }),
+      step(7, '+8 Damage, +1 Bounce', { damage: 8, pierce: 1 }),
+      step(8, '+1 Lychee Orb', { count: 1 }),
+      step(9, '-0.1s Cooldown, +9 Damage', { cooldown: -0.1, damage: 9 }),
+      step(10, '+12 Damage, +2 Bounces', { damage: 12, pierce: 2 }),
     ],
-    lv5Passive: passive('sponge_cake_padding_lv5', '+4% Armor, +20 Max HP', {
-      armor: 0.04,
-      maxHpFlat: 20,
+    lv5Passive: passive('lychee_haymaker_wave_lv5', '+8% All Damage', { damageMult: 0.08 }),
+    lv10Passive: passive('lychee_haymaker_wave_lv10', '+12% All Damage, +1 Pierce to All', {
+      damageMult: 0.12,
+      pierceBonus: 1,
     }),
-    lv10Passive: passive('sponge_cake_padding_lv10', '+7% Armor, +35 Max HP', {
-      armor: 0.07,
-      maxHpFlat: 35,
+  },
+
+  yuzu_adrenaline: {
+    id: 'yuzu_adrenaline',
+    classId: 'mochi_brawler',
+    name: 'Yuzu Sugar Rush',
+    iconId: 'yuzu_adrenaline',
+    color: PALETTE.butter,
+    behavior: 'passive',
+    description:
+      'Zesty yuzu-citrus rush passive: grants +1.8% Crit Chance and -1.2% All Cooldowns per level.',
+    baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
+    levels: [
+      step(2, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(3, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(4, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(5, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(6, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(7, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(8, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(9, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+      step(10, '+1.8% Crit Chance, -1.2% Cooldowns', { damage: 1 }),
+    ],
+    lv5Passive: passive('yuzu_adrenaline_lv5', '+6% Crit Chance, +5% Move Speed', {
+      critChance: 0.06,
+      moveSpeedMult: 0.05,
+    }),
+    lv10Passive: passive('yuzu_adrenaline_lv10', '+10% Crit Chance, -7% Cooldowns', {
+      critChance: 0.1,
+      cooldownReduction: 0.07,
+    }),
+  },
+
+  taro_seismic_line: {
+    id: 'taro_seismic_line',
+    classId: 'mochi_brawler',
+    name: 'Taro Shock-Snap',
+    iconId: 'taro_seismic_line',
+    color: PALETTE.lavender,
+    behavior: 'chain',
+    description:
+      'Cracks the floor with a sweet taro-cream shockwave that chains briskly between brawling packs.',
+    baseStats: {
+      damage: 21,
+      cooldown: 1.75,
+      count: 3,
+      area: 155,
+      pierce: 0,
+      duration: 0.28,
+      speed: 0,
+      knockback: 60,
+    },
+    levels: [
+      step(2, '+5 Damage, +1 Shock Jump', { damage: 5, count: 1 }),
+      step(3, '-0.12s Cooldown', { cooldown: -0.12 }),
+      step(4, '+6 Damage, +22 Reach', { damage: 6, area: 22 }),
+      step(5, '+1 Shock Jump, -0.12s Cooldown', { count: 1, cooldown: -0.12 }),
+      step(6, '+8 Damage', { damage: 8 }),
+      step(7, '+1 Shock Jump, +22 Reach', { count: 1, area: 22 }),
+      step(8, '+9 Damage, -0.12s Cooldown', { damage: 9, cooldown: -0.12 }),
+      step(9, '+1 Shock Jump, +9 Damage', { count: 1, damage: 9 }),
+      step(10, '+14 Damage, +2 Shock Jumps', { damage: 14, count: 2 }),
+    ],
+    lv5Passive: passive('taro_seismic_line_lv5', '+10% All Area', { areaMult: 0.1 }),
+    lv10Passive: passive('taro_seismic_line_lv10', '+15% All Area, +10% All Damage', {
+      areaMult: 0.15,
+      damageMult: 0.1,
+    }),
+  },
+
+  mango_salsa_ring: {
+    id: 'mango_salsa_ring',
+    classId: 'mochi_brawler',
+    name: 'Mango Chili Ring',
+    iconId: 'mango_salsa_ring',
+    color: PALETTE.coral,
+    behavior: 'zone',
+    description:
+      'Drops a zesty mango-chili sparring ring that sizzles enemies inside and keeps mobs slowed.',
+    baseStats: {
+      damage: 14,
+      cooldown: 3.6,
+      count: 1,
+      area: 76,
+      pierce: 999,
+      duration: 4.0,
+      speed: 0,
+      knockback: 30,
+    },
+    levels: [
+      step(2, '+4 Sizzle Damage, +10 Radius', { damage: 4, area: 10 }),
+      step(3, '-0.25s Cooldown', { cooldown: -0.25 }),
+      step(4, '+5 Sizzle Damage, +0.6s Duration', { damage: 5, duration: 0.6 }),
+      step(5, '+12 Radius, -0.25s Cooldown', { area: 12, cooldown: -0.25 }),
+      step(6, '+6 Sizzle Damage', { damage: 6 }),
+      step(7, '+1 Sparring Ring', { count: 1 }),
+      step(8, '+7 Sizzle Damage, +14 Radius', { damage: 7, area: 14 }),
+      step(9, '-0.3s Cooldown, +7 Sizzle Damage', { cooldown: -0.3, damage: 7 }),
+      step(10, '+11 Sizzle Damage, +16 Radius', { damage: 11, area: 16 }),
+    ],
+    lv5Passive: passive('mango_salsa_ring_lv5', '+8% All Damage', { damageMult: 0.08 }),
+    lv10Passive: passive('mango_salsa_ring_lv10', '+14% All Damage, +10% All Area', {
+      damageMult: 0.14,
+      areaMult: 0.1,
     }),
   },
 };
@@ -2119,7 +2951,7 @@ export function getAbilityDef(id: AbilityId): AbilityDef {
 }
 
 export function getAbilitiesForClass(classId: ClassId): AbilityDef[] {
-  return ABILITY_LIST.filter((a) => a.classId === classId || a.classId === 'any');
+  return ABILITY_LIST.filter((a) => a.classId === classId);
 }
 
 export function getClassOnlyAbilities(classId: ClassId): AbilityDef[] {
@@ -2127,7 +2959,7 @@ export function getClassOnlyAbilities(classId: ClassId): AbilityDef[] {
 }
 
 export function getSharedAbilities(): AbilityDef[] {
-  return ABILITY_LIST.filter((a) => a.classId === 'any');
+  return [];
 }
 
 /**

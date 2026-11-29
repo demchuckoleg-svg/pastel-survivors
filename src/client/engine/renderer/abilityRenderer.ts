@@ -232,20 +232,26 @@ export class AbilityRenderer {
     const pScreen = worldToScreen(playerX, playerY);
     const vfx = sprites.vfx;
 
-    // 1. Melee Arcs (Greatsword Cleave & Shield Bash)
+    // 1. Melee Arcs (Greatsword Cleave, Shield Bash, Whipped Knuckles, Caramel Uppercut)
     for (let i = 0; i < state.meleeArcs.length; i++) {
       const arc = state.meleeArcs[i];
       const progress = Math.min(1, arc.age / arc.maxLife);
       const alpha = Math.max(0, 1 - progress * 0.85);
-      const slashScale = Math.max(2, (arc.radius * 2) / 16);
+      const isBrawler = arc.visualKind === 'knuckle' || arc.visualKind === 'uppercut';
+      const fwd = arc.forwardOffset ?? (isBrawler ? 20 : 0);
+      const drawX = pScreen.x + Math.cos(arc.angle) * fwd;
+      const drawY = pScreen.y + Math.sin(arc.angle) * fwd;
+      const slashScale = isBrawler
+        ? Math.min(2.6, Math.max(1.5, (arc.radius * 0.85) / 16))
+        : Math.min(3.4, Math.max(1.8, (arc.radius * 1.05) / 16));
 
       ctx2d.save();
       ctx2d.globalAlpha = alpha * 0.65;
       drawRotatedPixelSprite(
         ctx2d,
         getTintedSprite(vfx.slashArc, arc.color),
-        pScreen.x,
-        pScreen.y,
+        drawX,
+        drawY,
         arc.angle,
         slashScale
       );
@@ -253,10 +259,10 @@ export class AbilityRenderer {
       drawRotatedPixelSprite(
         ctx2d,
         vfx.slashArc,
-        pScreen.x,
-        pScreen.y,
+        drawX,
+        drawY,
         arc.angle,
-        slashScale * 0.94
+        slashScale * 0.92
       );
       ctx2d.restore();
     }
@@ -270,7 +276,7 @@ export class AbilityRenderer {
         b.x + Math.cos(b.angle) * b.length,
         b.y + Math.sin(b.angle) * b.length
       );
-      const pulseW = Math.max(6, b.width * (0.8 + 0.25 * Math.sin(b.age * 40)));
+      const pulseW = Math.max(6, Math.min(36, b.width * (0.8 + 0.25 * Math.sin(b.age * 40))));
 
       drawPixelSegment(ctx2d, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW + 4, PALETTE.outline, alpha * 0.65);
       drawPixelSegment(ctx2d, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW, b.color, alpha * 0.9);
@@ -281,7 +287,7 @@ export class AbilityRenderer {
         const tipFrac = Math.min(1, 0.4 + (b.age / b.maxLife) * 0.6);
         const tx = s1.x + (s2.x - s1.x) * tipFrac;
         const ty = s1.y + (s2.y - s1.y) * tipFrac;
-        drawRotatedPixelSprite(ctx2d, sprites.projectiles[b.spriteId], tx, ty, b.angle, 2.4);
+        drawRotatedPixelSprite(ctx2d, sprites.projectiles[b.spriteId], tx, ty, b.angle, 2.0);
       }
     }
 
@@ -289,7 +295,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.chains.length; i++) {
       const arc = state.chains[i];
       const alpha = Math.max(0, 1 - arc.age / arc.maxLife);
-      const thickness = Math.max(10, arc.lineWidth * 3.2);
+      const thickness = Math.max(8, Math.min(16, arc.lineWidth * 2.6));
 
       for (let pIdx = 0; pIdx < arc.points.length - 1; pIdx++) {
         const a = worldToScreen(arc.points[pIdx].x, arc.points[pIdx].y);
@@ -318,9 +324,9 @@ export class AbilityRenderer {
               ? (1 - progress) * 90
               : 0;
           const isMeteor = s.visualKind === 'meteor' || s.visualKind === 'cataclysm_meteor';
-          const areaScale = isMeteor ? Math.max(0.5, Math.min(3.5, s.areaScale ?? 1)) : 1;
+          const areaScale = isMeteor ? Math.max(0.65, Math.min(1.5, s.areaScale ?? 1)) : 1;
           const scale =
-            (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.2 : 2.4) *
+            (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 2.4 : 2.0) *
             areaScale;
           if (s.spriteId) {
             drawRotatedPixelSprite(
@@ -341,7 +347,7 @@ export class AbilityRenderer {
               pos.x + k * 14 + (1 - progress) * 28,
               pos.y - dropHeight + Math.abs(k) * 10,
               Math.PI * 0.55,
-              1.65
+              1.5
             );
           }
         }
@@ -350,7 +356,7 @@ export class AbilityRenderer {
           0,
           1 - (s.elapsed - s.delay) / Math.max(0.01, s.lingerTime)
         );
-        const spikeScale = Math.max(1.5, (s.radius * 0.9) / 14) * Math.min(1, lingerRatio * 2);
+        const spikeScale = Math.min(2.5, Math.max(1.3, (s.radius * 0.55) / 14)) * Math.min(1, lingerRatio * 2);
         ctx2d.save();
         ctx2d.globalAlpha = lingerRatio;
         drawPixelSprite(
@@ -376,25 +382,26 @@ export class AbilityRenderer {
 
       // Firestorm swirling pixel cyclone halo
       if (proj.sourceId === 'firestorm') {
-        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, proj.radius * 1.25, PALETTE.coral, 0.3);
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, Math.min(48, proj.radius * 0.95), PALETTE.coral, 0.3);
         drawRotatedPixelSprite(
           ctx2d,
           vfx.projFirestormHalo,
           pos.x,
           pos.y,
           proj.rotation,
-          Math.max(1.5, (proj.radius * 2) / 16)
+          Math.min(2.8, Math.max(1.5, (proj.radius * 1.05) / 16))
         );
       }
 
       if (proj.sourceId === 'wind_blade') {
+        const sway = Math.sin(proj.age * 16) * 0.16;
         drawRotatedPixelSprite(
           ctx2d,
           vfx.projWindBlade,
           pos.x,
           pos.y,
-          proj.rotation,
-          Math.max(1.5, (proj.radius * 2.1) / 16)
+          sway,
+          Math.min(2.6, Math.max(1.6, (proj.radius * 0.9) / 16))
         );
       } else if (proj.kind === 'dash' && !proj.spriteId) {
         drawRotatedPixelSprite(
@@ -403,7 +410,7 @@ export class AbilityRenderer {
           pos.x,
           pos.y,
           proj.rotation,
-          Math.max(1.5, (proj.radius * 2) / 16)
+          Math.min(2.6, Math.max(1.4, (proj.radius * 1.0) / 16))
         );
       } else if (proj.spriteId) {
         drawRotatedPixelSprite(
@@ -412,7 +419,7 @@ export class AbilityRenderer {
           pos.x,
           pos.y,
           proj.rotation,
-          proj.scale
+          Math.min(2.4, proj.scale)
         );
       } else {
         drawPixelSprite(
@@ -420,15 +427,15 @@ export class AbilityRenderer {
           getTintedSprite(vfx.projOrbGeneric, proj.color),
           pos.x,
           pos.y,
-          Math.max(1.2, (proj.radius * 2) / 14)
+          Math.min(2.2, Math.max(1.1, (proj.radius * 1.1) / 14))
         );
       }
     }
   }
 
   /**
-   * Layer 4: Renders orbiting weapons around the player (Arcane Orb, Orbiting Blades,
-   * Chain Flail, Protective Ward, Eclipse Singularity, Whirlwind Tempest) as 16x16 sprites.
+   * Layer 4: Renders orbiting weapons around the player (Gumball Orb, Orbiting Blades,
+   * Chain Flail, Protective Ward, Eclipse Singularity, Whirlwind Tempest, Circling Fists) as 16x16 sprites.
    */
   public renderOrbitals(
     state: AbilityRenderState,
@@ -457,7 +464,16 @@ export class AbilityRenderer {
             pos.x,
             pos.y,
             a * 2,
-            Math.max(1.5, (orb.itemRadius * 1.6) / 16)
+            Math.min(2.1, Math.max(1.4, (orb.itemRadius * 1.2) / 16))
+          );
+        } else if (orb.visualKind === 'fist') {
+          drawRotatedPixelSprite(
+            ctx2d,
+            vfx.orbitalFist,
+            pos.x,
+            pos.y,
+            a + Math.PI / 2,
+            Math.min(2.0, Math.max(1.4, (orb.itemRadius * 1.15) / 16))
           );
         } else if (orb.visualKind === 'blade' || orb.visualKind === 'greatsword') {
           const isGreat = orb.visualKind === 'greatsword';
@@ -467,21 +483,21 @@ export class AbilityRenderer {
             pos.x,
             pos.y,
             a + Math.PI / 2,
-            isGreat ? 2.2 : 1.7
+            isGreat ? 2.0 : 1.6
           );
         } else if (orb.visualKind === 'ward') {
-          drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, orb.itemRadius * 1.15, PALETTE.butterLight, 0.32);
+          drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, Math.min(26, orb.itemRadius * 1.1), PALETTE.butterLight, 0.32);
           drawPixelSprite(
             ctx2d,
             vfx.orbitalWard,
             pos.x,
             pos.y,
-            Math.max(1.5, (orb.itemRadius * 1.6) / 16)
+            Math.min(2.0, Math.max(1.4, (orb.itemRadius * 1.2) / 16))
           );
         } else {
           if (orb.visualKind === 'singularity') {
-            drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, orb.itemRadius * 1.2, PALETTE.lavender, 0.35);
-            drawRotatedPixelSprite(ctx2d, vfx.orbitalSingularity, pos.x, pos.y, a * 2, 2.4);
+            drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, Math.min(26, orb.itemRadius * 1.1), PALETTE.lavender, 0.35);
+            drawRotatedPixelSprite(ctx2d, vfx.orbitalSingularity, pos.x, pos.y, a * 2, 2.0);
           } else if (orb.spriteId) {
             drawRotatedPixelSprite(
               ctx2d,
@@ -489,7 +505,7 @@ export class AbilityRenderer {
               pos.x,
               pos.y,
               a * 2,
-              2.1
+              1.9
             );
           } else {
             drawPixelSprite(
@@ -497,7 +513,7 @@ export class AbilityRenderer {
               getTintedSprite(vfx.projOrbGeneric, orb.color),
               pos.x,
               pos.y,
-              Math.max(1.4, (orb.itemRadius * 1.5) / 16)
+              Math.min(2.0, Math.max(1.3, (orb.itemRadius * 1.15) / 16))
             );
           }
         }

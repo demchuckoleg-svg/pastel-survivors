@@ -99,8 +99,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     name: 'Mochi Brawler',
     title: 'Berry-Glazed Bruiser',
     description:
-      'Relentless frontline vampiric bruiser with high HP, solid speed, and zero shields; sustains strictly through aggression via Berry Lifesteal, flat HP bursts on kills, Whipped Knuckles, and Caramel Uppercut.',
-    roleSummary: 'VAMP · Zero Shields, Berry Lifesteal, Kill-Heal, 22% Contact Resist',
+      'Relentless frontline vampiric bruiser with high HP, solid speed, and zero shields; sustains through aggression via chance-based Berry Lifesteal and zipping Berry Heal Orbs on kills.',
+    roleSummary: 'VAMP · Zero Shields, Chance Berry Lifesteal & Kill Orbs, 22% Contact Resist',
     accentColor: PALETTE.rose,
     baseStats: {
       maxHp: 150,
@@ -112,8 +112,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       critMultiplier: 1.6,
       hpRegen: 0,
       noShields: true,
-      closeRangeLifesteal: 0.06,
-      killHealFlat: 2.5,
+      closeRangeLifesteal: 0.05,
+      killHealFlat: 2.0,
     },
     startingAbilityId: 'whipped_knuckles',
   },

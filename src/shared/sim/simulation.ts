@@ -156,6 +156,14 @@ export class GameSimulation {
   private overflowSpawnPressure = 0;
   private nextBossEncounterIndex = 0;
   private nextSwarmWaveSec = 45;
+  private nextCandyHordeSec = 28;
+  private vampOrbs: Array<{
+    playerId: PlayerId;
+    x: number;
+    y: number;
+    heal: number;
+    age: number;
+  }> = [];
   private kills = 0;
   private bossesDefeated = 0;
 
@@ -648,6 +656,8 @@ export class GameSimulation {
     this.overflowSpawnPressure = 0;
     this.nextBossEncounterIndex = 0;
     this.nextSwarmWaveSec = 45;
+    this.nextCandyHordeSec = 28;
+    this.vampOrbs.length = 0;
     this.kills = 0;
     this.bossesDefeated = 0;
 
@@ -1687,24 +1697,25 @@ export class GameSimulation {
       silent: opts.silent,
     });
 
-    // Mochi Brawler Berry Lifesteal (close-range damage sustain with rolling cap + ICD)
+    // Mochi Brawler Berry Lifesteal (chance-based close-range sustain with rolling cap + ICD)
     if (
       attacker.alive &&
       !attacker.downed &&
       attacker.hp < attacker.maxHp &&
       !opts.isSecondaryProc
     ) {
-      const windowCap = Math.max(14, Math.round(attacker.maxHp * 0.14));
+      const windowCap = Math.max(12, Math.round(attacker.maxHp * 0.12));
       let vampHeal = 0;
       if (
         attacker.computedStats.closeRangeLifesteal > 0 &&
-        distSqToAttacker <= 230 * 230 &&
-        attacker.vampHealIcdTimer <= 0
+        distSqToAttacker <= 220 * 220 &&
+        attacker.vampHealIcdTimer <= 0 &&
+        this.rng.next() < 0.3
       ) {
         vampHeal += Math.max(1, Math.round(dmg * attacker.computedStats.closeRangeLifesteal));
-        attacker.vampHealIcdTimer = 0.2;
+        attacker.vampHealIcdTimer = 0.28;
       }
-      if (opts.extraHealOnHit && opts.extraHealOnHit > 0) {
+      if (opts.extraHealOnHit && opts.extraHealOnHit > 0 && this.rng.next() < 0.45) {
         vampHeal += opts.extraHealOnHit;
       }
       if (vampHeal > 0) {
@@ -1772,7 +1783,7 @@ export class GameSimulation {
     }
 
     if (enemy.hp <= 0) {
-      // Mochi Brawler flat HP burst on kills + Caramel Uppercut extra kill heal (capped with modest ICD)
+      // Mochi Brawler chance-based zipping berry heal orb on kills
       if (attacker.alive && !attacker.downed && attacker.hp < attacker.maxHp) {
         const killHealBase =
           attacker.computedStats.killHealFlat > 0 && attacker.killHealIcdTimer <= 0
@@ -1780,11 +1791,12 @@ export class GameSimulation {
             : 0;
         const extraKillHeal = opts.extraHealOnKill ?? 0;
         const totalKillHeal = Math.round(killHealBase + extraKillHeal);
-        if (totalKillHeal > 0) {
+        const procChance = extraKillHeal > 0 ? 0.55 : 0.35;
+        if (totalKillHeal > 0 && this.rng.next() < procChance) {
           if (killHealBase > 0) {
-            attacker.killHealIcdTimer = 0.28;
+            attacker.killHealIcdTimer = 0.35;
           }
-          const windowCap = Math.max(16, Math.round(attacker.maxHp * 0.16));
+          const windowCap = Math.max(14, Math.round(attacker.maxHp * 0.14));
           const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
           const applied = Math.min(totalKillHeal, remainingCap);
           if (applied > 0) {
@@ -1792,7 +1804,19 @@ export class GameSimulation {
             if (attacker.vampHealWindowTimer <= 0) {
               attacker.vampHealWindowTimer = 1.0;
             }
-            this.healPlayer(applied, attacker.id, false);
+            this.vampOrbs.push({
+              playerId: attacker.id,
+              x: enemy.x,
+              y: enemy.y,
+              heal: applied,
+              age: 0,
+            });
+            this.emit({
+              type: 'VampOrb',
+              playerId: attacker.id,
+              fromX: enemy.x,
+              fromY: enemy.y,
+            });
           }
         }
       }
@@ -2196,6 +2220,7 @@ export class GameSimulation {
     this.updateWaveSpawner(dt);
     this.updateEnemies(dt);
     this.updateEnemyProjectiles(dt);
+    this.updateVampOrbs(dt);
 
     // Populate 64px spatial hash, apply mass-aware separation, and refresh for combat queries
     this.spatialHash.clear();
@@ -2590,6 +2615,48 @@ export class GameSimulation {
 
       if (skipped > 0) {
         this.overflowSpawnPressure = Math.min(100, this.overflowSpawnPressure + skipped * 0.5);
+      }
+    }
+
+    // 4. Periodic colorful Sugar Jellybean Candy Hordes (tight-knit group of 10-15 frail enemies)
+    if (!bossActive && this.elapsedRunSec >= this.nextCandyHordeSec) {
+      this.nextCandyHordeSec += 34;
+      const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
+      const hordeCount = 10 + Math.floor(this.rng.next() * 6); // 10..15
+      const hordeAngle = this.rng.next() * Math.PI * 2;
+      const hordeDist = spawnRadius + 40;
+      const centerX = anchor.x + Math.cos(hordeAngle) * hordeDist;
+      const centerY = anchor.y + Math.sin(hordeAngle) * hordeDist;
+
+      for (let i = 0; i < hordeCount; i++) {
+        if (this.enemies.length >= MAX_ENEMIES) break;
+        const a = (i / hordeCount) * Math.PI * 2 + (this.rng.next() - 0.5) * 0.4;
+        const r = 8 + this.rng.next() * 26;
+        this.spawnEnemy('jellybean', centerX + Math.cos(a) * r, centerY + Math.sin(a) * r);
+      }
+    }
+  }
+
+  private updateVampOrbs(dt: number): void {
+    for (let i = this.vampOrbs.length - 1; i >= 0; i--) {
+      const orb = this.vampOrbs[i];
+      orb.age += dt;
+      const target = this.players.get(orb.playerId);
+      if (!target || !target.alive || target.downed) {
+        this.vampOrbs.splice(i, 1);
+        continue;
+      }
+      const dx = target.x - orb.x;
+      const dy = target.y - orb.y;
+      const dist = Math.hypot(dx, dy);
+      const speed = 520 + orb.age * 380;
+      if (dist <= 24 || orb.age >= 1.1) {
+        this.healPlayer(orb.heal, target.id, false);
+        this.vampOrbs.splice(i, 1);
+      } else {
+        const stepDist = Math.min(dist, speed * dt);
+        orb.x += (dx / dist) * stepDist;
+        orb.y += (dy / dist) * stepDist;
       }
     }
   }

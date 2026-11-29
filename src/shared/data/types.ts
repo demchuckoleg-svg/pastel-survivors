@@ -1,5 +1,5 @@
 export type HeroId = 'mage' | 'ranger' | 'knight' | 'alchemist' | 'mochi_brawler';
-export type EnemySpriteId = 'slime' | 'golem' | 'wisp' | 'minislime';
+export type EnemySpriteId = 'slime' | 'golem' | 'wisp' | 'minislime' | 'jellybean';
 export type BossId =
   | 'king_mochi'
   | 'lady_wisteria'
@@ -38,7 +38,7 @@ export type GroundSpriteId =
   | 'tuft';
 
 export type AbilityIconId =
-  // Mage (10)
+  // Mage (16)
   | 'fireball'
   | 'wind_blade'
   | 'ice_shard'
@@ -49,7 +49,13 @@ export type AbilityIconId =
   | 'shadow_bolt'
   | 'earth_spike'
   | 'meteor_rain'
-  // Ranger (10)
+  | 'boba_volley'
+  | 'sour_candy_core'
+  | 'marshmallow_turret'
+  | 'cotton_candy_mist'
+  | 'licorice_whip'
+  | 'rock_candy_prism'
+  // Ranger (16)
   | 'twin_pistols'
   | 'homing_arrow'
   | 'magic_longbow'
@@ -60,7 +66,13 @@ export type AbilityIconId =
   | 'frost_quiver'
   | 'gatling_turret'
   | 'rain_of_arrows'
-  // Knight (10)
+  | 'frosting_nova'
+  | 'wafer_scope'
+  | 'jawbreaker_sling'
+  | 'pop_rocks_mine'
+  | 'taffy_tether'
+  | 'cinnamon_boots'
+  // Knight (16)
   | 'greatsword_cleave'
   | 'orbiting_blades'
   | 'shield_bash'
@@ -71,7 +83,13 @@ export type AbilityIconId =
   | 'holy_hammer'
   | 'spear_thrust'
   | 'blade_dash'
-  // Alchemist (10)
+  | 'sponge_cake_padding'
+  | 'waffle_bulwark'
+  | 'caramel_lance_volley'
+  | 'nougat_gauntlets'
+  | 'gingerbread_sentry'
+  | 'choco_bell_chime'
+  // Alchemist (16)
   | 'healing_mist'
   | 'acid_flask'
   | 'haste_aura'
@@ -82,7 +100,13 @@ export type AbilityIconId =
   | 'revive_totem'
   | 'gravity_potion'
   | 'starlight_elixir'
-  // Mochi Brawler (10)
+  | 'caramel_beam'
+  | 'sugar_glass_lens'
+  | 'honeycomb_drones'
+  | 'vanilla_censer'
+  | 'fizzy_soda_arc'
+  | 'gelatin_dispenser'
+  // Mochi Brawler (16)
   | 'whipped_knuckles'
   | 'caramel_uppercut'
   | 'berry_dropkick'
@@ -93,49 +117,59 @@ export type AbilityIconId =
   | 'red_bean_smash'
   | 'sesame_flurry'
   | 'syrup_counter'
-  // Shared Sweet Pool (6: 4 weapons + 2 passives)
-  | 'caramel_beam'
-  | 'frosting_nova'
-  | 'boba_volley'
-  | 'sour_candy_core'
   | 'sprinkle_chakram'
-  | 'sponge_cake_padding';
+  | 'mochi_glaze_wraps'
+  | 'lychee_haymaker_wave'
+  | 'yuzu_adrenaline'
+  | 'taro_seismic_line'
+  | 'mango_salsa_ring';
 
 export type SynergyIconId =
-  // Mage (5)
+  // Mage (8)
   | 'firestorm'
   | 'absolute_zero'
   | 'tempest_lance'
   | 'eclipse_singularity'
   | 'cataclysm'
-  // Ranger (5)
+  | 'bubble_tea_barrage'
+  | 'smores_foundry'
+  | 'prism_taffy_storm'
+  // Ranger (8)
   | 'smart_bullets'
   | 'starlight_railgun'
   | 'cluster_cannon'
   | 'glacial_ricochet'
   | 'artillery_barrage'
-  // Knight (5)
+  | 'frosted_sniper_burst'
+  | 'peppermint_claymore'
+  | 'cinnamon_snare_net'
+  // Knight (8)
   | 'whirlwind_tempest'
   | 'bastion_quake'
   | 'reapers_pendulum'
   | 'divine_judgment'
   | 'valkyrie_blitz'
-  // Alchemist (5)
+  | 'tiramisu_fortress'
+  | 'royal_glaze_barrage'
+  | 'biscuit_battalion'
+  // Alchemist (8)
   | 'sanctuary_choir'
   | 'caustic_singularity'
   | 'aegis_lantern'
   | 'plague_glacier'
   | 'celestial_panacea'
-  // Mochi Brawler (5)
+  | 'kaleidoscope_sugar_beam'
+  | 'royal_jelly_swarm'
+  | 'soda_fountain_coil'
+  // Mochi Brawler (8)
   | 'mochi_haymaker'
   | 'crimson_meteor_drop'
   | 'glazed_cyclone'
   | 'azuki_cataclysm'
   | 'sticky_ring_brawl'
-  // Shared Sweet Pool (3)
-  | 'kaleidoscope_sugar_beam'
-  | 'bubble_tea_barrage'
-  | 'shortcake_bastion';
+  | 'shortcake_bastion'
+  | 'citrus_combo_breaker'
+  | 'tropical_brawl_pit';
 
 export type ArtifactIconId =
   // Unified 16-Artifact Shared Pool (6 merged core + 10 new pastel artifacts)

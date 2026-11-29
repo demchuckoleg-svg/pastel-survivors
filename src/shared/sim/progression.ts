@@ -148,18 +148,54 @@ export function buildComputedStats(
     if (m.pierceBonus) pierceBonus += m.pierceBonus;
   }
 
-  // Per-level scaling for active passive abilities (Sour Candy Core, Sponge Cake Padding)
+  // Per-level scaling for active passive abilities
   const slots = player.activeSlots ?? [];
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
     if (slot.kind !== 'ability') continue;
-    if (slot.id === 'sour_candy_core') {
-      critChanceBonus += slot.level * 0.015;
-      closeRangeCritBonus += slot.level * 0.02;
-      closeRangeDamageBonus += slot.level * 0.03;
-    } else if (slot.id === 'sponge_cake_padding') {
-      contactResistBonus += slot.level * 0.03;
-      maxHpFlat += slot.level * 6;
+    switch (slot.id) {
+      case 'sour_candy_core':
+        critChanceBonus += slot.level * 0.015;
+        closeRangeCritBonus += slot.level * 0.02;
+        closeRangeDamageBonus += slot.level * 0.03;
+        break;
+      case 'rock_candy_prism':
+        areaMultBonus += slot.level * 0.04;
+        break;
+      case 'wafer_scope':
+        critChanceBonus += slot.level * 0.02;
+        critMultBonus += slot.level * 0.05;
+        break;
+      case 'cinnamon_boots':
+        moveSpeedMult += slot.level * 0.025;
+        cooldownReduction += slot.level * 0.012;
+        break;
+      case 'sponge_cake_padding':
+        contactResistBonus += slot.level * 0.03;
+        maxHpFlat += slot.level * 6;
+        break;
+      case 'nougat_gauntlets':
+        damageMultBonus += slot.level * 0.03;
+        knockbackMultBonus += slot.level * 0.05;
+        break;
+      case 'sugar_glass_lens':
+        areaMultBonus += slot.level * 0.035;
+        cooldownReduction += slot.level * 0.012;
+        break;
+      case 'vanilla_censer':
+        hpRegenBonus += slot.level * 0.35;
+        pickupRadiusMult += slot.level * 0.06;
+        break;
+      case 'mochi_glaze_wraps':
+        maxHpFlat += slot.level * 8;
+        contactResistBonus += slot.level * 0.025;
+        break;
+      case 'yuzu_adrenaline':
+        critChanceBonus += slot.level * 0.018;
+        cooldownReduction += slot.level * 0.012;
+        break;
+      default:
+        break;
     }
   }
 

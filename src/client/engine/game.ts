@@ -248,6 +248,7 @@ function getEnemyAccentColor(type: WireEnemyTypeName): string {
   if (type === 'golem') return PALETTE.babyBlue;
   if (type === 'wisp') return PALETTE.lavender;
   if (type === 'minislime') return PALETTE.rose;
+  if (type === 'jellybean') return PALETTE.mint;
   return PALETTE.coral;
 }
 
@@ -300,6 +301,12 @@ export class GameEngine {
 
   public floatingNumbers: FloatingNumber[] = [];
   public particles: Particle[] = [];
+  private visualVampOrbs: Array<{
+    targetKey: string | number;
+    x: number;
+    y: number;
+    age: number;
+  }> = [];
   private groundDecals: GroundDecal[] = [];
   private readonly heroAttackTimers = new Map<string | number, number>();
   private trailEmitAccum = 0;
@@ -1271,6 +1278,16 @@ export class GameEngine {
           break;
         }
 
+        case 'VampOrb': {
+          this.visualVampOrbs.push({
+            targetKey: ev.playerId,
+            x: ev.fromX,
+            y: ev.fromY,
+            age: 0,
+          });
+          break;
+        }
+
         case 'PlayerRevived': {
           this.audio.playLevelUp();
           this.spawnRingParticle(ev.x, ev.y, PALETTE.mintLight, 96, 0.5);
@@ -1738,6 +1755,16 @@ export class GameEngine {
           break;
         }
 
+        case 'VampOrb': {
+          this.visualVampOrbs.push({
+            targetKey: ev.playerId,
+            x: ev.fromX,
+            y: ev.fromY,
+            age: 0,
+          });
+          break;
+        }
+
         case 'PlayerRevived': {
           this.audio.playLevelUp();
           this.spawnRingParticle(ev.x, ev.y, PALETTE.mintLight, 96, 0.5);
@@ -2171,6 +2198,43 @@ export class GameEngine {
   }
 
   private updateParticles(dt: number): void {
+    // Zip Mochi Brawler Berry Heal Orbs toward their owner
+    for (let i = this.visualVampOrbs.length - 1; i >= 0; i--) {
+      const orb = this.visualVampOrbs[i];
+      orb.age += dt;
+      let tx: number | null = null;
+      let ty: number | null = null;
+      if (this.isCoopMode() && this.coopWorld) {
+        const p = this.coopWorld.players.find((pl) => pl.id === orb.targetKey);
+        if (p) {
+          tx = p.x;
+          ty = p.y;
+        }
+      } else if (typeof orb.targetKey === 'string') {
+        const p = this.sim.players.get(orb.targetKey);
+        if (p) {
+          tx = p.x;
+          ty = p.y;
+        }
+      }
+      if (tx === null || ty === null || orb.age >= 1.1) {
+        this.visualVampOrbs.splice(i, 1);
+        continue;
+      }
+      const dx = tx - orb.x;
+      const dy = ty - orb.y;
+      const dist = Math.hypot(dx, dy);
+      const speed = 520 + orb.age * 380;
+      if (dist <= 22) {
+        this.spawnParticles(tx, ty, PALETTE.rose, 4, { speedMin: 25, speedMax: 75 });
+        this.visualVampOrbs.splice(i, 1);
+      } else {
+        const stepDist = Math.min(dist, speed * dt);
+        orb.x += (dx / dist) * stepDist;
+        orb.y += (dy / dist) * stepDist;
+      }
+    }
+
     const drag = Math.exp(-4.5 * dt);
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
@@ -2584,7 +2648,13 @@ export class GameEngine {
         : ENEMIES[e.type as EnemySpriteId].radius;
       const walkFrame = (Math.floor(e.walkTime * 6) % 2) as 0 | 1;
       const bob = walkFrame === 1 ? -1.5 : 0;
-      const scale = isBoss ? 3 : e.type === 'minislime' ? 2.2 : PIXEL_SCALE;
+      const scale = isBoss
+        ? 3
+        : e.type === 'jellybean'
+        ? 1.9
+        : e.type === 'minislime'
+        ? 2.2
+        : PIXEL_SCALE;
 
       const bossRt = isBoss ? this.coopVfx.getBossRuntime(e.id) : undefined;
       const bossAttacking =
@@ -2599,7 +2669,7 @@ export class GameEngine {
       // Pixel-art ground shadow
       drawPixelShadow(
         ctx,
-        isBoss ? 'boss' : e.type === 'minislime' ? 'small' : 'medium',
+        isBoss ? 'boss' : e.type === 'minislime' || e.type === 'jellybean' ? 'small' : 'medium',
         screen.x,
         screen.y + radius + 4,
         (radius * 0.13) * shadowScale,
@@ -3213,7 +3283,13 @@ export class GameEngine {
 
       const walkFrame = (Math.floor(e.walkTime * 6) % 2) as 0 | 1;
       const bob = walkFrame === 1 ? -1.5 : 0;
-      const scale = e.isBoss ? 3 : e.archetypeId === 'minislime' ? 2.2 : PIXEL_SCALE;
+      const scale = e.isBoss
+        ? 3
+        : e.archetypeId === 'jellybean'
+        ? 1.9
+        : e.archetypeId === 'minislime'
+        ? 2.2
+        : PIXEL_SCALE;
 
       const bossRt = e.isBoss ? this.sim.bossAI.getRuntime(e.id) : undefined;
       const bossAttacking =
@@ -3230,7 +3306,7 @@ export class GameEngine {
       // Pixel-art ground shadow
       drawPixelShadow(
         ctx,
-        e.isBoss ? 'boss' : e.archetypeId === 'minislime' ? 'small' : 'medium',
+        e.isBoss ? 'boss' : e.archetypeId === 'minislime' || e.archetypeId === 'jellybean' ? 'small' : 'medium',
         screen.x,
         screen.y + e.radius + 4,
         (e.radius * 0.13) * shadowScale,
@@ -3612,6 +3688,14 @@ export class GameEngine {
         drawPixelSprite(ctx, getTintedSprite(vfx.particleDebris, pt.color), screen.x, screen.y, scale);
         ctx.restore();
       }
+    }
+
+    // Zipping Mochi Brawler Berry Heal Orbs
+    for (let i = 0; i < this.visualVampOrbs.length; i++) {
+      const orb = this.visualVampOrbs[i];
+      const screen = this.worldToScreen(orb.x, orb.y);
+      const pulse = 1.25 + Math.sin(orb.age * 28) * 0.15;
+      drawPixelSprite(ctx, vfx.vampOrb, screen.x, screen.y, pulse);
     }
   }
 

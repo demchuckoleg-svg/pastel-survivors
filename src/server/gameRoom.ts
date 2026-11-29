@@ -1087,6 +1087,19 @@ export class GameRoom {
           break;
         }
 
+        case 'VampOrb': {
+          const slotId = this.playerIdToSlot.get(ev.playerId) ?? 0;
+          if (slotId > 0) {
+            this.binaryEventsBuf.push({
+              type: 'VampOrb',
+              playerId: slotId,
+              fromX: ev.fromX,
+              fromY: ev.fromY,
+            });
+          }
+          break;
+        }
+
         case 'PlayerRevived': {
           const slotId = this.playerIdToSlot.get(ev.playerId) ?? 0;
           const simPlayer = this.sim.getPlayer(ev.playerId);

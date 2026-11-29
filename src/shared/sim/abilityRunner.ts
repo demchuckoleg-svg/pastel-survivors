@@ -1662,9 +1662,10 @@ export class AbilityRunner {
             this.meleeArcs.push({
               sourceId: 'whipped_knuckles',
               visualKind: 'knuckle',
-              angle: aimNow + sideSign * 0.22,
-              arcSpread: 2.25, // wide rapid crescent shockwave
-              radius: area,
+              angle: aimNow + sideSign * 0.14,
+              arcSpread: 1.15, // narrower, forward-protruding jab hitbox
+              radius: area * 1.12,
+              forwardOffset: 24,
               color: sideSign > 0 ? PALETTE.rose : PALETTE.cream,
               damage,
               knockback: kb,
@@ -1713,8 +1714,9 @@ export class AbilityRunner {
               sourceId: 'caramel_uppercut',
               visualKind: 'uppercut',
               angle: aimNow,
-              arcSpread: 2.45,
-              radius: area,
+              arcSpread: 1.35,
+              radius: area * 1.08,
+              forwardOffset: 20,
               color: PALETTE.peachDark,
               damage,
               knockback: kb,
@@ -1725,7 +1727,7 @@ export class AbilityRunner {
               healOnKill: 3,
               bonusCritChance: 0.1,
             });
-            ctx.spawnRingParticle(ctx.player.x, ctx.player.y, PALETTE.peachDark, area * 0.9, 0.22);
+            ctx.spawnRingParticle(ctx.player.x, ctx.player.y, PALETTE.peachDark, area * 0.78, 0.22);
             ctx.addScreenShake(2.6, 0.11);
           };
           if (delay === 0) {
@@ -1830,7 +1832,7 @@ export class AbilityRunner {
         this.orbits = this.orbits.filter((o) => o.sourceId !== 'jam_knuckle_aura');
         this.orbits.push({
           sourceId: 'jam_knuckle_aura',
-          visualKind: 'orb',
+          visualKind: 'fist',
           color: PALETTE.roseDark,
           count,
           orbitRadius,
@@ -2087,8 +2089,282 @@ export class AbilityRunner {
         return;
       }
 
+      case 'marshmallow_turret':
+      case 'gingerbread_sentry':
+      case 'gelatin_dispenser': {
+        const maxTurrets = Math.min(3, Math.max(1, count));
+        while (this.turrets.length >= maxTurrets + 2) {
+          this.turrets.shift();
+        }
+        const offsetAngle = baseAngle + (Math.random() - 0.5) * 1.1;
+        const dist = 42 + Math.random() * 24;
+        const turretColor =
+          id === 'marshmallow_turret'
+            ? PALETTE.cream
+            : id === 'gingerbread_sentry'
+            ? PALETTE.peachDark
+            : PALETTE.mintLight;
+        this.turrets.push({
+          sourceId: id,
+          x: p.x + Math.cos(offsetAngle) * dist,
+          y: p.y + Math.sin(offsetAngle) * dist,
+          angle: baseAngle,
+          range: 340,
+          damage,
+          speed: stats.speed,
+          pierce,
+          knockback: kb,
+          color: turretColor,
+          age: 0,
+          maxLife: stats.duration,
+          fireTimer: 0.15,
+          fireInterval: id === 'marshmallow_turret' ? 0.55 : id === 'gingerbread_sentry' ? 0.62 : 0.58,
+          barrageTimer: 99,
+          isArtillery: false,
+        });
+        ctx.spawnRingParticle(p.x, p.y, turretColor, 46, 0.25);
+        return;
+      }
+
+      case 'cotton_candy_mist':
+      case 'pop_rocks_mine':
+      case 'waffle_bulwark':
+      case 'mango_salsa_ring': {
+        const zonesToDrop = Math.min(3, Math.max(1, count));
+        const zoneColor =
+          id === 'cotton_candy_mist'
+            ? PALETTE.rose
+            : id === 'pop_rocks_mine'
+            ? PALETTE.peach
+            : id === 'waffle_bulwark'
+            ? PALETTE.peachDark
+            : PALETTE.coral;
+        const ringColor =
+          id === 'cotton_candy_mist'
+            ? PALETTE.roseDark
+            : id === 'pop_rocks_mine'
+            ? PALETTE.coral
+            : id === 'waffle_bulwark'
+            ? PALETTE.butter
+            : PALETTE.butterDark;
+        for (let i = 0; i < zonesToDrop; i++) {
+          const target = ctx.spatialHash.findNearest(p.x, p.y, 360, (e) => e.alive);
+          const a = baseAngle + (i - (zonesToDrop - 1) * 0.5) * 0.65;
+          const zx =
+            id === 'waffle_bulwark'
+              ? p.x + (i === 0 ? 0 : Math.cos(a) * 52)
+              : target && i === 0
+              ? target.x
+              : p.x + Math.cos(a) * (110 + i * 30);
+          const zy =
+            id === 'waffle_bulwark'
+              ? p.y + (i === 0 ? 0 : Math.sin(a) * 52)
+              : target && i === 0
+              ? target.y
+              : p.y + Math.sin(a) * (110 + i * 30);
+          this.zones.push({
+            sourceId: id,
+            visualKind:
+              id === 'waffle_bulwark'
+                ? 'healing_mist'
+                : id === 'mango_salsa_ring'
+                ? 'syrup_ring'
+                : 'acid_pool',
+            x: zx,
+            y: zy,
+            radius: area,
+            color: zoneColor,
+            ringColor,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            tickTimer: 0.1,
+            tickInterval: id === 'pop_rocks_mine' ? 0.35 : 0.5,
+            healPerTick: id === 'waffle_bulwark' ? Math.max(2, Math.round(stats.damage * 0.18)) : undefined,
+            chillDuration: id === 'cotton_candy_mist' || id === 'mango_salsa_ring' ? 1.4 : undefined,
+            chillFactor: id === 'cotton_candy_mist' ? 0.65 : id === 'mango_salsa_ring' ? 0.72 : undefined,
+          });
+        }
+        return;
+      }
+
+      case 'licorice_whip':
+      case 'lychee_haymaker_wave': {
+        const spread = count > 1 ? 0.24 : 0;
+        const projColor = id === 'licorice_whip' ? PALETTE.lavender : PALETTE.rose;
+        const spriteId = id === 'licorice_whip' ? 'shadow' : 'arcane';
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * spread;
+          const angle = baseAngle + offset;
+          this.projectiles.push({
+            sourceId: id,
+            kind: 'ricochet',
+            spriteId,
+            color: projColor,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(10, area * 0.8),
+            damage,
+            knockback: kb,
+            pierceLeft: Math.max(2, pierce),
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 10,
+            scale: 1.75,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+          });
+        }
+        return;
+      }
+
+      case 'jawbreaker_sling': {
+        const spread = count > 1 ? 0.32 : 0;
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * spread;
+          const angle = baseAngle + offset;
+          this.projectiles.push({
+            sourceId: 'jawbreaker_sling',
+            kind: 'boomerang',
+            spriteId: 'bullet',
+            color: PALETTE.coral,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(12, area * 0.85),
+            damage,
+            knockback: kb,
+            pierceLeft: 999,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 14,
+            scale: 1.85,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+          });
+        }
+        return;
+      }
+
+      case 'taffy_tether':
+      case 'choco_bell_chime':
+      case 'fizzy_soda_arc':
+      case 'taro_seismic_line': {
+        const chainColor =
+          id === 'taffy_tether'
+            ? PALETTE.mint
+            : id === 'choco_bell_chime'
+            ? PALETTE.butter
+            : id === 'fizzy_soda_arc'
+            ? PALETTE.mintLight
+            : PALETTE.lavender;
+        const first = ctx.spatialHash.findNearest(p.x, p.y, area * 1.4, (e) => e.alive);
+        if (!first) return;
+        const visited = new Set<number>([first.id]);
+        const points: Array<{ x: number; y: number }> = [
+          { x: p.x, y: p.y },
+          { x: first.x, y: first.y },
+        ];
+        const hitList: EnemyEntity[] = [first];
+        let curr = first;
+        const jumps = Math.max(2, count);
+        for (let j = 1; j < jumps; j++) {
+          const nearby = ctx.spatialHash.queryRadius(curr.x, curr.y, area, this.queryBuf);
+          let nextBest: EnemyEntity | null = null;
+          let bestDistSq = Infinity;
+          for (let k = 0; k < nearby.length; k++) {
+            const cand = nearby[k];
+            if (!cand.alive || visited.has(cand.id)) continue;
+            const dSq = (cand.x - curr.x) ** 2 + (cand.y - curr.y) ** 2;
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              nextBest = cand;
+            }
+          }
+          if (!nextBest) break;
+          visited.add(nextBest.id);
+          points.push({ x: nextBest.x, y: nextBest.y });
+          hitList.push(nextBest);
+          curr = nextBest;
+        }
+        for (let k = 0; k < hitList.length; k++) {
+          const enemy = hitList[k];
+          ctx.damageEnemy(enemy, damage, {
+            knockback: kb,
+            sourceX: p.x,
+            sourceY: p.y,
+            color: chainColor,
+            chillDuration: id === 'taffy_tether' ? 1.8 : undefined,
+            chillFactor: id === 'taffy_tether' ? 0.65 : undefined,
+            tauntDuration: id === 'choco_bell_chime' ? 2.2 : undefined,
+            armorShredDuration: id === 'fizzy_soda_arc' ? 3.0 : undefined,
+            armorShredBonus: id === 'fizzy_soda_arc' ? 0.15 : undefined,
+          });
+        }
+        this.chainArcs.push({
+          points,
+          color: chainColor,
+          age: 0,
+          maxLife: stats.duration,
+          lineWidth: 3.4,
+        });
+        return;
+      }
+
+      case 'caramel_lance_volley':
+      case 'honeycomb_drones': {
+        const spread = count > 1 ? 0.34 : 0;
+        const isHoney = id === 'honeycomb_drones';
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * spread;
+          const angle = baseAngle + offset;
+          this.projectiles.push({
+            sourceId: id,
+            kind: 'homing',
+            spriteId: isHoney ? 'vial' : 'spear',
+            color: isHoney ? PALETTE.butter : PALETTE.butterDark,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(10, area * 0.8),
+            damage,
+            knockback: kb,
+            pierceLeft: pierce,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: isHoney ? 8 : 0,
+            scale: 1.75,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+          });
+        }
+        if (isHoney && p.hp < p.maxHp) {
+          ctx.healPlayer(Math.max(1, Math.round(stats.damage * 0.12)));
+        }
+        return;
+      }
+
       case 'sour_candy_core':
-      case 'sponge_cake_padding': {
+      case 'rock_candy_prism':
+      case 'wafer_scope':
+      case 'cinnamon_boots':
+      case 'sponge_cake_padding':
+      case 'nougat_gauntlets':
+      case 'sugar_glass_lens':
+      case 'vanilla_censer':
+      case 'mochi_glaze_wraps':
+      case 'yuzu_adrenaline': {
         // Pure passive abilities apply continuous bonuses in buildComputedStats()
         return;
       }
@@ -2973,22 +3249,23 @@ export class AbilityRunner {
             this.meleeArcs.push({
               sourceId: branch.id,
               visualKind: isBossFork ? 'uppercut' : 'knuckle',
-              angle: isBossFork ? aimNow : aimNow + sideSign * (i >= 2 ? Math.PI : 0.2),
-              arcSpread: isBossFork ? 2.55 : 2.75,
-              radius: area,
+              angle: isBossFork ? aimNow : aimNow + sideSign * (i >= 2 ? Math.PI : 0.14),
+              arcSpread: isBossFork ? 1.45 : 1.6,
+              radius: area * 1.08,
+              forwardOffset: 24,
               color: branch.color,
               damage,
               knockback: kb,
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
-              healOnHit: isBossFork ? 4 : 2,
-              healOnKill: isBossFork ? 5 : 3,
+              healOnHit: isBossFork ? 3 : 2,
+              healOnKill: isBossFork ? 4 : 2,
               bonusCritChance: isBossFork ? 0.25 : 0.1,
               armorShredDuration: isBossFork ? 3.5 : undefined,
               armorShredBonus: isBossFork ? 0.25 : undefined,
             });
-            ctx.spawnRingParticle(ctx.player.x, ctx.player.y, branch.color, area * 0.85, 0.22);
+            ctx.spawnRingParticle(ctx.player.x, ctx.player.y, branch.color, area * 0.78, 0.22);
           };
           if (delay === 0) spawnHaymaker();
           else this.delayedCasts.push({ timer: delay, action: spawnHaymaker });
@@ -3037,7 +3314,7 @@ export class AbilityRunner {
         this.orbits = this.orbits.filter((o) => o.sourceId !== branch.id && o.sourceId !== 'glazed_cyclone');
         this.orbits.push({
           sourceId: branch.id,
-          visualKind: 'orb',
+          visualKind: 'fist',
           color: branch.color,
           count,
           orbitRadius,
@@ -3270,6 +3547,300 @@ export class AbilityRunner {
           shieldPulseTimer: isTeamFork ? 1.5 : undefined,
           shieldAmount: isTeamFork ? Math.max(8, Math.round(p.maxHp * 0.1)) : undefined,
         });
+        return;
+      }
+
+      case 'smores_foundry':
+      case 'biscuit_battalion':
+      case 'soda_fountain_coil': {
+        const isBossOrTeam = branch.branch === 'B';
+        const turretCount = Math.min(3, Math.max(1, count));
+        while (this.turrets.length >= turretCount + 2) {
+          this.turrets.shift();
+        }
+        for (let i = 0; i < turretCount; i++) {
+          const a = baseAngle + (i - (turretCount - 1) * 0.5) * 0.9;
+          const dist = 48 + i * 14;
+          this.turrets.push({
+            sourceId: branch.id,
+            x: p.x + Math.cos(a) * dist,
+            y: p.y + Math.sin(a) * dist,
+            angle: baseAngle,
+            range: 390,
+            damage,
+            speed: stats.speed,
+            pierce,
+            knockback: kb,
+            color: branch.color,
+            age: 0,
+            maxLife: stats.duration,
+            fireTimer: 0.12 + i * 0.08,
+            fireInterval: isBossOrTeam ? 0.42 : 0.34,
+            barrageTimer: 2.2,
+            isArtillery: true,
+          });
+        }
+        if (id === 'smores_foundry') {
+          this.zones.push({
+            sourceId: branch.id,
+            visualKind: 'acid_pool',
+            x: p.x,
+            y: p.y,
+            radius: Math.max(85, area * 1.3),
+            color: PALETTE.rose,
+            ringColor: branch.color,
+            damage: Math.round(damage * 0.45),
+            knockback: kb * 0.4,
+            age: 0,
+            maxLife: 4.5,
+            tickTimer: 0.1,
+            tickInterval: 0.5,
+            chillDuration: 1.5,
+            chillFactor: 0.65,
+          });
+        }
+        return;
+      }
+
+      case 'prism_taffy_storm':
+      case 'citrus_combo_breaker': {
+        const isBossFork = branch.branch === 'B';
+        const spread = count > 1 ? 0.28 : 0;
+        const spriteId = id === 'prism_taffy_storm' ? 'shadow' : 'arcane';
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * spread;
+          const angle = baseAngle + offset;
+          this.projectiles.push({
+            sourceId: branch.id,
+            kind: 'ricochet',
+            spriteId,
+            color: branch.color,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(12, area * 0.7),
+            damage,
+            knockback: kb,
+            pierceLeft: Math.max(4, pierce),
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 12,
+            scale: 1.9,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+            chillDuration: id === 'prism_taffy_storm' && !isBossFork ? 1.5 : undefined,
+            chillFactor: id === 'prism_taffy_storm' && !isBossFork ? 0.65 : undefined,
+            armorShredDuration: isBossFork ? 3.5 : undefined,
+            armorShredBonus: isBossFork ? 0.25 : undefined,
+            bonusCritChance: isBossFork ? 0.25 : 0.12,
+          });
+        }
+        return;
+      }
+
+      case 'frosted_sniper_burst': {
+        const isBossFork = branch.branch === 'B';
+        const waves = isBossFork ? 1 : 2;
+        for (let w = 0; w < waves; w++) {
+          const delay = w * 0.16;
+          const spawnWave = (): void => {
+            this.novas.push({
+              sourceId: branch.id,
+              x: ctx.player.x,
+              y: ctx.player.y,
+              maxRadius: area * (w === 0 ? 1 : 1.15),
+              currentRadius: 16,
+              color: branch.color,
+              ringColor: PALETTE.white,
+              damage: w === 0 ? damage : damage * 0.72,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              chillDuration: 2.0,
+              chillFactor: 0.6,
+              armorShredDuration: isBossFork ? 3.5 : undefined,
+              armorShredBonus: isBossFork ? 0.3 : undefined,
+              followPlayer: true,
+              lifestealOnMultiKill: false,
+              killsThisCast: 0,
+              lifestealAwarded: false,
+            });
+          };
+          if (delay === 0) spawnWave();
+          else this.delayedCasts.push({ timer: delay, action: spawnWave });
+        }
+        return;
+      }
+
+      case 'peppermint_claymore': {
+        const isBossFork = branch.branch === 'B';
+        const spread = count > 1 ? 0.36 : 0;
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * spread;
+          const angle = baseAngle + offset;
+          this.projectiles.push({
+            sourceId: branch.id,
+            kind: 'boomerang',
+            spriteId: 'bullet',
+            color: branch.color,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(14, area * 0.72),
+            damage,
+            knockback: kb,
+            pierceLeft: 999,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 15,
+            scale: 2.0,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+            explosiveRadius: isBossFork ? 60 : 80,
+            explosiveFinish: true,
+            armorShredDuration: isBossFork ? 3.5 : undefined,
+            armorShredBonus: isBossFork ? 0.25 : undefined,
+            bonusCritChance: isBossFork ? 0.25 : 0.1,
+          });
+        }
+        return;
+      }
+
+      case 'cinnamon_snare_net': {
+        const isBossFork = branch.branch === 'B';
+        const first = ctx.spatialHash.findNearest(p.x, p.y, area * 1.4, (e) => e.alive);
+        if (!first) return;
+        const visited = new Set<number>([first.id]);
+        const points: Array<{ x: number; y: number }> = [
+          { x: p.x, y: p.y },
+          { x: first.x, y: first.y },
+        ];
+        const hitList: EnemyEntity[] = [first];
+        let curr = first;
+        const jumps = Math.max(3, count);
+        for (let j = 1; j < jumps; j++) {
+          const nearby = ctx.spatialHash.queryRadius(curr.x, curr.y, area, this.queryBuf);
+          let nextBest: EnemyEntity | null = null;
+          let bestDistSq = Infinity;
+          for (let k = 0; k < nearby.length; k++) {
+            const cand = nearby[k];
+            if (!cand.alive || visited.has(cand.id)) continue;
+            const dSq = (cand.x - curr.x) ** 2 + (cand.y - curr.y) ** 2;
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              nextBest = cand;
+            }
+          }
+          if (!nextBest) break;
+          visited.add(nextBest.id);
+          points.push({ x: nextBest.x, y: nextBest.y });
+          hitList.push(nextBest);
+          curr = nextBest;
+        }
+        for (let k = 0; k < hitList.length; k++) {
+          ctx.damageEnemy(hitList[k], damage, {
+            knockback: kb,
+            sourceX: p.x,
+            sourceY: p.y,
+            color: branch.color,
+            chillDuration: 2.0,
+            chillFactor: 0.6,
+            armorShredDuration: isBossFork ? 3.5 : undefined,
+            armorShredBonus: isBossFork ? 0.25 : undefined,
+            bonusCritChance: isBossFork ? 0.25 : 0.12,
+          });
+        }
+        this.chainArcs.push({
+          points,
+          color: branch.color,
+          age: 0,
+          maxLife: stats.duration,
+          lineWidth: 4.0,
+        });
+        return;
+      }
+
+      case 'tiramisu_fortress':
+      case 'tropical_brawl_pit': {
+        const isSecondFork = branch.branch === 'B';
+        const zonesToDrop = Math.min(2, Math.max(1, count));
+        for (let i = 0; i < zonesToDrop; i++) {
+          const a = baseAngle + (i === 0 ? 0 : Math.PI);
+          const zx = p.x + (i === 0 ? 0 : Math.cos(a) * 84);
+          const zy = p.y + (i === 0 ? 0 : Math.sin(a) * 84);
+          this.zones.push({
+            sourceId: branch.id,
+            visualKind: id === 'tiramisu_fortress' ? 'sanctuary_choir' : 'syrup_ring',
+            x: zx,
+            y: zy,
+            radius: area,
+            color: branch.color,
+            ringColor: PALETTE.cream,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            tickTimer: 0.1,
+            tickInterval: 0.45,
+            healPerTick: id === 'tiramisu_fortress' ? (isSecondFork ? 6 : 4) : undefined,
+            chillDuration: id === 'tropical_brawl_pit' ? 1.8 : undefined,
+            chillFactor: id === 'tropical_brawl_pit' ? 0.62 : undefined,
+            armorShredDuration: isSecondFork ? 3.2 : undefined,
+            armorShredBonus: isSecondFork ? 0.25 : undefined,
+          });
+        }
+        if (id === 'tiramisu_fortress') {
+          ctx.tauntNearbyEnemies?.(p.x, p.y, area * 1.4, 2.5);
+        }
+        return;
+      }
+
+      case 'royal_glaze_barrage':
+      case 'royal_jelly_swarm': {
+        const isSecondFork = branch.branch === 'B';
+        const isHoney = id === 'royal_jelly_swarm';
+        const spread = count > 1 ? 0.36 : 0;
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * spread;
+          const angle = baseAngle + offset;
+          this.projectiles.push({
+            sourceId: branch.id,
+            kind: 'homing',
+            spriteId: isHoney ? 'vial' : 'spear',
+            color: branch.color,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(12, area * 0.72),
+            damage,
+            knockback: kb,
+            pierceLeft: pierce,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: isHoney ? 10 : 0,
+            scale: 1.9,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+            chillDuration: isHoney && !isSecondFork ? 1.5 : undefined,
+            chillFactor: isHoney && !isSecondFork ? 0.68 : undefined,
+            armorShredDuration: isSecondFork ? 3.5 : undefined,
+            armorShredBonus: isSecondFork ? (isHoney ? 0.2 : 0.25) : undefined,
+            bonusCritChance: !isHoney && isSecondFork ? 0.2 : undefined,
+          });
+        }
+        if (isHoney) {
+          ctx.healAlliesInRadius?.(p.x, p.y, 260, isSecondFork ? 5 : 3);
+        }
         return;
       }
 
@@ -4052,7 +4623,11 @@ export class AbilityRunner {
       }
 
       const halfSpread = arc.arcSpread * 0.5;
-      const candidates = ctx.spatialHash.queryRadius(p.x, p.y, arc.radius, this.queryBuf);
+      const fwd = arc.forwardOffset ?? 0;
+      const ox = p.x + Math.cos(arc.angle) * fwd;
+      const oy = p.y + Math.sin(arc.angle) * fwd;
+      const isBrawlerPunch = arc.visualKind === 'knuckle' || arc.visualKind === 'uppercut';
+      const candidates = ctx.spatialHash.queryRadius(ox, oy, arc.radius, this.queryBuf);
       for (let c = 0; c < candidates.length; c++) {
         const enemy = candidates[c];
         if (!enemy.alive || arc.hitIds.has(enemy.id)) continue;
@@ -4060,9 +4635,11 @@ export class AbilityRunner {
         const dx = enemy.x - p.x;
         const dy = enemy.y - p.y;
         const dist = Math.hypot(dx, dy);
-        // Point-blank enemies are always hit; generous close-quarters sector forgiveness
+        // Point-blank enemies are always hit; tighter sector forgiveness for Brawler punches
         const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - arc.angle));
-        if (dist <= enemy.radius + 18 || angleDiff <= halfSpread + 0.18) {
+        const pointBlankPad = isBrawlerPunch ? 10 : 18;
+        const anglePad = isBrawlerPunch ? 0.06 : 0.18;
+        if (dist <= enemy.radius + pointBlankPad || angleDiff <= halfSpread + anglePad) {
           arc.hitIds.add(enemy.id);
           ctx.damageEnemy(enemy, arc.damage, {
             knockback: arc.knockback,

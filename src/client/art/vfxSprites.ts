@@ -23,6 +23,8 @@ export interface VfxSpriteAtlas {
   orbitalGreatsword: HTMLCanvasElement;
   orbitalWard: HTMLCanvasElement;
   orbitalSingularity: HTMLCanvasElement;
+  orbitalFist: HTMLCanvasElement;
+  vampOrb: HTMLCanvasElement;
   projWindBlade: HTMLCanvasElement;
   projDashSlash: HTMLCanvasElement;
   projFirestormHalo: HTMLCanvasElement;
@@ -294,22 +296,60 @@ const ORBITAL_SINGULARITY_HALF = [
   '................',
 ].map((r) => r.slice(0, 8));
 
+const ORBITAL_FIST = [
+  '................',
+  '....kk.kk.kk....',
+  '...krrkrrkrrk...',
+  '..krwwrwwrwwrk..',
+  '..krrrrrrrrrrk..',
+  '..krrkrrkrrkrrk.',
+  '.kkrrrrrrrrrrrk.',
+  '.krrwrrrrrrrrrk.',
+  '.krrkrrrrrrrrk..',
+  '..kkrrrrrrrrrk..',
+  '...kRRRRRRRRk...',
+  '...kcccccccck...',
+  '...kcwwwwwwck...',
+  '...kcccccccck...',
+  '....kkkkkkkk....',
+  '................',
+];
+
+const VAMP_ORB_HALF = [
+  '................',
+  '................',
+  '................',
+  '......kk',
+  '....kkrr',
+  '...krwwr',
+  '..krwwrr',
+  '..krrrrr',
+  '..krrrrR',
+  '..krRRRR',
+  '...kRRRk',
+  '....kkRk',
+  '......kk',
+  '................',
+  '................',
+  '................',
+].map((r) => r.slice(0, 8));
+
 const PROJ_WIND_BLADE = [
   '................',
-  '......kk........',
-  '......kmnk......',
-  '.......kmnk.....',
-  '........kmwk....',
-  '.........kmwk...',
-  '.........kmnwk..',
-  '..........kmnwk.',
-  '..........kmnwk.',
-  '.........kmnwk..',
-  '.........kmwk...',
-  '........kmwk....',
-  '.......kmnk.....',
-  '......kmnk......',
-  '......kk........',
+  '..kkkkkkkkkkkk..',
+  '.kmmwwwwwwwwmmk.',
+  '.kmnnmmmmmmnnmk.',
+  '..kkmmwwwwmmkk..',
+  '...kmmmmmmmmk...',
+  '...kmnnwwnnmk...',
+  '....kmmmmmmk....',
+  '....kmnwwnmk....',
+  '.....kmmmmk.....',
+  '.....kmnnmk.....',
+  '......kmmk......',
+  '......kmwk......',
+  '.......kk.......',
+  '.......kk.......',
   '................',
 ];
 
@@ -1145,6 +1185,8 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     orbitalGreatsword: bakeMatrix(ORBITAL_GREATSWORD),
     orbitalWard: bakeMirrored(ORBITAL_WARD_HALF, 8),
     orbitalSingularity: bakeMirrored(ORBITAL_SINGULARITY_HALF, 8),
+    orbitalFist: bakeMatrix(ORBITAL_FIST),
+    vampOrb: bakeMirrored(VAMP_ORB_HALF, 8),
     projWindBlade: bakeMatrix(PROJ_WIND_BLADE),
     projDashSlash: bakeMatrix(PROJ_DASH_SLASH),
     projFirestormHalo: bakeMirrored(PROJ_FIRESTORM_HALO_HALF, 8),

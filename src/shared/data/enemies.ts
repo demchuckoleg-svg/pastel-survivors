@@ -72,6 +72,22 @@ export const ENEMIES: Record<EnemySpriteId, EnemyArchetypeDef> = {
     spawnWeight: 0,
     isStandardWave: false,
   },
+
+  jellybean: {
+    id: 'jellybean',
+    name: 'Sugar Jellybean',
+    spriteId: 'jellybean',
+    behavior: 'swarm_mini',
+    baseHp: 8,
+    baseXp: 3,
+    speed: 98,
+    damage: 5,
+    radius: 9,
+    knockbackResist: 0,
+    minMinute: 999,
+    spawnWeight: 0,
+    isStandardWave: false,
+  },
 };
 
 /** The 3 primary wave enemy archetypes. */

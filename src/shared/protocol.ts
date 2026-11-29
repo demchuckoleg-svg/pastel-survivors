@@ -97,6 +97,7 @@ export const BinaryEventType = {
   PROJECTILE_SPAWNED: 8,
   PROJECTILE_MOVED: 9,
   PROJECTILE_DESPAWNED: 10,
+  VAMP_ORB: 11,
 } as const;
 
 export const DamageNumberFlag = {
@@ -166,6 +167,7 @@ export const ENEMY_TYPES: readonly WireEnemyTypeName[] = [
   'golem',
   'wisp',
   'minislime',
+  'jellybean',
   'king_mochi',
   'lady_wisteria',
   'aegis',
@@ -370,18 +372,58 @@ export const ABILITY_AND_SYNERGY_IDS: readonly CombatSourceId[] = [
   'glazed_cyclone',
   'azuki_cataclysm',
   'sticky_ring_brawl',
-  // Shared Sweet Pool abilities (75..80)
+  // Reassigned & new class-exclusive sweet abilities + synergies (75..119)
   'caramel_beam',
   'frosting_nova',
   'boba_volley',
   'sour_candy_core',
   'sprinkle_chakram',
   'sponge_cake_padding',
-  // Shared Sweet Pool synergies (81..83)
   'kaleidoscope_sugar_beam',
   'bubble_tea_barrage',
   'shortcake_bastion',
-  // Branching Synergy Evolutions (84..139, 56 branch IDs)
+  // New Mage (+4 abilities, +2 synergies)
+  'marshmallow_turret',
+  'cotton_candy_mist',
+  'licorice_whip',
+  'rock_candy_prism',
+  'smores_foundry',
+  'prism_taffy_storm',
+  // New Ranger (+5 abilities, +3 synergies)
+  'wafer_scope',
+  'jawbreaker_sling',
+  'pop_rocks_mine',
+  'taffy_tether',
+  'cinnamon_boots',
+  'frosted_sniper_burst',
+  'peppermint_claymore',
+  'cinnamon_snare_net',
+  // New Knight (+5 abilities, +3 synergies)
+  'waffle_bulwark',
+  'caramel_lance_volley',
+  'nougat_gauntlets',
+  'gingerbread_sentry',
+  'choco_bell_chime',
+  'tiramisu_fortress',
+  'royal_glaze_barrage',
+  'biscuit_battalion',
+  // New Alchemist (+5 abilities, +2 synergies)
+  'sugar_glass_lens',
+  'honeycomb_drones',
+  'vanilla_censer',
+  'fizzy_soda_arc',
+  'gelatin_dispenser',
+  'royal_jelly_swarm',
+  'soda_fountain_coil',
+  // New Mochi Brawler (+5 abilities, +2 synergies)
+  'mochi_glaze_wraps',
+  'lychee_haymaker_wave',
+  'yuzu_adrenaline',
+  'taro_seismic_line',
+  'mango_salsa_ring',
+  'citrus_combo_breaker',
+  'tropical_brawl_pit',
+  // Branching Synergy Evolutions (120..199, 80 branch IDs — total 200 <= 255)
   ...EVOLUTION_BRANCH_IDS,
 ] as const;
 
@@ -656,6 +698,12 @@ export type BinaryCombatEvent =
       netId: number;
       x: number;
       y: number;
+    }
+  | {
+      type: 'VampOrb';
+      playerId: number;
+      fromX: number;
+      fromY: number;
     };
 
 export interface MatchSummaryPlayer {
@@ -1320,6 +1368,8 @@ function getBinaryEventByteSize(ev: BinaryCombatEvent): number {
       return 11;
     case 'ProjectileDespawned':
       return 7;
+    case 'VampOrb':
+      return 6;
   }
 }
 
@@ -1536,6 +1586,18 @@ export function encodeBinaryEvents(
         view.setInt16(offset, clampI16(ev.x), true);
         offset += 2;
         view.setInt16(offset, clampI16(ev.y), true);
+        offset += 2;
+        break;
+      }
+
+      case 'VampOrb': {
+        view.setUint8(offset, BinaryEventType.VAMP_ORB);
+        offset += 1;
+        view.setUint8(offset, clampU8(ev.playerId));
+        offset += 1;
+        view.setInt16(offset, clampI16(ev.fromX), true);
+        offset += 2;
+        view.setInt16(offset, clampI16(ev.fromY), true);
         offset += 2;
         break;
       }
@@ -1815,6 +1877,22 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
           netId,
           x,
           y,
+        });
+        break;
+      }
+
+      case BinaryEventType.VAMP_ORB: {
+        const playerId = view.getUint8(offset);
+        offset += 1;
+        const fromX = view.getInt16(offset, true);
+        offset += 2;
+        const fromY = view.getInt16(offset, true);
+        offset += 2;
+        out.push({
+          type: 'VampOrb',
+          playerId,
+          fromX,
+          fromY,
         });
         break;
       }

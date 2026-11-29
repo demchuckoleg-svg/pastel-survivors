@@ -132,7 +132,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Crème Brûlée Lance',
       shortTag: 'BOSS · SHRED',
       color: PALETTE.peachDark,
-      description: '3 superheated plasma cyclones melt armor (+30% vuln) with high burn DPS.',
+      description: '3 toasted caramel cyclones melt frosting (+30% vuln) with high sizzle DPS.',
       evolvedSpec: {
         behavior: 'boomerang',
         summary: 'Focused high-speed solar cyclones that shred boss armor and inflict heavy burn.',
@@ -233,7 +233,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Fizz Storm Array',
       shortTag: 'SWARM · CHAIN',
       color: PALETTE.butter,
-      description: 'Dual wide plasma beams discharge 6 chain-lightning arcs per seared foe.',
+      description: 'Dual wide sugar-laser beams discharge 6 sour-pop arcs per toasted foe.',
       evolvedSpec: {
         behavior: 'beam',
         summary: 'Dual wide lightning beams that chain 6 bolts to surrounding crowds.',
@@ -291,7 +291,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     projectileSprite: 'shadow',
     color: PALETTE.lavenderDark,
     requires: ['arcane_orb', 'shadow_bolt'],
-    description: 'Orbiting void singularities firing seeking bolts from Gumball Orb + Dark Cocoa Bolt.',
+    description: 'Orbiting dark-cocoa gumballs firing seeking truffles from Gumball Orb + Dark Cocoa Bolt.',
     branchA: {
       role: 'SWARM',
       name: 'Glazed Donut Halo',
@@ -300,7 +300,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       description: '7 wide orbiting singularities drag packs inward and fire seeking bolts.',
       evolvedSpec: {
         behavior: 'orbit',
-        summary: '7 perpetual dusk-arcane orbs with wide gravity drag and seeking shadow bolts.',
+        summary: '7 perpetual chewy gumball orbs with wide sugar-pull drag and seeking cocoa truffles.',
         specialMechanics: ['perpetual_orbit', 'emit_homing_bolts', 'gravity_drag'],
         stats: {
           damage: 54,
@@ -324,10 +324,10 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Dark Truffle Barrage',
       shortTag: 'BOSS · HOMING',
       color: PALETTE.rose,
-      description: '4 dense orbs rapidly fire armor-shredding void missiles at bosses.',
+      description: '4 dense gumballs rapidly fire glaze-shredding cocoa truffles at bosses.',
       evolvedSpec: {
         behavior: 'orbit',
-        summary: '4 compact void cores that rapidly unleash high-damage homing boss bolts.',
+        summary: '4 compact chewy cores that rapidly unleash high-damage homing cocoa bolts.',
         specialMechanics: ['rapid_boss_bolts', 'armor_shred_25', 'perpetual_orbit'],
         stats: {
           damage: 78,
@@ -941,10 +941,10 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Angel Cake Barrage',
       shortTag: 'SWARM · CRATERS',
       color: PALETTE.butter,
-      description: '6 holy hammers trigger wide golden aftershocks and heal on multi-kills.',
+      description: '6 golden meringue mallets trigger wide biscuit aftershocks and heal on multi-kills.',
       evolvedSpec: {
         behavior: 'rain',
-        summary: '6 towering holy hammers creating wide seismic aftershocks and sustain.',
+        summary: '6 towering meringue mallets creating wide biscuit aftershocks and sustain.',
         specialMechanics: ['seismic_aftershock', 'holy_crater', 'minor_lifesteal'],
         stats: {
           damage: 114,
@@ -971,7 +971,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       description: '4 sacred hammers drop consecrated zones that heal allies and burn bosses.',
       evolvedSpec: {
         behavior: 'rain',
-        summary: '4 consecrated hammers that leave healing sanctuary zones for the whole squad.',
+        summary: '4 whipped-cream mallets that leave healing frosting zones for the whole squad.',
         specialMechanics: ['consecrated_heal_zone', 'armor_shred_20', 'holy_crater'],
         stats: {
           damage: 138,
@@ -999,16 +999,16 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     projectileSprite: 'spear',
     color: PALETTE.rose,
     requires: ['spear_thrust', 'blade_dash'],
-    description: 'Phantom spear-dashes forged from Biscotti Spear + Shortbread Dash.',
+    description: 'Speedy biscotti-dashes forged from Biscotti Spear + Shortbread Dash.',
     branchA: {
       role: 'SWARM',
       name: 'Fruit Skewer Tempest',
       shortTag: 'SWARM · CHAIN DASH',
       color: PALETTE.rose,
-      description: '5 phantom valkyrie spears chain-dash across packs with wide rose trails.',
+      description: '5 crisp biscotti lances chain-dash across packs with wide berry-glaze trails.',
       evolvedSpec: {
         behavior: 'dash',
-        summary: '5 high-speed spear phantoms slicing through dense lines with burning trails.',
+        summary: '5 high-speed biscotti lances slicing through dense lines with toasted trails.',
         specialMechanics: ['multi_phantom_dash', 'piercing_trail', 'high_speed_blitz'],
         stats: {
           damage: 78,
@@ -1065,13 +1065,13 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     name: 'Soda Fountain Choir',
     color: PALETTE.mint,
     requires: ['healing_mist', 'haste_aura'],
-    description: 'Radiant sanctuary clouds forged from Fizzy Mist + Espresso Aura.',
+    description: 'Sweet bakery clouds forged from Fizzy Mist + Espresso Aura.',
     branchA: {
       role: 'SWARM',
       name: 'Fizzy Float Field',
       shortTag: 'SWARM · PULSE ZONE',
       color: PALETTE.mint,
-      description: '3 expansive sanctuary clouds pulse wide knockback damage while healing.',
+      description: '3 expansive whipped-cream clouds pulse wide knockback while healing.',
       evolvedSpec: {
         behavior: 'zone',
         summary: '3 wide harmonic clouds that clear packs with rhythmic damage pulses and heal.',
@@ -1201,7 +1201,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       description: '3 ward lanterns fire rapid piercing light bolts and push packs away.',
       evolvedSpec: {
         behavior: 'totem',
-        summary: '3 offensive sanctuary lanterns firing rapid piercing light volleys.',
+        summary: '3 bright sugar lanterns firing rapid piercing sparkle volleys.',
         specialMechanics: ['rapid_ward_bolts', 'shield_pulse', 'rapid_revive_totem'],
         stats: {
           damage: 66,
@@ -1256,16 +1256,16 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     projectileSprite: 'vial',
     color: PALETTE.babyBlue,
     requires: ['venom_nova', 'frost_tonic'],
-    description: 'Venomous frost novas forged from Sour Gummy Nova + Frozen Mint Tonic.',
+    description: 'Sour-chilled novas forged from Sour Gummy Nova + Frozen Mint Tonic.',
     branchA: {
       role: 'SWARM',
       name: 'Frosty Sour Wave',
       shortTag: 'SWARM · FROST+DOT',
       color: PALETTE.babyBlue,
-      description: 'Massive double frost-venom wave freezes crowds and spreads virulent poison.',
+      description: 'Massive double sour-mint wave freezes crowds and spreads tangy fizz.',
       evolvedSpec: {
         behavior: 'nova',
-        summary: 'Expansive double frost-venom rings that freeze and dissolve whole waves.',
+        summary: 'Expansive double sour-mint rings that freeze and dissolve whole waves.',
         specialMechanics: ['freeze_slow', 'venom_dot', 'shatter_bonus'],
         stats: {
           damage: 78,
@@ -1289,10 +1289,10 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Warhead Shatter',
       shortTag: 'BOSS · VENOM',
       color: PALETTE.mintDark,
-      description: 'Concentrated toxic nova inflicts +30% armor shred and lethal venom DoT.',
+      description: 'Concentrated sour-gummy nova inflicts +30% armor shred and heavy tangy DoT.',
       evolvedSpec: {
         behavior: 'nova',
-        summary: 'High-potency venom-frost eruption that shreds boss armor and stacks heavy DoT.',
+        summary: 'High-potency sour-mint eruption that shreds boss armor and stacks tangy DoT.',
         specialMechanics: ['heavy_venom_dot', 'armor_shred_30', 'shatter_bonus'],
         stats: {
           damage: 118,
@@ -1356,7 +1356,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       description: '4 homing vials bathe the squad in extended +15% Crit & Haste and heal.',
       evolvedSpec: {
         behavior: 'ricochet',
-        summary: '4 focused astral vials that continuously refresh squad crit/haste buffs and shred.',
+        summary: '4 focused sparkling-soda vials that continuously refresh squad crit/haste buffs and shred.',
         specialMechanics: ['ally_starlight_buff_strong', 'armor_shred_20', 'spark_burst'],
         stats: {
           damage: 72,
@@ -1460,10 +1460,10 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       shortTag: 'SWARM · STUN',
       color: PALETTE.coral,
       description:
-        'Double stomping shockwaves stun swarms, launch phantom kicks, and heal on multi-kills.',
+        'Double stomping shockwaves stun swarms, launch mochi dropkicks, and heal on multi-kills.',
       evolvedSpec: {
         behavior: 'nova',
-        summary: 'Massive double seismic stomp + phantom kicks with crowd stun and sustain.',
+        summary: 'Massive double mochi stomp + strawberry dropkicks with crowd stun and sustain.',
         specialMechanics: ['double_shockwave_ring', 'micro_stun', 'minor_lifesteal'],
         stats: {
           damage: 88,
@@ -1711,79 +1711,11 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   }),
 
   // ==========================================================================
-  // SHARED SWEET POOL SYNERGIES (3 UNIVERSAL FUSIONS -> +3 FOR EVERY CLASS!)
+  // MAGE +3 CLASS-EXCLUSIVE SWEET FUSIONS (6..8)
   // ==========================================================================
-  kaleidoscope_sugar_beam: buildSynergy({
-    id: 'kaleidoscope_sugar_beam',
-    classId: 'any',
-    name: 'Kaleidoscope Sugar Beam',
-    color: PALETTE.rose,
-    requires: ['caramel_beam', 'frosting_nova'],
-    description:
-      'Prismatic multi-ray pastel beams forged from Caramel Beam + Frosting Nova.',
-    branchA: {
-      role: 'SWARM',
-      name: 'Prismatic Sugar Fan',
-      shortTag: 'SWARM · 5-RAY SWEEP',
-      color: PALETTE.rose,
-      description:
-        'Fires a central high-energy pastel ray plus 4 mirrored angled rays sweeping both flanks to shred wide swarms.',
-      evolvedSpec: {
-        behavior: 'beam',
-        summary:
-          'Central high-energy pastel beam + 4 mirrored sweeping flank rays that chill and shred swarms.',
-        specialMechanics: ['kaleidoscope_5_ray_sweep', 'chill_on_hit', 'double_sear_tick'],
-        stats: {
-          damage: 78,
-          cooldown: 1.58,
-          count: 5,
-          area: 30,
-          pierce: 999,
-          duration: 0.65,
-          speed: 0,
-          knockback: 70,
-        },
-      },
-      bonusPassive: {
-        id: 'synergy_kaleidoscope_sugar_beam_a',
-        label: '+16% All Area, -8% All Cooldowns',
-        modifiers: { areaMult: 0.16, cooldownReduction: 0.08 },
-      },
-    },
-    branchB: {
-      role: 'BOSS',
-      name: 'Refracted Glaze Lance',
-      shortTag: 'BOSS · PRISM CRIT',
-      color: PALETTE.peachDark,
-      description:
-        'Central superheated prism beam flanked by 2 tight mirrored rays with +25% crit and +25% armor shred.',
-      evolvedSpec: {
-        behavior: 'beam',
-        summary:
-          '3 converged prism sugar rays engineered to melt bosses with elevated crit and shred.',
-        specialMechanics: ['kaleidoscope_3_ray_focus', 'armor_shred_25', 'crit_surge'],
-        stats: {
-          damage: 122,
-          cooldown: 1.48,
-          count: 3,
-          area: 26,
-          pierce: 999,
-          duration: 0.62,
-          speed: 0,
-          knockback: 55,
-        },
-      },
-      bonusPassive: {
-        id: 'synergy_kaleidoscope_sugar_beam_b',
-        label: '+16% All Damage, +12% Crit Chance',
-        modifiers: { damageMult: 0.16, critChance: 0.12 },
-      },
-    },
-  }),
-
   bubble_tea_barrage: buildSynergy({
     id: 'bubble_tea_barrage',
-    classId: 'any',
+    classId: 'mage',
     name: 'Bubble Tea Barrage',
     projectileSprite: 'arcane',
     color: PALETTE.lavenderDark,
@@ -1848,25 +1780,772 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
   }),
 
+  smores_foundry: buildSynergy({
+    id: 'smores_foundry',
+    classId: 'mage',
+    name: "S'mores Foundry",
+    projectileSprite: 'fireball',
+    color: PALETTE.cream,
+    requires: ['marshmallow_turret', 'cotton_candy_mist'],
+    description:
+      'Toasted marshmallow mortar turrets + cotton-candy clouds forged from Marshmallow Dispenser + Cotton Candy Cloud.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Campfire Puff Battery',
+      shortTag: 'SWARM · PUFF TURRETS',
+      color: PALETTE.rose,
+      description:
+        'Deploys 3 fluffy marshmallow turrets that lob splashy toasted puffs and spin slowing sugar clouds.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '3 rapid marshmallow dispensers firing explosive puffs inside slowing cotton-candy clouds.',
+        specialMechanics: ['splash_puffs', 'slow_zone', 'high_cadence'],
+        stats: {
+          damage: 44,
+          cooldown: 5.0,
+          count: 3,
+          area: 68,
+          pierce: 2,
+          duration: 11.5,
+          speed: 370,
+          knockback: 75,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_smores_foundry_a',
+        label: '+16% All Area, -8% All Cooldowns',
+        modifiers: { areaMult: 0.16, cooldownReduction: 0.08 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Toasted Graham Mortar',
+      shortTag: 'BOSS · HEAVY PUFF',
+      color: PALETTE.peachDark,
+      description:
+        '2 heavy s’mores cannons fire high-impact caramelized slugs that shred boss armor (+25%).',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '2 high-caliber s’mores turrets firing boss-shredding caramel slugs.',
+        specialMechanics: ['armor_shred_25', 'boss_priority_lock'],
+        stats: {
+          damage: 78,
+          cooldown: 4.8,
+          count: 2,
+          area: 50,
+          pierce: 3,
+          duration: 12.0,
+          speed: 440,
+          knockback: 95,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_smores_foundry_b',
+        label: '+16% All Damage, +10% Crit Chance',
+        modifiers: { damageMult: 0.16, critChance: 0.1 },
+      },
+    },
+  }),
+
+  prism_taffy_storm: buildSynergy({
+    id: 'prism_taffy_storm',
+    classId: 'mage',
+    name: 'Prism Taffy Storm',
+    projectileSprite: 'shadow',
+    color: PALETTE.babyBlue,
+    requires: ['licorice_whip', 'rock_candy_prism'],
+    description:
+      'Refracting sugar-prism ribbons forged from Licorice Snap + Rock Candy Prism.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Taffy Pinball Cascade',
+      shortTag: 'SWARM · 9 BOUNCES',
+      color: PALETTE.lavender,
+      description:
+        '4 crisp candy ribbons ricochet up to 9 times across crowds, popping chilled sugar bursts on bounce.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '4 wide ricocheting candy ribbons bouncing 9 times across swarms.',
+        specialMechanics: ['mega_ricochet', 'chill_on_hit'],
+        stats: {
+          damage: 52,
+          cooldown: 1.05,
+          count: 4,
+          area: 28,
+          pierce: 9,
+          duration: 2.2,
+          speed: 520,
+          knockback: 65,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_prism_taffy_storm_a',
+        label: '+16% All Area, +2 Pierce to All',
+        modifiers: { areaMult: 0.16, pierceBonus: 2 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Crystal Lash Breaker',
+      shortTag: 'BOSS · SHRED SNAP',
+      color: PALETTE.babyBlue,
+      description:
+        '2 razor-sharp sugar-crystal lashes bounce rapidly with +25% crit and +25% armor shred.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '2 high-velocity crystal ribbons shredding boss defenses with bonus crit.',
+        specialMechanics: ['armor_shred_25', 'crit_surge'],
+        stats: {
+          damage: 94,
+          cooldown: 0.95,
+          count: 2,
+          area: 24,
+          pierce: 6,
+          duration: 2.0,
+          speed: 590,
+          knockback: 80,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_prism_taffy_storm_b',
+        label: '+16% All Damage, +12% Crit Chance',
+        modifiers: { damageMult: 0.16, critChance: 0.12 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // RANGER +3 CLASS-EXCLUSIVE SWEET FUSIONS (6..8)
+  // ==========================================================================
+  frosted_sniper_burst: buildSynergy({
+    id: 'frosted_sniper_burst',
+    classId: 'ranger',
+    name: 'Frosted Sniper Burst',
+    color: PALETTE.rose,
+    requires: ['frosting_nova', 'wafer_scope'],
+    description:
+      'High-crit whipped frosting shockwaves forged from Frosting Nova + Wafer Sight Lens.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Whipped Cream Shock-Ring',
+      shortTag: 'SWARM · DOUBLE RING',
+      color: PALETTE.rose,
+      description:
+        'Pulses a double pastel frosting shockwave that chills, pushes back, and crits surrounding crowds.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Double wide frosting shockwave rings that chill and crit whole packs.',
+        specialMechanics: ['double_nova', 'chill_on_hit', 'crit_surge'],
+        stats: {
+          damage: 66,
+          cooldown: 1.75,
+          count: 2,
+          area: 175,
+          pierce: 999,
+          duration: 0.65,
+          speed: 0,
+          knockback: 185,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_frosted_sniper_burst_a',
+        label: '+14% Crit Chance, +14% All Area',
+        modifiers: { critChance: 0.14, areaMult: 0.14 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Precision Glaze Pulse',
+      shortTag: 'BOSS · CRIT NOVA',
+      color: PALETTE.butter,
+      description:
+        'Focused high-crit frosting detonation deals massive boss burst with +30% armor shred.',
+      evolvedSpec: {
+        behavior: 'nova',
+        summary: 'Concentrated high-crit frosting burst shredding boss armor by 30%.',
+        specialMechanics: ['armor_shred_30', 'crit_precision'],
+        stats: {
+          damage: 118,
+          cooldown: 1.55,
+          count: 1,
+          area: 135,
+          pierce: 999,
+          duration: 0.55,
+          speed: 0,
+          knockback: 140,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_frosted_sniper_burst_b',
+        label: '+18% Crit Chance, +0.35x Crit Mult',
+        modifiers: { critChance: 0.18, critMultiplier: 0.35 },
+      },
+    },
+  }),
+
+  peppermint_claymore: buildSynergy({
+    id: 'peppermint_claymore',
+    classId: 'ranger',
+    name: 'Peppermint Claymore',
+    projectileSprite: 'bullet',
+    color: PALETTE.coral,
+    requires: ['jawbreaker_sling', 'pop_rocks_mine'],
+    description:
+      'Explosive returning jawbreaker mines forged from Jawbreaker Sling + Pop-Rocks Mine.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Pop-Rocks Sawblade',
+      shortTag: 'SWARM · BOOMERANG BLAST',
+      color: PALETTE.coral,
+      description:
+        'Hurls 4 sizzling jawbreaker discs that leave crackling pop-rocks blasts as they boomerang back.',
+      evolvedSpec: {
+        behavior: 'boomerang',
+        summary: '4 explosive returning jawbreaker discs that detonate across crowds.',
+        specialMechanics: ['explosive_boomerang', 'cluster_shrapnel'],
+        stats: {
+          damage: 64,
+          cooldown: 1.2,
+          count: 4,
+          area: 34,
+          pierce: 999,
+          duration: 1.85,
+          speed: 450,
+          knockback: 115,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_peppermint_claymore_a',
+        label: '+14% All Damage, +12% All Area',
+        modifiers: { damageMult: 0.14, areaMult: 0.12 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Crackling Bunker-Buster',
+      shortTag: 'BOSS · HEAVY BOOMER',
+      color: PALETTE.peach,
+      description:
+        '2 giant pressurized jawbreakers tear through bosses twice with +25% crit and +25% armor shred.',
+      evolvedSpec: {
+        behavior: 'boomerang',
+        summary: '2 colossal high-crit jawbreakers shredding boss armor on both passes.',
+        specialMechanics: ['armor_shred_25', 'crit_precision'],
+        stats: {
+          damage: 114,
+          cooldown: 1.12,
+          count: 2,
+          area: 28,
+          pierce: 999,
+          duration: 1.75,
+          speed: 520,
+          knockback: 130,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_peppermint_claymore_b',
+        label: '+18% All Damage, +12% Crit Chance',
+        modifiers: { damageMult: 0.18, critChance: 0.12 },
+      },
+    },
+  }),
+
+  cinnamon_snare_net: buildSynergy({
+    id: 'cinnamon_snare_net',
+    classId: 'ranger',
+    name: 'Cinnamon Snare Web',
+    color: PALETTE.mint,
+    requires: ['taffy_tether', 'cinnamon_boots'],
+    description:
+      'Hyper-fast chaining taffy nets forged from Taffy Snare Bolt + Cinnamon Stride.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Spiced Taffy Web',
+      shortTag: 'SWARM · 9-TARGET CHAIN',
+      color: PALETTE.mint,
+      description:
+        'Snaps sizzling mint-cinnamon taffy arcs across 9 enemies at once, slowing entire waves.',
+      evolvedSpec: {
+        behavior: 'chain',
+        summary: '9-target chaining cinnamon-taffy arcs that slow and shred dense packs.',
+        specialMechanics: ['mega_chain', 'chill_on_hit'],
+        stats: {
+          damage: 58,
+          cooldown: 1.05,
+          count: 9,
+          area: 250,
+          pierce: 0,
+          duration: 0.3,
+          speed: 0,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_cinnamon_snare_net_a',
+        label: '+14% Move Speed, -10% All Cooldowns',
+        modifiers: { moveSpeedMult: 0.14, cooldownReduction: 0.1 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Red-Hot Harpoon Line',
+      shortTag: 'BOSS · RAPID SNAP',
+      color: PALETTE.coralDark,
+      description:
+        'Rapidly fires focused cinnamon-taffy arcs with +25% crit and +25% boss armor shred.',
+      evolvedSpec: {
+        behavior: 'chain',
+        summary: 'High-cadence focused taffy arcs shredding boss armor with bonus crit.',
+        specialMechanics: ['armor_shred_25', 'crit_surge'],
+        stats: {
+          damage: 96,
+          cooldown: 0.85,
+          count: 4,
+          area: 220,
+          pierce: 0,
+          duration: 0.28,
+          speed: 0,
+          knockback: 45,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_cinnamon_snare_net_b',
+        label: '+14% Move Speed, +14% Crit Chance',
+        modifiers: { moveSpeedMult: 0.14, critChance: 0.14 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // KNIGHT +3 CLASS-EXCLUSIVE SWEET FUSIONS (6..8)
+  // ==========================================================================
+  tiramisu_fortress: buildSynergy({
+    id: 'tiramisu_fortress',
+    classId: 'knight',
+    name: 'Tiramisu Fortress',
+    color: PALETTE.peachDark,
+    requires: ['sponge_cake_padding', 'waffle_bulwark'],
+    description:
+      'Armored pastry bastion zones forged from Sponge Cake Padding + Waffle Bulwark.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Crispy Waffle Citadel',
+      shortTag: 'SWARM · TAUNT ZONE',
+      color: PALETTE.peachDark,
+      description:
+        'Drops 2 huge toasted waffle bastions that taunt swarms, heal inside, and crisp mobs.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: '2 wide toasted waffle bastions that heal allies and scorch approaching crowds.',
+        specialMechanics: ['ally_heal_zone', 'taunt_pulse', 'high_knockback'],
+        stats: {
+          damage: 46,
+          cooldown: 3.1,
+          count: 2,
+          area: 135,
+          pierce: 999,
+          duration: 5.5,
+          speed: 0,
+          knockback: 95,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_tiramisu_fortress_a',
+        label: '+25% Contact Resist, +50 Max HP',
+        modifiers: { contactResist: 0.25, maxHpFlat: 50 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Velvet Pastry Sanctuary',
+      shortTag: 'TEAM · HEAL & ARMOR',
+      color: PALETTE.creamDark,
+      description:
+        'Plants a fortified tiramisu pad that steadily heals the squad and boosts frontline durability.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: 'Fortified squad healing pastry zone with heavy contact protection.',
+        specialMechanics: ['ally_heal_zone', 'ally_shield_pulse', 'armor_shred_20'],
+        stats: {
+          damage: 54,
+          cooldown: 3.0,
+          count: 1,
+          area: 150,
+          pierce: 999,
+          duration: 6.2,
+          speed: 0,
+          knockback: 80,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_tiramisu_fortress_b',
+        label: '+30% Contact Resist, +10% Armor, +55 Max HP',
+        modifiers: { contactResist: 0.3, armor: 0.1, maxHpFlat: 55 },
+      },
+    },
+  }),
+
+  royal_glaze_barrage: buildSynergy({
+    id: 'royal_glaze_barrage',
+    classId: 'knight',
+    name: 'Royal Glaze Barrage',
+    projectileSprite: 'spear',
+    color: PALETTE.butterDark,
+    requires: ['caramel_lance_volley', 'nougat_gauntlets'],
+    description:
+      'Heavy seeking caramel javelins forged from Caramel Javelins + Nougat Gauntlets.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Nougat Lance Volley',
+      shortTag: 'SWARM · 7 JAVELINS',
+      color: PALETTE.butterDark,
+      description:
+        'Launches 7 seeking caramel javelins that pierce through packs with heavy knockback.',
+      evolvedSpec: {
+        behavior: 'homing',
+        summary: '7 heavy homing caramel javelins cleaving and knocking back swarms.',
+        specialMechanics: ['homing_pierce', 'high_knockback'],
+        stats: {
+          damage: 58,
+          cooldown: 1.1,
+          count: 7,
+          area: 22,
+          pierce: 3,
+          duration: 2.1,
+          speed: 450,
+          knockback: 120,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_royal_glaze_barrage_a',
+        label: '+16% All Damage, +20% Knockback',
+        modifiers: { damageMult: 0.16, knockbackMult: 0.2 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Sovereign Sugar Pilum',
+      shortTag: 'BOSS · HEAVY PIERCE',
+      color: PALETTE.peach,
+      description:
+        '4 colossal nougat-weighted javelins lock onto bosses with +25% armor shred and crisp crit.',
+      evolvedSpec: {
+        behavior: 'homing',
+        summary: '4 boss-seeking heavy caramel javelins with +25% armor shred.',
+        specialMechanics: ['boss_priority_lock', 'armor_shred_25', 'crit_surge'],
+        stats: {
+          damage: 98,
+          cooldown: 1.0,
+          count: 4,
+          area: 24,
+          pierce: 4,
+          duration: 2.1,
+          speed: 520,
+          knockback: 135,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_royal_glaze_barrage_b',
+        label: '+20% All Damage, +10% Crit Chance',
+        modifiers: { damageMult: 0.2, critChance: 0.1 },
+      },
+    },
+  }),
+
+  biscuit_battalion: buildSynergy({
+    id: 'biscuit_battalion',
+    classId: 'knight',
+    name: 'Biscuit Battalion',
+    projectileSprite: 'hammer',
+    color: PALETTE.butter,
+    requires: ['gingerbread_sentry', 'choco_bell_chime'],
+    description:
+      'Chime-ringing gingerbread sentries forged from Gingerbread Sentry + Choco-Bell Chime.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Gingerbread Guard Squad',
+      shortTag: 'SWARM · 3 SENTRIES',
+      color: PALETTE.peachDark,
+      description:
+        'Deploys 3 armored gingerbread sentries that fire cookie discs and ring chaining crowd chimes.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '3 sturdy gingerbread sentries firing rapid cookie discs with knockback chimes.',
+        specialMechanics: ['chime_chain', 'high_knockback'],
+        stats: {
+          damage: 52,
+          cooldown: 5.0,
+          count: 3,
+          area: 34,
+          pierce: 2,
+          duration: 12.0,
+          speed: 380,
+          knockback: 110,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_biscuit_battalion_a',
+        label: '+45 Max HP, +14% All Area',
+        modifiers: { maxHpFlat: 45, areaMult: 0.14 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Royal Cookie Cannon',
+      shortTag: 'BOSS · HEAVY SENTRY',
+      color: PALETTE.butter,
+      description:
+        '2 giant cocoa-bell sentries hammer bosses with armor-shredding cookie slugs.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '2 heavy gingerbread cannons shredding boss armor with cocoa shock-slugs.',
+        specialMechanics: ['armor_shred_25', 'boss_priority_lock'],
+        stats: {
+          damage: 84,
+          cooldown: 4.8,
+          count: 2,
+          area: 36,
+          pierce: 3,
+          duration: 12.5,
+          speed: 440,
+          knockback: 125,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_biscuit_battalion_b',
+        label: '+50 Max HP, +8% Armor, +12% All Damage',
+        modifiers: { maxHpFlat: 50, armor: 0.08, damageMult: 0.12 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // ALCHEMIST +3 CLASS-EXCLUSIVE SWEET FUSIONS (6..8)
+  // ==========================================================================
+  kaleidoscope_sugar_beam: buildSynergy({
+    id: 'kaleidoscope_sugar_beam',
+    classId: 'alchemist',
+    name: 'Kaleidoscope Sugar Beam',
+    color: PALETTE.rose,
+    requires: ['caramel_beam', 'sugar_glass_lens'],
+    description:
+      'Prismatic multi-ray pastel beams forged from Caramel Beam + Sugar-Glass Lens.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Prismatic Sugar Fan',
+      shortTag: 'SWARM · 5-RAY SWEEP',
+      color: PALETTE.rose,
+      description:
+        'Fires a central high-energy pastel ray plus 4 mirrored angled rays sweeping both flanks to toast wide swarms.',
+      evolvedSpec: {
+        behavior: 'beam',
+        summary:
+          'Central high-energy pastel beam + 4 mirrored sweeping flank rays that chill and toast swarms.',
+        specialMechanics: ['kaleidoscope_5_ray_sweep', 'chill_on_hit', 'double_sear_tick'],
+        stats: {
+          damage: 78,
+          cooldown: 1.58,
+          count: 5,
+          area: 30,
+          pierce: 999,
+          duration: 0.65,
+          speed: 0,
+          knockback: 70,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_kaleidoscope_sugar_beam_a',
+        label: '+16% All Area, -8% All Cooldowns',
+        modifiers: { areaMult: 0.16, cooldownReduction: 0.08 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Refracted Glaze Lance',
+      shortTag: 'BOSS · PRISM CRIT',
+      color: PALETTE.peachDark,
+      description:
+        'Central toasted sugar beam flanked by 2 tight mirrored rays with +25% crit and +25% armor shred.',
+      evolvedSpec: {
+        behavior: 'beam',
+        summary:
+          '3 converged prism sugar rays engineered to melt bosses with elevated crit and shred.',
+        specialMechanics: ['kaleidoscope_3_ray_focus', 'armor_shred_25', 'crit_surge'],
+        stats: {
+          damage: 122,
+          cooldown: 1.48,
+          count: 3,
+          area: 26,
+          pierce: 999,
+          duration: 0.62,
+          speed: 0,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_kaleidoscope_sugar_beam_b',
+        label: '+16% All Damage, +12% Crit Chance',
+        modifiers: { damageMult: 0.16, critChance: 0.12 },
+      },
+    },
+  }),
+
+  royal_jelly_swarm: buildSynergy({
+    id: 'royal_jelly_swarm',
+    classId: 'alchemist',
+    name: 'Royal Jelly Swarm',
+    projectileSprite: 'vial',
+    color: PALETTE.butter,
+    requires: ['honeycomb_drones', 'vanilla_censer'],
+    description:
+      'Homing golden nectar seekers forged from Honeycomb Seekers + Vanilla Bean Diffuser.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Golden Nectar Volley',
+      shortTag: 'SWARM · 7 SEEKERS',
+      color: PALETTE.butter,
+      description:
+        'Releases 7 homing golden honey-drops that splash slow nectar and trickle squad healing.',
+      evolvedSpec: {
+        behavior: 'homing',
+        summary: '7 homing honey-drop seekers that slow packs and gently heal the squad.',
+        specialMechanics: ['homing_heal_splash', 'chill_on_hit'],
+        stats: {
+          damage: 46,
+          cooldown: 1.05,
+          count: 7,
+          area: 22,
+          pierce: 2,
+          duration: 2.2,
+          speed: 390,
+          knockback: 50,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_royal_jelly_swarm_a',
+        label: '+2.0 HP/s Regen, +25% Pickup Radius',
+        modifiers: { hpRegen: 2.0, pickupRadiusMult: 0.25 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Vanilla Honey Balm',
+      shortTag: 'TEAM · SQUAD HEAL',
+      color: PALETTE.cream,
+      description:
+        '4 rich nectar seekers grant bursts of squad healing, regen, and +20% boss vulnerability.',
+      evolvedSpec: {
+        behavior: 'homing',
+        summary: '4 supportive honey seekers amplifying team damage and sustaining squad HP.',
+        specialMechanics: ['squad_heal_pulse', 'armor_shred_20'],
+        stats: {
+          damage: 62,
+          cooldown: 1.15,
+          count: 4,
+          area: 24,
+          pierce: 2,
+          duration: 2.3,
+          speed: 420,
+          knockback: 45,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_royal_jelly_swarm_b',
+        label: '+2.5 HP/s Regen, +20% XP Gain, +20% Pickup Radius',
+        modifiers: { hpRegen: 2.5, xpGainMult: 0.2, pickupRadiusMult: 0.2 },
+      },
+    },
+  }),
+
+  soda_fountain_coil: buildSynergy({
+    id: 'soda_fountain_coil',
+    classId: 'alchemist',
+    name: 'Soda Fountain Coil',
+    projectileSprite: 'vial',
+    color: PALETTE.mint,
+    requires: ['fizzy_soda_arc', 'gelatin_dispenser'],
+    description:
+      'Sparkling soda-arc dispensers forged from Fizzy Soda Arc + Gelatin Dispenser.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Sparkling Jelly Fountain',
+      shortTag: 'SWARM · 3 COILS',
+      color: PALETTE.mintLight,
+      description:
+        'Deploys 3 fizzy jelly dispensers that fire slowing fruit blobs and zap crowds with soda arcs.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '3 sparkling soda dispensers slowing swarms and discharging fizzy arcs.',
+        specialMechanics: ['soda_arc_chain', 'chill_on_hit'],
+        stats: {
+          damage: 44,
+          cooldown: 4.8,
+          count: 3,
+          area: 30,
+          pierce: 2,
+          duration: 12.0,
+          speed: 370,
+          knockback: 55,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_soda_fountain_coil_a',
+        label: '+15% All Area, -8% All Cooldowns',
+        modifiers: { areaMult: 0.15, cooldownReduction: 0.08 },
+      },
+    },
+    branchB: {
+      role: 'TEAM',
+      name: 'Fizz-Pop Debuff Tower',
+      shortTag: 'TEAM · +25% VULN',
+      color: PALETTE.mint,
+      description:
+        '2 pressurized soda coils rapidly apply +25% squad vulnerability to bosses and elites.',
+      evolvedSpec: {
+        behavior: 'turret',
+        summary: '2 team-support soda towers shredding boss defenses by 25%.',
+        specialMechanics: ['armor_shred_25', 'boss_priority_lock'],
+        stats: {
+          damage: 66,
+          cooldown: 4.6,
+          count: 2,
+          area: 28,
+          pierce: 3,
+          duration: 12.5,
+          speed: 420,
+          knockback: 50,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_soda_fountain_coil_b',
+        label: '-10% All Cooldowns, +14% All Area',
+        modifiers: { cooldownReduction: 0.1, areaMult: 0.14 },
+      },
+    },
+  }),
+
+  // ==========================================================================
+  // MOCHI BRAWLER +3 CLASS-EXCLUSIVE SWEET FUSIONS (6..8)
+  // ==========================================================================
   shortcake_bastion: buildSynergy({
     id: 'shortcake_bastion',
-    classId: 'any',
+    classId: 'mochi_brawler',
     name: 'Shortcake Bastion',
     projectileSprite: 'axe',
     color: PALETTE.mint,
-    requires: ['sprinkle_chakram', 'sponge_cake_padding'],
+    requires: ['sprinkle_chakram', 'mochi_glaze_wraps'],
     description:
-      'Frosted orbiting bastion discs forged from Sprinkle Chakram + Sponge Cake Padding.',
+      'Frosted orbiting chakram rings forged from Sprinkle Chakram + Mochi Hand Wraps.',
     branchA: {
       role: 'SWARM',
-      name: 'Frosted Fortress Ring',
+      name: 'Frosted Chakram Ring',
       shortTag: 'SWARM · GUARD ORBIT',
       color: PALETTE.mint,
       description:
         '6 wide frosted chakram discs orbit rapidly, knocking back swarms and pulsing cleave shockwaves.',
       evolvedSpec: {
         behavior: 'orbit',
-        summary: '6 wide orbiting frosted discs that cleave crowds and preserve contact cushion.',
+        summary: '6 wide orbiting frosted chakrams that cleave crowds and preserve contact cushion.',
         specialMechanics: ['perpetual_orbit', '360_cleave_pulse', 'high_knockback'],
         stats: {
           damage: 60,
@@ -1886,31 +2565,164 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       },
     },
     branchB: {
-      role: 'TEAM',
-      name: 'Velvet Cake Bulwark',
-      shortTag: 'TEAM · CUSHION',
-      color: PALETTE.creamDark,
+      role: 'BOSS',
+      name: 'Glazed Chakram Saw',
+      shortTag: 'BOSS · HEAVY ORBIT',
+      color: PALETTE.rose,
       description:
-        '4 fortified bastion discs periodically grant squad pastel shields and heavy contact protection.',
+        '4 high-speed glazed chakrams shred boss armor (+20%) while fortifying Brawler HP.',
       evolvedSpec: {
         behavior: 'orbit',
-        summary: '4 defensive orbiting cake discs that pulse team shields and cushion collisions.',
-        specialMechanics: ['perpetual_orbit', 'ally_shield_pulse', 'armor_shred_20'],
+        summary: '4 fast heavy chakram rings that shred boss defenses and boost brawling toughness.',
+        specialMechanics: ['perpetual_orbit', 'armor_shred_20'],
         stats: {
-          damage: 70,
-          cooldown: 1.8,
+          damage: 78,
+          cooldown: 1.75,
           count: 4,
-          area: 96,
+          area: 94,
           pierce: 999,
           duration: 3.1,
-          speed: 350,
+          speed: 370,
           knockback: 110,
         },
       },
       bonusPassive: {
         id: 'synergy_shortcake_bastion_b',
-        label: '+30% Contact Resist, +10% Armor, +45 Max HP',
-        modifiers: { contactResist: 0.3, armor: 0.1, maxHpFlat: 45 },
+        label: '+30% Contact Resist, +10% Armor, +50 Max HP',
+        modifiers: { contactResist: 0.3, armor: 0.1, maxHpFlat: 50 },
+      },
+    },
+  }),
+
+  citrus_combo_breaker: buildSynergy({
+    id: 'citrus_combo_breaker',
+    classId: 'mochi_brawler',
+    name: 'Citrus Combo Breaker',
+    projectileSprite: 'arcane',
+    color: PALETTE.butter,
+    requires: ['lychee_haymaker_wave', 'yuzu_adrenaline'],
+    description:
+      'High-crit ricocheting fruit-impact orbs forged from Lychee Bounce Orb + Yuzu Sugar Rush.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Yuzu Pinball Frenzy',
+      shortTag: 'SWARM · 8 BOUNCES',
+      color: PALETTE.rose,
+      description:
+        '4 zesty lychee-yuzu spheres ricochet 8 times through packs with rapid crits and knockback.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '4 bouncy citrus orbs pinballing 8 times across brawling crowds.',
+        specialMechanics: ['mega_ricochet', 'crit_surge'],
+        stats: {
+          damage: 56,
+          cooldown: 0.98,
+          count: 4,
+          area: 24,
+          pierce: 8,
+          duration: 2.0,
+          speed: 490,
+          knockback: 80,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_citrus_combo_breaker_a',
+        label: '+14% Crit Chance, -8% All Cooldowns',
+        modifiers: { critChance: 0.14, cooldownReduction: 0.08 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Zesty Haymaker Slug',
+      shortTag: 'BOSS · CRIT BOUNCE',
+      color: PALETTE.butter,
+      description:
+        '2 heavy citrus impact orbs slam bosses with +25% crit and +25% armor shred.',
+      evolvedSpec: {
+        behavior: 'ricochet',
+        summary: '2 high-crit citrus impact orbs shredding boss armor.',
+        specialMechanics: ['armor_shred_25', 'crit_precision'],
+        stats: {
+          damage: 98,
+          cooldown: 0.88,
+          count: 2,
+          area: 22,
+          pierce: 5,
+          duration: 1.9,
+          speed: 550,
+          knockback: 90,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_citrus_combo_breaker_b',
+        label: '+16% Crit Chance, +0.3x Crit Mult',
+        modifiers: { critChance: 0.16, critMultiplier: 0.3 },
+      },
+    },
+  }),
+
+  tropical_brawl_pit: buildSynergy({
+    id: 'tropical_brawl_pit',
+    classId: 'mochi_brawler',
+    name: 'Tropical Brawl Pit',
+    color: PALETTE.coral,
+    requires: ['taro_seismic_line', 'mango_salsa_ring'],
+    description:
+      'Sizzling mango sparring rings with chaining taro shocks forged from Taro Shock-Snap + Mango Chili Ring.',
+    branchA: {
+      role: 'SWARM',
+      name: 'Mango-Taro Arena',
+      shortTag: 'SWARM · SHOCK RING',
+      color: PALETTE.coral,
+      description:
+        'Drops 2 wide sizzling mango rings that slow mobs and zap everyone inside with taro chains.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: '2 wide spicy-sweet sparring rings pulsing taro chain shocks across crowds.',
+        specialMechanics: ['ring_chain_zap', 'slow_zone'],
+        stats: {
+          damage: 52,
+          cooldown: 2.7,
+          count: 2,
+          area: 132,
+          pierce: 999,
+          duration: 5.0,
+          speed: 0,
+          knockback: 70,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_tropical_brawl_pit_a',
+        label: '+16% All Area, +12% All Damage',
+        modifiers: { areaMult: 0.16, damageMult: 0.12 },
+      },
+    },
+    branchB: {
+      role: 'BOSS',
+      name: 'Chili-Taro Cage Match',
+      shortTag: 'BOSS · SHRED RING',
+      color: PALETTE.lavender,
+      description:
+        'Concentrated spicy sparring ring shreds boss armor (+25%) and deals rapid sizzle damage.',
+      evolvedSpec: {
+        behavior: 'zone',
+        summary: 'Focused high-DPS chili-taro ring shredding boss armor by 25%.',
+        specialMechanics: ['armor_shred_25', 'ring_chain_zap'],
+        stats: {
+          damage: 74,
+          cooldown: 2.5,
+          count: 1,
+          area: 112,
+          pierce: 999,
+          duration: 5.2,
+          speed: 0,
+          knockback: 60,
+        },
+      },
+      bonusPassive: {
+        id: 'synergy_tropical_brawl_pit_b',
+        label: '+18% All Damage, +10% Crit Chance',
+        modifiers: { damageMult: 0.18, critChance: 0.1 },
       },
     },
   }),
@@ -1940,7 +2752,7 @@ export function getSynergyDef(id: SynergyId): SynergyDef {
 }
 
 export function getSynergiesForClass(classId: ClassId): SynergyDef[] {
-  return SYNERGY_LIST.filter((s) => s.classId === classId || s.classId === 'any');
+  return SYNERGY_LIST.filter((s) => s.classId === classId);
 }
 
 /**

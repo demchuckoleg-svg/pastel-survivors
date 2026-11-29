@@ -722,7 +722,7 @@ export interface ActiveNova {
 
 export interface ActiveOrbitGroup {
   sourceId: CombatSourceId;
-  visualKind: 'orb' | 'blade' | 'flail' | 'singularity' | 'greatsword' | 'ward';
+  visualKind: 'orb' | 'blade' | 'flail' | 'singularity' | 'greatsword' | 'ward' | 'fist';
   spriteId?: ProjectileSpriteId;
   color: string;
   count: number;
@@ -748,6 +748,7 @@ export interface ActiveMeleeArc {
   angle: number;
   arcSpread: number;
   radius: number;
+  forwardOffset?: number;
   color: string;
   damage: number;
   knockback: number;
@@ -804,7 +805,7 @@ export interface ActiveChainArc {
 }
 
 export interface ActiveTurret {
-  sourceId: 'gatling_turret' | 'artillery_barrage';
+  sourceId: CombatSourceId;
   x: number;
   y: number;
   angle: number;

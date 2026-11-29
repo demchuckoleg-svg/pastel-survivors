@@ -105,7 +105,7 @@ interface VisualMeleeArc {
 interface VisualOrbit {
   ownerSlotId: number;
   sourceId: CombatSourceId;
-  visualKind: 'orb' | 'blade' | 'flail' | 'singularity' | 'greatsword' | 'ward';
+  visualKind: 'orb' | 'blade' | 'flail' | 'singularity' | 'greatsword' | 'ward' | 'fist';
   spriteId?: ProjectileSpriteId;
   color: string;
   count: number;
@@ -756,6 +756,8 @@ export class CoopVfxSystem {
           const visualKind: VisualOrbit['visualKind'] =
             ev.abilityId === 'chain_flail'
               ? 'flail'
+              : ev.abilityId === 'jam_knuckle_aura' || baseSynId === 'glazed_cyclone'
+              ? 'fist'
               : ev.abilityId === 'orbiting_blades'
               ? 'blade'
               : baseSynId === 'whirlwind_tempest'
@@ -1247,15 +1249,21 @@ export class CoopVfxSystem {
       const pScreen = toScreen(owner.x, owner.y);
       const progress = Math.min(1, arc.age / arc.maxLife);
       const alpha = Math.max(0, 1 - progress * 0.85) * op;
-      const slashScale = Math.max(2, (arc.radius * 2) / 16);
+      const isBrawler = arc.visualKind === 'knuckle' || arc.visualKind === 'uppercut';
+      const fwd = isBrawler ? 20 : 0;
+      const drawX = pScreen.x + Math.cos(arc.angle) * fwd;
+      const drawY = pScreen.y + Math.sin(arc.angle) * fwd;
+      const slashScale = isBrawler
+        ? Math.min(2.6, Math.max(1.5, (arc.radius * 0.85) / 16))
+        : Math.min(3.4, Math.max(1.8, (arc.radius * 1.05) / 16));
 
       ctx.save();
       ctx.globalAlpha = alpha * 0.65;
       drawRotatedPixelSprite(
         ctx,
         getTintedSprite(vfx.slashArc, arc.color),
-        pScreen.x,
-        pScreen.y,
+        drawX,
+        drawY,
         arc.angle,
         slashScale
       );
@@ -1263,10 +1271,10 @@ export class CoopVfxSystem {
       drawRotatedPixelSprite(
         ctx,
         vfx.slashArc,
-        pScreen.x,
-        pScreen.y,
+        drawX,
+        drawY,
         arc.angle,
-        slashScale * 0.94
+        slashScale * 0.92
       );
       ctx.restore();
     }
@@ -1282,7 +1290,7 @@ export class CoopVfxSystem {
         b.x + Math.cos(b.angle) * b.length,
         b.y + Math.sin(b.angle) * b.length
       );
-      const pulseW = Math.max(6, b.width * (0.82 + 0.22 * Math.sin(b.age * 40)));
+      const pulseW = Math.max(6, Math.min(36, b.width * (0.82 + 0.22 * Math.sin(b.age * 40))));
 
       drawPixelSegment(ctx, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW + 4, PALETTE.outline, alpha * 0.65);
       drawPixelSegment(ctx, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW, b.color, alpha * 0.88);
@@ -1294,7 +1302,7 @@ export class CoopVfxSystem {
         const ty = s1.y + (s2.y - s1.y) * tipFrac;
         ctx.save();
         ctx.globalAlpha = alpha;
-        drawRotatedPixelSprite(ctx, sprites.projectiles[b.spriteId], tx, ty, b.angle, 2.3);
+        drawRotatedPixelSprite(ctx, sprites.projectiles[b.spriteId], tx, ty, b.angle, 2.0);
         ctx.restore();
       }
     }
@@ -1305,7 +1313,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(arc.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const alpha = Math.max(0, 1 - arc.age / arc.maxLife) * op;
-      const thickness = Math.max(10, arc.lineWidth * 3.2);
+      const thickness = Math.max(8, Math.min(16, arc.lineWidth * 2.6));
 
       for (let pIdx = 0; pIdx < arc.points.length - 1; pIdx++) {
         const a = toScreen(arc.points[pIdx].x, arc.points[pIdx].y);
@@ -1337,9 +1345,10 @@ export class CoopVfxSystem {
             s.visualKind === 'meteor' || s.visualKind === 'cataclysm_meteor'
               ? (1 - progress) * 80
               : 0;
+          const areaScale = Math.max(0.65, Math.min(1.5, s.areaScale));
           const scale =
-            (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 3.0 : 2.3) *
-            s.areaScale;
+            (s.visualKind === 'cataclysm_meteor' || s.visualKind === 'divine_hammer' ? 2.4 : 2.0) *
+            areaScale;
           if (s.spriteId) {
             drawRotatedPixelSprite(
               ctx,
@@ -1359,7 +1368,7 @@ export class CoopVfxSystem {
               pos.x + k * 14 + (1 - progress) * 24,
               pos.y - dropHeight + Math.abs(k) * 9,
               Math.PI * 0.55,
-              1.6
+              1.5
             );
           }
         }
@@ -1368,7 +1377,7 @@ export class CoopVfxSystem {
           0,
           1 - (s.elapsed - s.delay) / Math.max(0.01, s.lingerTime)
         );
-        const spikeScale = Math.max(1.5, (s.radius * 0.9) / 14) * Math.min(1, lingerRatio * 2);
+        const spikeScale = Math.min(2.5, Math.max(1.3, (s.radius * 0.55) / 14)) * Math.min(1, lingerRatio * 2);
         ctx.globalAlpha = lingerRatio * op;
         drawPixelSprite(
           ctx,
@@ -1395,7 +1404,7 @@ export class CoopVfxSystem {
       const alpha = Math.max(0, Math.min(1, fade)) * op;
 
       if (proj.sourceId === 'firestorm') {
-        drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, proj.radius * 1.25, PALETTE.coral, 0.32 * op);
+        drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, Math.min(48, proj.radius * 0.95), PALETTE.coral, 0.32 * op);
         ctx.save();
         ctx.globalAlpha = alpha;
         drawRotatedPixelSprite(
@@ -1404,7 +1413,7 @@ export class CoopVfxSystem {
           pos.x,
           pos.y,
           proj.rotation,
-          Math.max(1.5, (proj.radius * 2) / 16)
+          Math.min(2.8, Math.max(1.5, (proj.radius * 1.05) / 16))
         );
         ctx.restore();
       }
@@ -1412,13 +1421,14 @@ export class CoopVfxSystem {
       ctx.save();
       ctx.globalAlpha = alpha;
       if (proj.sourceId === 'wind_blade') {
+        const sway = Math.sin(proj.age * 16) * 0.16;
         drawRotatedPixelSprite(
           ctx,
           vfx.projWindBlade,
           pos.x,
           pos.y,
-          proj.rotation,
-          Math.max(1.5, (proj.radius * 2.1) / 16)
+          sway,
+          Math.min(2.6, Math.max(1.6, (proj.radius * 0.9) / 16))
         );
       } else if (proj.spriteId) {
         drawRotatedPixelSprite(
@@ -1427,7 +1437,7 @@ export class CoopVfxSystem {
           pos.x,
           pos.y,
           proj.rotation,
-          proj.scale
+          Math.min(2.4, proj.scale)
         );
       } else {
         drawPixelSprite(
@@ -1435,7 +1445,7 @@ export class CoopVfxSystem {
           getTintedSprite(vfx.projOrbGeneric, proj.color),
           pos.x,
           pos.y,
-          Math.max(1.2, (proj.radius * 2) / 14)
+          Math.min(2.2, Math.max(1.1, (proj.radius * 1.1) / 14))
         );
       }
       ctx.restore();
@@ -1491,8 +1501,8 @@ export class CoopVfxSystem {
   }
 
   /**
-   * Layer 4: Player orbiting weapons (Arcane Orb, Orbiting Blades, Chain Flail,
-   * Protective Ward, Eclipse Singularity, Whirlwind Tempest) as 16x16 sprites.
+   * Layer 4: Player orbiting weapons (Gumball Orb, Orbiting Blades, Chain Flail,
+   * Protective Ward, Eclipse Singularity, Whirlwind Tempest, Circling Fists) as 16x16 sprites.
    */
   public renderOrbitals(
     ctx: CanvasRenderingContext2D,
@@ -1531,7 +1541,16 @@ export class CoopVfxSystem {
             pos.x,
             pos.y,
             a * 2,
-            Math.max(1.5, (orb.itemRadius * 1.6) / 16)
+            Math.min(2.1, Math.max(1.4, (orb.itemRadius * 1.2) / 16))
+          );
+        } else if (orb.visualKind === 'fist') {
+          drawRotatedPixelSprite(
+            ctx,
+            vfx.orbitalFist,
+            pos.x,
+            pos.y,
+            a + Math.PI / 2,
+            Math.min(2.0, Math.max(1.4, (orb.itemRadius * 1.15) / 16))
           );
         } else if (orb.visualKind === 'blade' || orb.visualKind === 'greatsword') {
           const isGreat = orb.visualKind === 'greatsword';
@@ -1541,20 +1560,20 @@ export class CoopVfxSystem {
             pos.x,
             pos.y,
             a + Math.PI / 2,
-            isGreat ? 2.2 : 1.7
+            isGreat ? 2.0 : 1.6
           );
         } else if (orb.visualKind === 'ward') {
-          drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, orb.itemRadius * 1.15, PALETTE.butterLight, 0.32 * op);
+          drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, Math.min(26, orb.itemRadius * 1.1), PALETTE.butterLight, 0.32 * op);
           drawPixelSprite(
             ctx,
             vfx.orbitalWard,
             pos.x,
             pos.y,
-            Math.max(1.5, (orb.itemRadius * 1.6) / 16)
+            Math.min(2.0, Math.max(1.4, (orb.itemRadius * 1.2) / 16))
           );
         } else if (orb.visualKind === 'singularity') {
-          drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, orb.itemRadius * 1.2, PALETTE.lavender, 0.35 * op);
-          drawRotatedPixelSprite(ctx, vfx.orbitalSingularity, pos.x, pos.y, a * 2, 2.4);
+          drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, Math.min(26, orb.itemRadius * 1.1), PALETTE.lavender, 0.35 * op);
+          drawRotatedPixelSprite(ctx, vfx.orbitalSingularity, pos.x, pos.y, a * 2, 2.0);
         } else if (orb.spriteId) {
           drawRotatedPixelSprite(
             ctx,
@@ -1562,7 +1581,7 @@ export class CoopVfxSystem {
             pos.x,
             pos.y,
             a * 2,
-            2.0
+            1.9
           );
         } else {
           drawPixelSprite(
@@ -1570,7 +1589,7 @@ export class CoopVfxSystem {
             getTintedSprite(vfx.projOrbGeneric, orb.color),
             pos.x,
             pos.y,
-            Math.max(1.4, (orb.itemRadius * 1.5) / 16)
+            Math.min(2.0, Math.max(1.3, (orb.itemRadius * 1.15) / 16))
           );
         }
         ctx.restore();

@@ -1250,7 +1250,7 @@ export class UIManager {
 
           <div class="hero-abilities-section">
             <div class="hero-abilities-header">
-              <span>Class & Shared Sweet Pool (8 Fusions · 3 Slots @ Lv 12/24/36)</span>
+              <span>Abilities</span>
               <span class="px-pill">${classAbilities.length} ABILITIES</span>
             </div>
             <div class="hero-abilities-grid">

@@ -122,6 +122,12 @@ export type SimEvent =
       amount: number;
     }
   | {
+      type: 'VampOrb';
+      playerId: PlayerId;
+      fromX: number;
+      fromY: number;
+    }
+  | {
       type: 'PlayerDowned';
       playerId: PlayerId;
       x: number;
