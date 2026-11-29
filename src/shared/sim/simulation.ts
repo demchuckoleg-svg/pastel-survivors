@@ -4,6 +4,7 @@ import {
   CLASSES,
   MAX_ABILITY_LEVEL,
   MAX_ACTIVE_ABILITY_SLOTS,
+  MAX_FUSION_SLOTS,
 } from '../data/classes';
 import {
   BOSS_SPAWN_INTERVAL_MIN,
@@ -43,9 +44,11 @@ import {
 import type { SimEvent } from './events';
 import {
   buildComputedStats,
+  canEvolveMoreFusions,
   generateBossArtifactChoicesForPlayer,
   generateLevelUpChoicesForPlayer,
   getAvailableSynergyEvolutionsForPlayer,
+  getUnlockedFusionSlots,
   refreshPendingChoiceBatch,
 } from './progression';
 import { createRng, type RngSource } from './rng';
@@ -452,6 +455,9 @@ export class GameSimulation {
       choices: head.choices,
       pendingQueueCount: p.pendingQueueCount,
       rerollsLeft: this.getRerollsLeftForPlayer(p.id),
+      activeFusions: p.ownedSynergies.size,
+      unlockedFusionSlots: getUnlockedFusionSlots(p.level),
+      maxFusionSlots: MAX_FUSION_SLOTS,
     };
   }
 
@@ -515,6 +521,11 @@ export class GameSimulation {
       compassHasteStacks: 0,
       compassHasteTimer: 0,
       macaronAuraTimer: 0,
+      waferAegisTimer: base.waferAegisIntervalSec ? 1.5 : 0,
+      vampHealIcdTimer: 0,
+      killHealIcdTimer: 0,
+      vampHealWindowAmount: 0,
+      vampHealWindowTimer: 0,
       alive: true,
       downed: false,
       reviveProgressSec: 0,
@@ -526,35 +537,13 @@ export class GameSimulation {
       ownedSynergyBranches: new Map<SynergyId, EvolutionBranchId>(),
       ownedArtifacts: [],
       globalPassives: [],
-      computedStats: {
-        maxHp: base.maxHp,
-        moveSpeed: base.moveSpeed,
-        pickupRadius: base.pickupRadius,
-        armor: base.armor,
-        critChance: base.critChance,
-        critMultiplier: base.critMultiplier,
-        hpRegen: base.hpRegen,
-        damageMult: 1,
-        cooldownMult: 1,
-        areaMult: 1,
-        xpGainMult: 1,
-        knockbackMult: 1,
-        projectileBonus: 0,
-        pierceBonus: 0,
-        hasRetributionAegis: false,
-        hasOverhealToShield: false,
-        hasAuraRadiusBoost: false,
-        hasPrismSugarLens: false,
-        hasWhippedMirageBell: false,
-        hasSourLemonBattery: false,
-        hasCaramelizedHourglass: false,
-        hasMarshmallowCushion: false,
-        hasStrawberryJamJar: false,
-        hasVelvetRibbonCompass: false,
-        hasDoubleScoopSundae: false,
-        hasMacaronResonanceCharm: false,
-        bonusRerolls: 0,
-      },
+      computedStats: buildComputedStats({
+        heroId,
+        globalPassives: [],
+        ownedArtifacts: [],
+        retributionBuffTimer: 0,
+        activeSlots: [],
+      }),
       masteryCount: 0,
       pendingLevelUps: 0,
       pendingChoiceQueue: [],
@@ -761,6 +750,7 @@ export class GameSimulation {
   ): boolean {
     const p = this.resolvePlayer(playerId);
     if (p.ownedSynergies.has(synergyId)) return false;
+    if (!canEvolveMoreFusions(p)) return false;
 
     const syn = getSynergyDef(synergyId);
     const branch = getEvolutionBranchDef(branchId ?? synergyId);
@@ -1541,6 +1531,10 @@ export class GameSimulation {
     if (!enemy.alive) return false;
 
     const attacker = this.resolvePlayer(opts.playerId);
+    const distSqToAttacker =
+      (enemy.x - attacker.x) * (enemy.x - attacker.x) +
+      (enemy.y - attacker.y) * (enemy.y - attacker.y);
+    const isCloseRange = distSqToAttacker <= 240 * 240;
 
     // Double-Scoop Sundae: +12% Crit Chance and +25% Crit Damage vs Bosses and Elites
     const bossEliteBonusCrit =
@@ -1548,9 +1542,15 @@ export class GameSimulation {
     const bossEliteBonusCritMult =
       attacker.computedStats.hasDoubleScoopSundae && (enemy.isBoss || enemy.isElite) ? 0.25 : 0;
 
+    // Sour Candy Core: close-range crit chance & damage bonus within 240 px
+    const closeCritBonus = isCloseRange ? attacker.computedStats.closeRangeCritBonus : 0;
+
     const critChance = Math.min(
       0.98,
-      attacker.computedStats.critChance + (opts.bonusCritChance ?? 0) + bossEliteBonusCrit
+      attacker.computedStats.critChance +
+        (opts.bonusCritChance ?? 0) +
+        bossEliteBonusCrit +
+        closeCritBonus
     );
     const isCrit = this.rng.next() < critChance;
     const critMult =
@@ -1558,17 +1558,30 @@ export class GameSimulation {
 
     let finalDamage = rawDamage * (isCrit ? critMult : 1);
 
-    // Prism Sugar Lens: +15% damage to enemies >350 px away
-    if (attacker.computedStats.hasPrismSugarLens) {
-      const distSq =
-        (enemy.x - attacker.x) * (enemy.x - attacker.x) +
-        (enemy.y - attacker.y) * (enemy.y - attacker.y);
-      if (distSq > 350 * 350) {
-        finalDamage *= 1.15;
+    // Sour Candy Core close-range damage amplification
+    if (isCloseRange && attacker.computedStats.closeRangeDamageBonus > 0) {
+      finalDamage *= 1 + attacker.computedStats.closeRangeDamageBonus;
+    }
+
+    // Class role & ability Boss / Elite multiplier (Mage CC 0.78x on bosses, Ranger Burst 1.35x on bosses/elites)
+    if (enemy.isBoss || enemy.isElite) {
+      const classBossMult = attacker.computedStats.bossDamageMult;
+      if (enemy.isBoss) {
+        finalDamage *= classBossMult;
+      } else if (classBossMult > 1) {
+        finalDamage *= classBossMult;
+      }
+      if (opts.bossDamageMult && opts.bossDamageMult !== 1) {
+        finalDamage *= opts.bossDamageMult;
       }
     }
 
-    // Acid Flask / Caustic Singularity / Boss Branch corrosive armor shred amplifies damage from ALL players
+    // Prism Sugar Lens: +15% damage to enemies >350 px away
+    if (attacker.computedStats.hasPrismSugarLens && distSqToAttacker > 350 * 350) {
+      finalDamage *= 1.15;
+    }
+
+    // Acid Glaze Flask / Caustic Singularity / Boss Branch corrosive armor shred amplifies damage from ALL players
     if (enemy.armorShredTimer > 0 && enemy.armorShredBonus > 0) {
       finalDamage *= 1 + enemy.armorShredBonus;
     }
@@ -1626,7 +1639,7 @@ export class GameSimulation {
         enemy.armorShredTimer,
         opts.armorShredDuration * debuffDurMult
       );
-      enemy.armorShredBonus = Math.max(enemy.armorShredBonus, opts.armorShredBonus ?? 0.28);
+      enemy.armorShredBonus = Math.max(enemy.armorShredBonus, opts.armorShredBonus ?? 0.25);
     }
     if (opts.tauntDuration && opts.tauntDuration > 0 && !enemy.isBoss) {
       const taunterId = opts.tauntTargetId ?? attacker.id;
@@ -1673,6 +1686,39 @@ export class GameSimulation {
       color: opts.color ?? PALETTE.cream,
       silent: opts.silent,
     });
+
+    // Mochi Brawler Berry Lifesteal (close-range damage sustain with rolling cap + ICD)
+    if (
+      attacker.alive &&
+      !attacker.downed &&
+      attacker.hp < attacker.maxHp &&
+      !opts.isSecondaryProc
+    ) {
+      const windowCap = Math.max(14, Math.round(attacker.maxHp * 0.14));
+      let vampHeal = 0;
+      if (
+        attacker.computedStats.closeRangeLifesteal > 0 &&
+        distSqToAttacker <= 230 * 230 &&
+        attacker.vampHealIcdTimer <= 0
+      ) {
+        vampHeal += Math.max(1, Math.round(dmg * attacker.computedStats.closeRangeLifesteal));
+        attacker.vampHealIcdTimer = 0.2;
+      }
+      if (opts.extraHealOnHit && opts.extraHealOnHit > 0) {
+        vampHeal += opts.extraHealOnHit;
+      }
+      if (vampHeal > 0) {
+        const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
+        const applied = Math.min(vampHeal, remainingCap);
+        if (applied > 0) {
+          attacker.vampHealWindowAmount += applied;
+          if (attacker.vampHealWindowTimer <= 0) {
+            attacker.vampHealWindowTimer = 1.0;
+          }
+          this.healPlayer(applied, attacker.id, false);
+        }
+      }
+    }
 
     // Strawberry Jam Jar: damaging bosses or killing elites spawns a Jam Droplet (4 HP, 3s ICD)
     if (
@@ -1726,6 +1772,30 @@ export class GameSimulation {
     }
 
     if (enemy.hp <= 0) {
+      // Mochi Brawler flat HP burst on kills + Caramel Uppercut extra kill heal (capped with modest ICD)
+      if (attacker.alive && !attacker.downed && attacker.hp < attacker.maxHp) {
+        const killHealBase =
+          attacker.computedStats.killHealFlat > 0 && attacker.killHealIcdTimer <= 0
+            ? attacker.computedStats.killHealFlat
+            : 0;
+        const extraKillHeal = opts.extraHealOnKill ?? 0;
+        const totalKillHeal = Math.round(killHealBase + extraKillHeal);
+        if (totalKillHeal > 0) {
+          if (killHealBase > 0) {
+            attacker.killHealIcdTimer = 0.28;
+          }
+          const windowCap = Math.max(16, Math.round(attacker.maxHp * 0.16));
+          const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
+          const applied = Math.min(totalKillHeal, remainingCap);
+          if (applied > 0) {
+            attacker.vampHealWindowAmount += applied;
+            if (attacker.vampHealWindowTimer <= 0) {
+              attacker.vampHealWindowTimer = 1.0;
+            }
+            this.healPlayer(applied, attacker.id, false);
+          }
+        }
+      }
       this.handleEnemyDeath(enemy);
       return true;
     }
@@ -1783,8 +1853,13 @@ export class GameSimulation {
     const healed = Math.round(p.hp - before);
 
     // Aether Alembic: excess healing converts into temporary pastel shield HP (up to 25% Max HP)
+    // Mochi Brawler (`noShields`) never gains shields.
     const overheal = rawNewHp - p.maxHp;
-    if (overheal > 0 && (allowOverhealShield || p.computedStats.hasOverhealToShield)) {
+    if (
+      overheal > 0 &&
+      !p.computedStats.noShields &&
+      (allowOverhealShield || p.computedStats.hasOverhealToShield)
+    ) {
       const maxShield = Math.round(p.maxHp * 0.25);
       p.shieldHp = Math.min(maxShield, p.shieldHp + overheal * 0.5);
       p.shieldTimer = Math.max(p.shieldTimer, 3.5);
@@ -1801,11 +1876,61 @@ export class GameSimulation {
     }
   };
 
-  public damagePlayer(rawDamage: number, playerId?: PlayerId): void {
+  private triggerWaferAegisShockwave(p: PlayerState): void {
+    const radius = Math.round(138 * p.computedStats.areaMult);
+    const kb = 260 * p.computedStats.knockbackMult;
+    const targets = this.spatialHash.queryRadius(p.x, p.y, radius, this.tauntQueryBuf);
+    for (let i = 0; i < targets.length; i++) {
+      const e = targets[i];
+      if (!e.alive) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.01) {
+        const resist = Math.max(0, Math.min(1, e.knockbackResist));
+        const imp = kb * (1 - resist);
+        e.kbVx += (dx / dist) * imp;
+        e.kbVy += (dy / dist) * imp;
+      }
+      if (!e.isBoss) {
+        e.tauntTimer = Math.max(e.tauntTimer, 2.2);
+        e.tauntTargetId = p.id;
+        this.syncEnemyStateFlags(e);
+      }
+    }
+    this.emit({
+      type: 'VfxRing',
+      x: p.x,
+      y: p.y,
+      color: PALETTE.babyBlue,
+      maxRadius: radius,
+      duration: 0.32,
+    });
+    this.emit({
+      type: 'VfxBurst',
+      x: p.x,
+      y: p.y,
+      color: PALETTE.cream,
+      count: 14,
+      opts: { speedMin: 80, speedMax: 195 },
+    });
+  }
+
+  public damagePlayer(
+    rawDamage: number,
+    playerId?: PlayerId,
+    opts?: { isContact?: boolean }
+  ): void {
     const p = this.resolvePlayer(playerId);
     if (!p.alive || p.downed || p.invulnTimer > 0 || this.state !== 'playing') return;
 
-    let mitigated = Math.max(1, Math.round(rawDamage * (1 - p.computedStats.armor)));
+    const contactMult = opts?.isContact ? 1 - p.computedStats.contactDamageResist : 1;
+    let mitigated = Math.max(
+      1,
+      Math.round(rawDamage * (1 - p.computedStats.armor) * contactMult) -
+        p.computedStats.flatDamageReduction
+    );
+    if (mitigated < 1) mitigated = 1;
 
     // Marshmallow Cushion: reduces single hits exceeding 25% Max HP by 35% (10s internal cooldown)
     if (
@@ -1825,11 +1950,16 @@ export class GameSimulation {
       });
     }
 
-    // Protective Ward / Aegis Lantern / Aether Alembic pastel shield absorbs damage first
-    if (p.shieldHp > 0) {
+    // Wafer Aegis / Protective Ward / Aegis Lantern / Aether Alembic pastel shield absorbs damage first
+    if (!p.computedStats.noShields && p.shieldHp > 0) {
+      const hadShield = p.shieldHp;
       const absorbed = Math.min(p.shieldHp, mitigated);
       p.shieldHp = Math.max(0, p.shieldHp - absorbed);
       mitigated -= absorbed;
+      // Knight's Wafer Aegis bursts a knockback shockwave when absorbing a hit that shatters it
+      if (hadShield > 0 && p.shieldHp <= 0 && p.computedStats.waferAegisIntervalSec > 0) {
+        this.triggerWaferAegisShockwave(p);
+      }
       if (mitigated <= 0) {
         p.invulnTimer = 0.35;
         this.emit({
@@ -2145,6 +2275,33 @@ export class GameSimulation {
       if (p.jamJarCooldownTimer > 0) {
         p.jamJarCooldownTimer = Math.max(0, p.jamJarCooldownTimer - dt);
       }
+      if (p.vampHealIcdTimer > 0) {
+        p.vampHealIcdTimer = Math.max(0, p.vampHealIcdTimer - dt);
+      }
+      if (p.killHealIcdTimer > 0) {
+        p.killHealIcdTimer = Math.max(0, p.killHealIcdTimer - dt);
+      }
+      if (p.vampHealWindowTimer > 0) {
+        p.vampHealWindowTimer = Math.max(0, p.vampHealWindowTimer - dt);
+        if (p.vampHealWindowTimer === 0) {
+          p.vampHealWindowAmount = 0;
+        }
+      }
+
+      // Knight TANK passive: periodic Wafer Aegis shield + knockback shockwave
+      if (p.computedStats.waferAegisIntervalSec > 0 && !p.computedStats.noShields) {
+        p.waferAegisTimer -= dt;
+        if (p.waferAegisTimer <= 0) {
+          p.waferAegisTimer = p.computedStats.waferAegisIntervalSec;
+          const shieldAmt = Math.min(
+            Math.round(p.maxHp * 0.35),
+            Math.round(18 + p.level * 1.6)
+          );
+          p.shieldHp = Math.max(p.shieldHp, shieldAmt);
+          p.shieldTimer = Math.max(p.shieldTimer, p.computedStats.waferAegisIntervalSec + 1.0);
+          this.triggerWaferAegisShockwave(p);
+        }
+      }
 
       let needsRecompute = false;
       if (p.retributionBuffTimer > 0) {
@@ -2180,9 +2337,11 @@ export class GameSimulation {
       }
       if (p.shieldTimer > 0) {
         p.shieldTimer = Math.max(0, p.shieldTimer - dt);
-        if (p.shieldTimer === 0) {
+        if (p.shieldTimer === 0 || p.computedStats.noShields) {
           p.shieldHp = 0;
         }
+      } else if (p.computedStats.noShields && p.shieldHp > 0) {
+        p.shieldHp = 0;
       }
       if (needsRecompute) {
         this.recomputeStats(p, false);
@@ -2265,11 +2424,10 @@ export class GameSimulation {
   /**
    * Standing inside a downed ally's revive circle accumulates progress toward
    * 10.0 cumulative seconds (does NOT reset when stepping out to dodge).
+   * Alchemist revives from a wider radius (1.65x) and faster (1.85x speed).
    * Reaching 10.0s revives the ally at 20% HP with 2.0s of invulnerability.
    */
   private updateReviveCircles(dt: number): void {
-    const reviveRadiusSq = REVIVE_CIRCLE_RADIUS * REVIVE_CIRCLE_RADIUS;
-
     // Reset transient circle flags each tick
     for (const p of this.players.values()) {
       p.stateFlags &= ~(PlayerStateFlag.REVIVING_ALLY | PlayerStateFlag.BEING_REVIVED);
@@ -2282,14 +2440,20 @@ export class GameSimulation {
       if (!downedPlayer.downed) continue;
 
       const reviversInside: PlayerId[] = [];
+      let bestAllyReviveSpeedMult = 1.0;
       for (let i = 0; i < alivePlayers.length; i++) {
         const ally = alivePlayers[i];
         if (ally.id === downedPlayer.id) continue;
+        const effectiveRadius = REVIVE_CIRCLE_RADIUS * ally.computedStats.reviveRadiusMult;
         const dx = ally.x - downedPlayer.x;
         const dy = ally.y - downedPlayer.y;
-        if (dx * dx + dy * dy <= reviveRadiusSq) {
+        if (dx * dx + dy * dy <= effectiveRadius * effectiveRadius) {
           reviversInside.push(ally.id);
           ally.stateFlags |= PlayerStateFlag.REVIVING_ALLY;
+          bestAllyReviveSpeedMult = Math.max(
+            bestAllyReviveSpeedMult,
+            ally.computedStats.reviveSpeedMult
+          );
         }
       }
 
@@ -2311,7 +2475,10 @@ export class GameSimulation {
 
       if (reviversInside.length > 0 || totemSoloRate > 0) {
         downedPlayer.stateFlags |= PlayerStateFlag.BEING_REVIVED;
-        const speedMult = reviversInside.length > 0 ? totemBoostMult : totemSoloRate;
+        const speedMult =
+          reviversInside.length > 0
+            ? bestAllyReviveSpeedMult * totemBoostMult
+            : totemSoloRate;
         downedPlayer.reviveProgressSec = Math.min(
           REVIVE_DURATION_SEC,
           downedPlayer.reviveProgressSec + dt * speedMult
@@ -2522,7 +2689,7 @@ export class GameSimulation {
             const bdy = pl.y - e.y;
             const hitDist = pl.radius + e.radius - 3;
             if (bdx * bdx + bdy * bdy <= hitDist * hitDist) {
-              this.damagePlayer(e.damage, pl.id);
+              this.damagePlayer(e.damage, pl.id, { isContact: true });
             }
           }
         }
@@ -2672,7 +2839,7 @@ export class GameSimulation {
         const cdy = pl.y - e.y;
         const hitDist = pl.radius + e.radius - 2;
         if (cdx * cdx + cdy * cdy <= hitDist * hitDist) {
-          this.damagePlayer(e.damage, pl.id);
+          this.damagePlayer(e.damage, pl.id, { isContact: true });
         }
       }
     }
@@ -3074,11 +3241,11 @@ export class GameSimulation {
         const rSq = radius * radius;
         let count = 0;
         for (const ally of this.players.values()) {
-          if (!ally.alive || ally.downed) continue;
+          if (!ally.alive || ally.downed || ally.computedStats.noShields) continue;
           const dx = ally.x - x;
           const dy = ally.y - y;
           if (dx * dx + dy * dy <= rSq) {
-            const maxShield = Math.round(ally.maxHp * 0.25);
+            const maxShield = Math.round(ally.maxHp * 0.3);
             ally.shieldHp = Math.min(maxShield, ally.shieldHp + shieldAmount);
             ally.shieldTimer = Math.max(ally.shieldTimer, durationSec);
             count++;

@@ -1,6 +1,6 @@
 import { ABILITIES } from '@shared/data/abilities';
 import { ARTIFACTS, getArtifactDef } from '@shared/data/artifacts';
-import { CLASSES } from '@shared/data/classes';
+import { CLASSES, MAX_FUSION_SLOTS } from '@shared/data/classes';
 import { BOSSES, ENEMIES, xpNeeded } from '@shared/data/enemies';
 import { PALETTE } from '@shared/data/palette';
 import { SYNERGIES, getEvolutionBranchDef } from '@shared/data/synergies';
@@ -31,6 +31,9 @@ import { tileHash } from '@shared/sim/math';
 import {
   buildComputedStats,
   ENDLESS_MASTERY_CARDS,
+  formatFusionSlotStatus,
+  getNextFusionUnlockLevel,
+  getUnlockedFusionSlots,
 } from '@shared/sim/progression';
 import {
   DEFAULT_LOCAL_PLAYER_ID,
@@ -95,6 +98,14 @@ export type {
 
 export type SessionMode = 'solo' | 'coop';
 
+export interface FusionProgressInfo {
+  active: number;
+  unlocked: number;
+  max: number;
+  nextLevel: number | null;
+  label: string;
+}
+
 export interface CoopUpgradeState {
   batchId: number;
   source: PendingChoiceSource;
@@ -117,6 +128,7 @@ interface CoopLocalProgression {
   activeSlots: ActiveAbilitySlot[];
   consumedAbilities: Set<AbilityId>;
   ownedSynergies: Set<SynergyId>;
+  syncedActiveFusions: number;
   ownedArtifacts: ArtifactId[];
   globalPassives: GlobalPassiveEntry[];
   computedStats: ComputedPlayerStats;
@@ -241,22 +253,25 @@ function getEnemyAccentColor(type: WireEnemyTypeName): string {
 
 function createInitialCoopProgression(heroId: HeroId): CoopLocalProgression {
   const cls = CLASSES[heroId];
+  const initialSlots: ActiveAbilitySlot[] = [
+    {
+      kind: 'ability',
+      id: cls.startingAbilityId,
+      level: 1,
+      cooldownTimer: 0,
+    },
+  ];
   const prog: CoopLocalProgression = {
     heroId,
-    activeSlots: [
-      {
-        kind: 'ability',
-        id: cls.startingAbilityId,
-        level: 1,
-        cooldownTimer: 0,
-      },
-    ],
+    activeSlots: initialSlots,
     consumedAbilities: new Set<AbilityId>(),
     ownedSynergies: new Set<SynergyId>(),
+    syncedActiveFusions: 0,
     ownedArtifacts: [],
     globalPassives: [],
     computedStats: buildComputedStats({
       heroId,
+      activeSlots: initialSlots,
       globalPassives: [],
       ownedArtifacts: [],
       retributionBuffTimer: 0,
@@ -580,6 +595,22 @@ export class GameEngine {
       return this.getCoopLocalPlayer()?.level ?? 1;
     }
     return this.player.level;
+  }
+
+  public getFusionProgress(): FusionProgressInfo {
+    const level = this.getLocalLevel();
+    const active =
+      this.sessionMode === 'coop'
+        ? Math.max(this.coopProgression.ownedSynergies.size, this.coopProgression.syncedActiveFusions)
+        : this.player.ownedSynergies.size;
+    const clampedActive = Math.min(MAX_FUSION_SLOTS, Math.max(0, active));
+    return {
+      active: clampedActive,
+      unlocked: getUnlockedFusionSlots(level),
+      max: MAX_FUSION_SLOTS,
+      nextLevel: getNextFusionUnlockLevel(level, clampedActive),
+      label: formatFusionSlotStatus(level, clampedActive),
+    };
   }
 
   public getLocalXp(): { xp: number; xpToNext: number } {
@@ -997,7 +1028,13 @@ export class GameEngine {
       this.sessionMode = 'coop';
       this.setState('playing');
     }
+    if (typeof msg.activeFusions === 'number') {
+      this.coopProgression.syncedActiveFusions = msg.activeFusions;
+    }
     if (msg.personalUpgrade) {
+      if (typeof msg.personalUpgrade.activeFusions === 'number') {
+        this.coopProgression.syncedActiveFusions = msg.personalUpgrade.activeFusions;
+      }
       this.coopPendingUpgrade = {
         batchId: msg.personalUpgrade.batchId,
         source: msg.personalUpgrade.source,
@@ -1282,6 +1319,9 @@ export class GameEngine {
         this.spawnFloatingText(lp.x, lp.y - 34, 'BOSS CHEST!', PALETTE.butter, true);
       }
     }
+    if (typeof msg.activeFusions === 'number') {
+      this.coopProgression.syncedActiveFusions = msg.activeFusions;
+    }
     this.coopPendingUpgrade = {
       batchId: msg.batchId,
       source: msg.source,
@@ -1303,6 +1343,10 @@ export class GameEngine {
 
     const prog = this.coopProgression;
     const lp = this.getCoopLocalPlayer();
+
+    if (typeof msg.activeFusions === 'number') {
+      prog.syncedActiveFusions = msg.activeFusions;
+    }
 
     if (msg.kind === 'ability' && msg.abilityId) {
       const ab = ABILITIES[msg.abilityId];
@@ -1356,6 +1400,7 @@ export class GameEngine {
         cooldownTimer: 0,
       });
       prog.ownedSynergies.add(syn.id);
+      prog.syncedActiveFusions = Math.max(prog.syncedActiveFusions, prog.ownedSynergies.size);
       prog.globalPassives.push({
         id: branch.bonusPassive.id,
         sourceType: 'synergy',
@@ -1409,6 +1454,7 @@ export class GameEngine {
 
     prog.computedStats = buildComputedStats({
       heroId: prog.heroId,
+      activeSlots: prog.activeSlots,
       globalPassives: prog.globalPassives,
       ownedArtifacts: prog.ownedArtifacts,
       retributionBuffTimer: 0,
@@ -2789,14 +2835,17 @@ export class GameEngine {
         const progress = Math.max(0, Math.min(1, p.revivePct / 100));
         const sx = screen.x;
         const sy = screen.y;
+        const localHeroDef = CLASSES[this.getLocalHeroId()];
+        const displayReviveRadius =
+          REVIVE_CIRCLE_RADIUS * (localHeroDef.baseStats.reviveRadiusMult ?? 1);
 
-        // Pixel revive standing zone circle
+        // Pixel revive standing zone circle (wider for Alchemist Support role)
         drawTintedPixelRing(
           ctx,
           vfx.zoneFill,
           sx,
           sy,
-          REVIVE_CIRCLE_RADIUS,
+          displayReviveRadius,
           isBeingRevived ? PALETTE.mint : PALETTE.coral,
           isBeingRevived ? 0.24 + pulse * 0.1 : 0.14 + pulse * 0.08
         );
@@ -2805,7 +2854,7 @@ export class GameEngine {
           vfx.zoneRingDashed,
           sx,
           sy,
-          REVIVE_CIRCLE_RADIUS,
+          displayReviveRadius,
           isBeingRevived ? PALETTE.mintDark : PALETTE.coral,
           0.88,
           this.coopVisualTimeSec * 0.6

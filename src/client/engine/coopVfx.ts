@@ -69,6 +69,7 @@ interface VisualBeam {
   x: number;
   y: number;
   angle: number;
+  sweepSpeed?: number;
   length: number;
   width: number;
   color: string;
@@ -92,7 +93,7 @@ interface VisualNova {
 
 interface VisualMeleeArc {
   ownerSlotId: number;
-  visualKind: 'greatsword' | 'shield';
+  visualKind: 'greatsword' | 'shield' | 'knuckle' | 'uppercut';
   angle: number;
   arcSpread: number;
   radius: number;
@@ -605,30 +606,84 @@ export class CoopVfxSystem {
         break;
       }
 
+      case 'passive': {
+        break;
+      }
+
       case 'beam': {
+        if (baseSynId === 'kaleidoscope_sugar_beam') {
+          const isBossFork = branch?.branch === 'B';
+          const beamLength = 900;
+          const width = Math.max(16, Math.min(34, (stats?.area ?? 28) * 0.8));
+          const pastelPalette = [
+            PALETTE.rose,
+            PALETTE.babyBlue,
+            PALETTE.butter,
+            PALETTE.mint,
+            PALETTE.lavender,
+          ];
+          this.beams.push({
+            ownerSlotId,
+            x: originX,
+            y: originY,
+            angle: aimAngle,
+            sweepSpeed: 0,
+            length: beamLength,
+            width: width * 1.15,
+            color: isBossFork ? PALETTE.peachDark : PALETTE.rose,
+            coreColor: PALETTE.white,
+            age: 0,
+            maxLife: 0.56,
+          });
+          const flankOffsets = isBossFork ? [0.15] : [0.24, 0.52];
+          for (let k = 0; k < flankOffsets.length; k++) {
+            const offset = flankOffsets[k];
+            const sweepMag = isBossFork ? -0.14 : 0.36 + k * 0.18;
+            for (const dir of [-1, 1] as const) {
+              const colorIdx = (k * 2 + (dir > 0 ? 1 : 2)) % pastelPalette.length;
+              this.beams.push({
+                ownerSlotId,
+                x: originX,
+                y: originY,
+                angle: aimAngle + dir * offset,
+                sweepSpeed: dir * sweepMag,
+                length: beamLength * 0.92,
+                width: width * 0.8,
+                color: pastelPalette[colorIdx],
+                coreColor: PALETTE.white,
+                age: 0,
+                maxLife: 0.56,
+              });
+            }
+          }
+          break;
+        }
         const isSpear = ev.abilityId === 'spear_thrust';
-        const beamCount = isSpear ? Math.min(2, stats?.count ?? 1) : Math.min(3, stats?.count ?? 1);
+        const isPalm = ev.abilityId === 'matcha_palm';
+        const beamCount = isSpear || isPalm ? Math.min(2, stats?.count ?? 1) : Math.min(3, stats?.count ?? 1);
         const width = Math.max(12, Math.min(34, (stats?.area ?? 20) * 0.7));
         const length = isSpear
           ? 165
+          : isPalm
+          ? 240
           : baseSynId === 'starlight_railgun'
-          ? 1689
+          ? 930
           : baseSynId === 'tempest_lance'
-          ? 1542
+          ? 920
           : ev.abilityId === 'piercing_rail_bow'
-          ? 1395
-          : 1248;
+          ? 910
+          : 860;
         const spreadStep =
           ev.abilityId === 'piercing_rail_bow'
-            ? 0.14
-            : ev.abilityId === 'starlight_railgun'
+            ? 0.09
+            : baseSynId === 'starlight_railgun'
             ? 0.13
             : 0.24;
         for (let i = 0; i < beamCount; i++) {
           const offset =
             beamCount === 1
               ? 0
-              : beamCount === 2 && ev.abilityId === 'plasma_beam'
+              : beamCount === 2 && (ev.abilityId === 'plasma_beam' || ev.abilityId === 'caramel_beam')
               ? i === 0
                 ? -0.18
                 : 0.18
@@ -644,7 +699,7 @@ export class CoopVfxSystem {
             coreColor: PALETTE.white,
             spriteId: isSpear ? 'spear' : undefined,
             age: 0,
-            maxLife: 0.28,
+            maxLife: 0.3,
           });
         }
         break;
@@ -667,12 +722,22 @@ export class CoopVfxSystem {
       }
 
       case 'melee_arc': {
+        const isKnuckle = ev.abilityId === 'whipped_knuckles' || baseSynId === 'mochi_haymaker';
+        const isUppercut =
+          ev.abilityId === 'caramel_uppercut' ||
+          (baseSynId === 'mochi_haymaker' && branch?.branch === 'B');
         this.meleeArcs.push({
           ownerSlotId,
-          visualKind: ev.abilityId === 'shield_bash' ? 'shield' : 'greatsword',
+          visualKind: isUppercut
+            ? 'uppercut'
+            : isKnuckle
+            ? 'knuckle'
+            : ev.abilityId === 'shield_bash'
+            ? 'shield'
+            : 'greatsword',
           angle: aimAngle,
-          arcSpread: ev.abilityId === 'shield_bash' ? 1.85 : 2.15,
-          radius: Math.max(66, Math.min(125, stats?.area ?? 82)),
+          arcSpread: ev.abilityId === 'shield_bash' ? 2.25 : 2.55,
+          radius: Math.max(72, Math.min(130, stats?.area ?? 86)),
           color,
           age: 0,
           maxLife: 0.24,
@@ -693,11 +758,11 @@ export class CoopVfxSystem {
               ? 'flail'
               : ev.abilityId === 'orbiting_blades'
               ? 'blade'
-              : ev.abilityId === 'whirlwind_tempest'
+              : baseSynId === 'whirlwind_tempest'
               ? 'greatsword'
-              : ev.abilityId === 'eclipse_singularity'
+              : baseSynId === 'eclipse_singularity'
               ? 'singularity'
-              : ev.abilityId === 'protective_ward'
+              : ev.abilityId === 'protective_ward' || baseSynId === 'shortcake_bastion'
               ? 'ward'
               : 'orb';
           this.orbits.push({
@@ -706,7 +771,7 @@ export class CoopVfxSystem {
             visualKind,
             spriteId,
             color,
-            count: Math.min(5, Math.max(2, stats?.count ?? 2)),
+            count: Math.min(6, Math.max(2, stats?.count ?? 2)),
             orbitRadius: Math.max(62, Math.min(115, stats?.area ?? 78)),
             itemRadius: ev.isSynergy ? 17 : 13,
             angularSpeed: visualKind === 'flail' ? 4.2 : 3.4,
@@ -928,9 +993,19 @@ export class CoopVfxSystem {
 
     // 2. Beams
     for (let i = this.beams.length - 1; i >= 0; i--) {
-      this.beams[i].age += dt;
-      if (this.beams[i].age >= this.beams[i].maxLife) {
+      const b = this.beams[i];
+      b.age += dt;
+      if (b.age >= b.maxLife) {
         this.beams.splice(i, 1);
+        continue;
+      }
+      const owner = playerBySlot.get(b.ownerSlotId);
+      if (owner) {
+        b.x = owner.x;
+        b.y = owner.y;
+      }
+      if (b.sweepSpeed) {
+        b.angle += b.sweepSpeed * dt;
       }
     }
 

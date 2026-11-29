@@ -44,7 +44,7 @@ export interface SaveData {
 
 const STORAGE_KEY = 'pastel_survivors_save_v1';
 const SAVE_VERSION = 1;
-const HERO_IDS: readonly HeroId[] = ['mage', 'ranger', 'knight', 'alchemist'];
+const HERO_IDS: readonly HeroId[] = ['mage', 'ranger', 'knight', 'alchemist', 'mochi_brawler'];
 
 function createEmptyRecord(): BestRunRecord {
   return {
@@ -72,6 +72,7 @@ function createDefaultSaveData(): SaveData {
       ranger: createEmptyRecord(),
       knight: createEmptyRecord(),
       alchemist: createEmptyRecord(),
+      mochi_brawler: createEmptyRecord(),
     },
   };
 }
@@ -194,6 +195,7 @@ export function getAllBestRuns(): Record<HeroId, BestRunRecord> {
     ranger: { ...data.bestRuns.ranger },
     knight: { ...data.bestRuns.knight },
     alchemist: { ...data.bestRuns.alchemist },
+    mochi_brawler: { ...data.bestRuns.mochi_brawler },
   };
 }
 

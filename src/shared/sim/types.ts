@@ -94,16 +94,27 @@ export interface ComputedPlayerStats {
   moveSpeed: number;
   pickupRadius: number;
   armor: number;
+  contactDamageResist: number;
+  flatDamageReduction: number;
   critChance: number;
   critMultiplier: number;
   hpRegen: number;
   damageMult: number;
+  bossDamageMult: number;
   cooldownMult: number;
   areaMult: number;
   xpGainMult: number;
   knockbackMult: number;
   projectileBonus: number;
   pierceBonus: number;
+  reviveSpeedMult: number;
+  reviveRadiusMult: number;
+  waferAegisIntervalSec: number;
+  noShields: boolean;
+  closeRangeLifesteal: number;
+  killHealFlat: number;
+  closeRangeCritBonus: number;
+  closeRangeDamageBonus: number;
   hasRetributionAegis: boolean;
   hasOverhealToShield: boolean;
   hasAuraRadiusBoost: boolean;
@@ -199,6 +210,11 @@ export interface PlayerState {
   compassHasteStacks: number;
   compassHasteTimer: number;
   macaronAuraTimer: number;
+  waferAegisTimer: number;
+  vampHealIcdTimer: number;
+  killHealIcdTimer: number;
+  vampHealWindowAmount: number;
+  vampHealWindowTimer: number;
   alive: boolean;
 
   // Co-op downed / revive & status flags
@@ -309,6 +325,9 @@ export interface DamageOptions {
   color?: string;
   bonusCritChance?: number;
   bonusCritMult?: number;
+  bossDamageMult?: number;
+  extraHealOnHit?: number;
+  extraHealOnKill?: number;
   chillDuration?: number;
   chillFactor?: number;
   freezeDuration?: number;
@@ -432,6 +451,9 @@ export interface PersonalUpgradePayload {
   choices: LevelUpChoice[];
   pendingQueueCount: number;
   rerollsLeft?: number;
+  activeFusions?: number;
+  unlockedFusionSlots?: number;
+  maxFusionSlots?: number;
 }
 
 export type UpgradeChoiceIndex = 0 | 1 | 2;
@@ -610,6 +632,12 @@ export interface ActiveProjectile {
   splinterOnBounce?: boolean;
   retargetOnPierce?: boolean;
   bonusCritChance?: number;
+  bonusCritMult?: number;
+  bossDamageMult?: number;
+  originX?: number;
+  originY?: number;
+  distanceTraveled?: number;
+  maxRange?: number;
   turnRate?: number;
   tetherToPlayer?: boolean;
   leaveTrail?: boolean;
@@ -636,6 +664,8 @@ export interface ActiveBeam {
   x: number;
   y: number;
   angle: number;
+  /** Optional angular sweep rate (rad/s) for Kaleidoscope Sugar Beam mirrored flank rays. */
+  sweepSpeed?: number;
   length: number;
   width: number;
   color: string;
@@ -651,6 +681,11 @@ export interface ActiveBeam {
   chainArcRange?: number;
   bonusCritChance?: number;
   bonusCritMult?: number;
+  bossDamageMult?: number;
+  armorShredDuration?: number;
+  armorShredBonus?: number;
+  chillDuration?: number;
+  chillFactor?: number;
   afterglowAt?: number;
   afterglowDone: boolean;
 }
@@ -676,6 +711,8 @@ export interface ActiveNova {
   burnDps?: number;
   burnDuration?: number;
   burnColor?: string;
+  armorShredDuration?: number;
+  armorShredBonus?: number;
   shatterBonus?: boolean;
   followPlayer: boolean;
   lifestealOnMultiKill?: boolean;
@@ -706,8 +743,8 @@ export interface ActiveOrbitGroup {
 }
 
 export interface ActiveMeleeArc {
-  sourceId: AbilityId;
-  visualKind: 'greatsword' | 'shield';
+  sourceId: CombatSourceId;
+  visualKind: 'greatsword' | 'shield' | 'knuckle' | 'uppercut';
   angle: number;
   arcSpread: number;
   radius: number;
@@ -718,6 +755,12 @@ export interface ActiveMeleeArc {
   maxLife: number;
   hitIds: Set<number>;
   tauntDuration?: number;
+  pullStrength?: number;
+  healOnHit?: number;
+  healOnKill?: number;
+  bonusCritChance?: number;
+  armorShredDuration?: number;
+  armorShredBonus?: number;
 }
 
 export interface ActiveStrikeOrRain {
@@ -744,6 +787,9 @@ export interface ActiveStrikeOrRain {
   radialEarthSpikes?: boolean;
   seismicAftershock?: boolean;
   lifestealOnMultiKill?: boolean;
+  armorShredDuration?: number;
+  armorShredBonus?: number;
+  bonusCritChance?: number;
   screenShake?: number;
   /** Visual-only: caster's `area` stat multiplier, used to scale falling meteor sprites. */
   areaScale?: number;
@@ -800,7 +846,8 @@ export interface ActiveZone {
     | 'acid_pool'
     | 'gravity_vortex'
     | 'sanctuary_choir'
-    | 'caustic_singularity';
+    | 'caustic_singularity'
+    | 'syrup_ring';
   x: number;
   y: number;
   radius: number;
@@ -816,6 +863,8 @@ export interface ActiveZone {
   grantHasteSec?: number;
   armorShredBonus?: number;
   armorShredDuration?: number;
+  chillDuration?: number;
+  chillFactor?: number;
   pullStrength?: number;
   burnDps?: number;
   burnDuration?: number;

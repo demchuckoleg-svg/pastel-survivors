@@ -646,6 +646,145 @@ const ALCHEMIST_FLASK_ATTACK: ReadonlyArray<PixelOverlay> = [
   [26, 17, 'k'], [27, 17, 'k'], [28, 17, 'k'],
 ];
 
+// ============================================================================
+// 5. MOCHI BRAWLER (Strawberry-mochi hood, berry headband, sleeveless gi, whipped gauntlets)
+// ============================================================================
+
+const MOCHI_BRAWLER_IDLE_HALF = [
+  '................',
+  '................',
+  '..........kkkkkk',
+  '........kkooowwo',
+  '.......kooowoooo',
+  '......koorrrrrrr',
+  '......korRRryyRR',
+  '......koorrrrrrr',
+  '......kooccccccc',
+  '......koccwccccc',
+  '......kocckkcccc',
+  '......kocckwcccc',
+  '......kooorccccc',
+  '.......koccccccc',
+  '........kkcccccc',
+  '......kkookrrrrr',
+  '.....koooookrRRr',
+  '....kocccookrrrk',
+  '....kcwwcookrrrk',
+  '....kcwwcookrrrr',
+  '....kccccooOyyyy',
+  '.....kccCooOrrrr',
+  '......kkOooOrrRR',
+  '.......kOooOrrRR',
+  '.......kOOOkrrk.',
+  '........kOOOk...',
+  '........kOOOk...',
+  '.......kRRRRk...',
+  '.......kkkkkk...',
+  '................',
+  '................',
+  '................',
+];
+
+const MOCHI_BRAWLER_WALK_BODY_HALF = [
+  '................',
+  '................',
+  '................',
+  '..........kkkkkk',
+  '........kkooowwo',
+  '.......kooowoooo',
+  '......koorrrrrrr',
+  '......korRRryyRR',
+  '......koorrrrrrr',
+  '......kooccccccc',
+  '......koccwccccc',
+  '......kocckkcccc',
+  '......kocckwcccc',
+  '......kooorccccc',
+  '.......koccccccc',
+  '........kkcccccc',
+  '......kkookrrrrr',
+  '.....koooookrRRr',
+  '....kocccookrrrk',
+  '....kcwwcookrrrk',
+  '....kcwwcookrrrr',
+  '....kccccooOyyyy',
+  '.....kccCooOrrrr',
+  '......kkOooOrrRR',
+  '.......kOooOrrRR',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const MOCHI_BRAWLER_FRONT_LEG = [
+  'kOOOk',
+  'kOORk',
+  'kRRRk',
+  'kRRRk',
+  'kkkkk',
+];
+const MOCHI_BRAWLER_BACK_LEG = [
+  'kRRk',
+  'kkkk',
+];
+
+const MOCHI_BRAWLER_STRIDE_LEFT = buildStrideOverlays({
+  side: 'left',
+  yStart: 25,
+  yEnd: 29,
+  frontLegRows: MOCHI_BRAWLER_FRONT_LEG,
+  backLegRows: MOCHI_BRAWLER_BACK_LEG,
+  leftCol: 9,
+  rightCol: 18,
+});
+
+const MOCHI_BRAWLER_STRIDE_RIGHT = buildStrideOverlays({
+  side: 'right',
+  yStart: 25,
+  yEnd: 29,
+  frontLegRows: MOCHI_BRAWLER_FRONT_LEG,
+  backLegRows: MOCHI_BRAWLER_BACK_LEG,
+  leftCol: 9,
+  rightCol: 18,
+});
+
+// Trailing berry headband ribbon + oversized whipped-cream boxing gauntlets
+const MOCHI_BRAWLER_FISTS_IDLE: ReadonlyArray<PixelOverlay> = [
+  // Headband fluttering tails on left
+  [3, 6, 'k'], [4, 6, 'r'], [5, 6, 'r'],
+  [2, 7, 'k'], [3, 7, 'r'], [4, 7, 'R'], [5, 7, 'k'],
+  [3, 8, 'k'], [4, 8, 'k'],
+  // Right raised whipped-cream knuckle glove
+  [25, 16, 'k'], [26, 16, 'k'], [27, 16, 'k'], [28, 16, 'k'],
+  [24, 17, 'k'], [25, 17, 'w'], [26, 17, 'w'], [27, 17, 'c'], [28, 17, 'o'], [29, 17, 'k'],
+  [24, 18, 'k'], [25, 18, 'w'], [26, 18, 'c'], [27, 18, 'c'], [28, 18, 'o'], [29, 18, 'k'],
+  [24, 19, 'k'], [25, 19, 'c'], [26, 19, 'c'], [27, 19, 'C'], [28, 19, 'O'], [29, 19, 'k'],
+  [25, 20, 'k'], [26, 20, 'r'], [27, 20, 'r'], [28, 20, 'k'],
+  [26, 21, 'k'], [27, 21, 'k'],
+];
+
+const MOCHI_BRAWLER_FISTS_WALK: ReadonlyArray<PixelOverlay> =
+  MOCHI_BRAWLER_FISTS_IDLE.map(([x, y, ch]) => [x, Math.min(31, y + 1), ch]);
+
+const MOCHI_BRAWLER_FISTS_ATTACK: ReadonlyArray<PixelOverlay> = [
+  // Headband tails whipped back
+  [2, 5, 'k'], [3, 5, 'r'], [4, 5, 'r'], [5, 5, 'r'],
+  [1, 6, 'k'], [2, 6, 'r'], [3, 6, 'R'], [4, 6, 'R'], [5, 6, 'k'],
+  // Extended forward whipped-cream haymaker punch + berry shock sparks
+  [24, 15, 'k'], [25, 15, 'k'], [26, 15, 'k'], [27, 15, 'k'], [28, 15, 'k'], [29, 15, 'k'],
+  [23, 16, 'k'], [24, 16, 'r'], [25, 16, 'w'], [26, 16, 'w'], [27, 16, 'w'], [28, 16, 'c'], [29, 16, 'o'], [30, 16, 'k'],
+  [23, 17, 'k'], [24, 17, 'r'], [25, 17, 'w'], [26, 17, 'w'], [27, 17, 'c'], [28, 17, 'c'], [29, 17, 'o'], [30, 17, 'k'],
+  [23, 18, 'k'], [24, 18, 'R'], [25, 18, 'c'], [26, 18, 'c'], [27, 18, 'C'], [28, 18, 'O'], [29, 18, 'O'], [30, 18, 'k'],
+  [24, 19, 'k'], [25, 19, 'k'], [26, 19, 'k'], [27, 19, 'k'], [28, 19, 'k'], [29, 19, 'k'],
+  // Crescent punch impact sparks
+  [31, 14, 'w'], [31, 16, 'o'], [31, 18, 'o'], [31, 20, 'w'],
+  [30, 13, 'o'], [30, 21, 'o'],
+];
+
 export function bakeHeroes32(): Record<HeroId, HeroSpriteFrames> {
   return {
     mage: [
@@ -671,6 +810,18 @@ export function bakeHeroes32(): Record<HeroId, HeroSpriteFrames> {
       bakeMirrored(ALCHEMIST_WALK_BODY_HALF, 16, undefined, [...ALCHEMIST_STRIDE_LEFT, ...ALCHEMIST_FLASK_WALK]),
       bakeMirrored(ALCHEMIST_WALK_BODY_HALF, 16, undefined, [...ALCHEMIST_STRIDE_RIGHT, ...ALCHEMIST_FLASK_WALK]),
       bakeMirrored(ALCHEMIST_IDLE_HALF, 16, undefined, ALCHEMIST_FLASK_ATTACK),
+    ],
+    mochi_brawler: [
+      bakeMirrored(MOCHI_BRAWLER_IDLE_HALF, 16, undefined, MOCHI_BRAWLER_FISTS_IDLE),
+      bakeMirrored(MOCHI_BRAWLER_WALK_BODY_HALF, 16, undefined, [
+        ...MOCHI_BRAWLER_STRIDE_LEFT,
+        ...MOCHI_BRAWLER_FISTS_WALK,
+      ]),
+      bakeMirrored(MOCHI_BRAWLER_WALK_BODY_HALF, 16, undefined, [
+        ...MOCHI_BRAWLER_STRIDE_RIGHT,
+        ...MOCHI_BRAWLER_FISTS_WALK,
+      ]),
+      bakeMirrored(MOCHI_BRAWLER_IDLE_HALF, 16, undefined, MOCHI_BRAWLER_FISTS_ATTACK),
     ],
   };
 }

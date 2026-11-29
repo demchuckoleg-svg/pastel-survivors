@@ -24,8 +24,10 @@ import {
   type WirePlayerState,
   type WireSnapshot,
 } from '../shared/protocol';
+import { MAX_FUSION_SLOTS } from '../shared/data/classes';
 import type { HeroId } from '../shared/data/types';
 import type { SimEvent } from '../shared/sim/events';
+import { getUnlockedFusionSlots } from '../shared/sim/progression';
 import { GameSimulation, type PlayerInitConfig } from '../shared/sim/simulation';
 import {
   EnemyStateFlag,
@@ -455,6 +457,7 @@ export class GameRoom {
     const roomState = this.getRoomStatePayload();
     const personalUpgrade =
       this.status === 'playing' ? this.sim.getPersonalUpgradePayload(session.playerId) : null;
+    const simPlayer = this.status === 'playing' ? this.sim.getPlayer(session.playerId) : undefined;
 
     this.sendJson(newWs, {
       type: 'RECONNECTED',
@@ -465,6 +468,9 @@ export class GameRoom {
       isHost: session.playerId === this.hostPlayerId,
       roomState,
       personalUpgrade,
+      activeFusions: simPlayer ? simPlayer.ownedSynergies.size : 0,
+      unlockedFusionSlots: simPlayer ? getUnlockedFusionSlots(simPlayer.level) : 0,
+      maxFusionSlots: MAX_FUSION_SLOTS,
     });
 
     this.broadcastJson(
@@ -595,6 +601,10 @@ export class GameRoom {
     const events = this.sim.pickUpgrade(playerId, choiceIndex);
     this.touch();
 
+    const simP = this.sim.getPlayer(playerId);
+    const activeFusions = simP ? simP.ownedSynergies.size : 0;
+    const unlockedFusionSlots = simP ? getUnlockedFusionSlots(simP.level) : 0;
+
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       if (ev.type === 'UpgradePicked') {
@@ -613,6 +623,9 @@ export class GameRoom {
           artifactId: ev.choice.artifactId,
           nextLevel: ev.choice.nextLevel,
           remainingQueueCount: ev.remainingQueueCount,
+          activeFusions,
+          unlockedFusionSlots,
+          maxFusionSlots: MAX_FUSION_SLOTS,
         });
       }
     }
@@ -632,6 +645,9 @@ export class GameRoom {
           choices: nextPayload.choices,
           pendingQueueCount: nextPayload.pendingQueueCount,
           rerollsLeft: nextPayload.rerollsLeft,
+          activeFusions: nextPayload.activeFusions,
+          unlockedFusionSlots: nextPayload.unlockedFusionSlots,
+          maxFusionSlots: nextPayload.maxFusionSlots,
         });
       }
     } else {
@@ -663,6 +679,9 @@ export class GameRoom {
         choices: payload.choices,
         pendingQueueCount: payload.pendingQueueCount,
         rerollsLeft: payload.rerollsLeft,
+        activeFusions: payload.activeFusions,
+        unlockedFusionSlots: payload.unlockedFusionSlots,
+        maxFusionSlots: payload.maxFusionSlots,
       });
     }
   }
@@ -1153,6 +1172,9 @@ export class GameRoom {
             choices: payload.choices,
             pendingQueueCount: payload.pendingQueueCount,
             rerollsLeft: payload.rerollsLeft,
+            activeFusions: payload.activeFusions,
+            unlockedFusionSlots: payload.unlockedFusionSlots,
+            maxFusionSlots: payload.maxFusionSlots,
           });
         }
       }

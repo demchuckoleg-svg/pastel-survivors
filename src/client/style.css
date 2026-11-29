@@ -3271,6 +3271,10 @@ canvas.pixel-art {
   background: var(--mint);
 }
 
+.hero-role-badge.role-vamp {
+  background: #f49bb4;
+}
+
 /* Branching Evolution Preview (Branch A & Branch B) */
 .syn-branches-grid {
   display: grid;
@@ -3489,3 +3493,141 @@ canvas.pixel-art {
     white-space: normal;
   }
 }
+
+/* ==========================================================================
+   3-SLOT FUSION PROGRESSION HUD & 5-HERO ROSTER LAYOUT
+   ========================================================================== */
+
+.hud-loadout-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.hud-fusion-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(253, 246, 227, 0.94);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+  padding: 3px 9px 3px 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  color: var(--outline);
+  line-height: 1.15;
+}
+
+.hud-fusion-bar.has-open {
+  background: #fff7d6;
+}
+
+.hud-fusion-bar.is-capped {
+  background: #f5e9ff;
+}
+
+.hud-fusion-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.hud-fusion-pip {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--outline);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.hud-fusion-pip.filled {
+  background: var(--butter);
+  color: var(--outline);
+}
+
+.hud-fusion-pip.open {
+  background: var(--mint);
+  color: var(--outline);
+}
+
+.hud-fusion-pip.locked {
+  background: var(--cream-dark);
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+.hud-fusion-text {
+  white-space: nowrap;
+}
+
+.live-fusion-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: var(--butter);
+  border: 2px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--outline);
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+}
+
+.fusion-progress-pill {
+  background: var(--butter) !important;
+  color: var(--outline);
+  font-weight: 900;
+}
+
+.hero-role-summary-pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 8px;
+  background: #fff9e6;
+  border: 2px solid var(--outline);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--outline);
+  line-height: 1.25;
+}
+
+@media (min-width: 820px) {
+  .hero-tile-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hero-tile-grid .hero-select-tile {
+    padding: 13px 8px;
+  }
+}
+
+@media (max-width: 680px) {
+  .hud-loadout-col {
+    align-items: center;
+  }
+
+  .hud-fusion-bar {
+    font-size: 9.5px;
+    padding: 2px 7px 2px 5px;
+    gap: 5px;
+  }
+
+  .hud-fusion-pip {
+    width: 13px;
+    height: 13px;
+    font-size: 8px;
+  }
+
+  .live-fusion-pill {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+}
+

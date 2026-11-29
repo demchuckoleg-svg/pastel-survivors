@@ -1,4 +1,4 @@
-export type HeroId = 'mage' | 'ranger' | 'knight' | 'alchemist';
+export type HeroId = 'mage' | 'ranger' | 'knight' | 'alchemist' | 'mochi_brawler';
 export type EnemySpriteId = 'slime' | 'golem' | 'wisp' | 'minislime';
 export type BossId =
   | 'king_mochi'
@@ -81,7 +81,25 @@ export type AbilityIconId =
   | 'bouncing_vial'
   | 'revive_totem'
   | 'gravity_potion'
-  | 'starlight_elixir';
+  | 'starlight_elixir'
+  // Mochi Brawler (10)
+  | 'whipped_knuckles'
+  | 'caramel_uppercut'
+  | 'berry_dropkick'
+  | 'tapioca_stomp'
+  | 'dough_hook'
+  | 'jam_knuckle_aura'
+  | 'matcha_palm'
+  | 'red_bean_smash'
+  | 'sesame_flurry'
+  | 'syrup_counter'
+  // Shared Sweet Pool (6: 4 weapons + 2 passives)
+  | 'caramel_beam'
+  | 'frosting_nova'
+  | 'boba_volley'
+  | 'sour_candy_core'
+  | 'sprinkle_chakram'
+  | 'sponge_cake_padding';
 
 export type SynergyIconId =
   // Mage (5)
@@ -107,7 +125,17 @@ export type SynergyIconId =
   | 'caustic_singularity'
   | 'aegis_lantern'
   | 'plague_glacier'
-  | 'celestial_panacea';
+  | 'celestial_panacea'
+  // Mochi Brawler (5)
+  | 'mochi_haymaker'
+  | 'crimson_meteor_drop'
+  | 'glazed_cyclone'
+  | 'azuki_cataclysm'
+  | 'sticky_ring_brawl'
+  // Shared Sweet Pool (3)
+  | 'kaleidoscope_sugar_beam'
+  | 'bubble_tea_barrage'
+  | 'shortcake_bastion';
 
 export type ArtifactIconId =
   // Unified 16-Artifact Shared Pool (6 merged core + 10 new pastel artifacts)
@@ -159,6 +187,7 @@ export type GlobalStatKey =
   | 'maxHpMult'
   | 'hpRegen'
   | 'armor'
+  | 'contactResist'
   | 'knockbackMult'
   | 'projectileBonus'
   | 'pierceBonus';
@@ -175,12 +204,34 @@ export interface ClassBaseStats {
   pickupRadius: number;
   /** Damage reduction fraction (e.g., 0.15 = 15% Armor). */
   armor: number;
+  /** Baseline contact-damage reduction fraction on frontline classes (e.g., 0.25 = -25% contact dmg). */
+  contactDamageResist: number;
+  /** Flat damage reduction applied per hit (Knight TANK passive). */
+  flatDamageReduction?: number;
   /** Base critical strike chance fraction (e.g., 0.05 = 5%). */
   critChance: number;
   /** Base critical strike damage multiplier (e.g., 1.5 = 150%). */
   critMultiplier: number;
   /** Base HP regenerated per second. */
   hpRegen: number;
+  /** Baseline direct damage multiplier (e.g. Alchemist 0.68 support role). */
+  baseDamageMult?: number;
+  /** Baseline area multiplier (e.g. Ranger 0.85 tight precision role). */
+  baseAreaMult?: number;
+  /** Multiplier against Bosses & Elites (Mage 0.78, Ranger 1.35). */
+  bossDamageMult?: number;
+  /** Co-op revive speed multiplier when reviving downed allies (Alchemist 1.85x). */
+  reviveSpeedMult?: number;
+  /** Co-op revive circle radius multiplier when reviving downed allies (Alchemist 1.65x). */
+  reviveRadiusMult?: number;
+  /** Periodic damage-absorbing Wafer Aegis shield + knockback shockwave cadence (Knight). */
+  waferAegisIntervalSec?: number;
+  /** Prevents all shields so sustain comes strictly from aggression (Mochi Brawler). */
+  noShields?: boolean;
+  /** Berry Lifesteal fraction of close-range damage dealt (Mochi Brawler). */
+  closeRangeLifesteal?: number;
+  /** Flat HP burst restored on kills (Mochi Brawler). */
+  killHealFlat?: number;
 }
 
 export interface ClassDef {
@@ -188,6 +239,7 @@ export interface ClassDef {
   name: string;
   title: string;
   description: string;
+  roleSummary: string;
   accentColor: string;
   baseStats: ClassBaseStats;
   startingAbilityId: AbilityId;
@@ -208,7 +260,8 @@ export type AbilityBehaviorType =
   | 'rain'
   | 'chain'
   | 'zone'
-  | 'totem';
+  | 'totem'
+  | 'passive';
 
 export interface AbilityStats {
   damage: number;
@@ -236,7 +289,7 @@ export interface AbilityLevelStep {
 
 export interface AbilityDef {
   id: AbilityId;
-  classId: ClassId;
+  classId: ClassId | 'any';
   name: string;
   iconId: AbilityIconId;
   projectileSprite?: ProjectileSpriteId;
@@ -276,7 +329,7 @@ export interface EvolutionBranchDef {
 
 export interface SynergyDef {
   id: SynergyId;
-  classId: ClassId;
+  classId: ClassId | 'any';
   name: string;
   iconId: SynergyIconId;
   projectileSprite?: ProjectileSpriteId;

@@ -104,6 +104,11 @@ interface DelayedCast {
   action: () => void;
 }
 
+/** Standard ranged projectile/beam cap (~viewport edge) to prevent off-screen mob clearing. */
+const STANDARD_RANGED_MAX_RANGE = 900;
+const FALLOFF_START_DIST = 450;
+const MAX_RANGE_FALLOFF_PENALTY = 0.2; // up to -20% damage at viewport edge
+
 function assertNever(value: never): never {
   throw new Error(`Unhandled ability/synergy id: ${String(value)}`);
 }
@@ -123,6 +128,7 @@ export class AbilityRunner {
   private delayedCasts: DelayedCast[] = [];
 
   private castCounter = 0;
+  private knuckleToggle = 0;
   private readonly queryBuf: EnemyEntity[] = [];
   private readonly replicatedProjectiles = new Map<number, ActiveProjectile>();
   private readonly seenNetIdsBuf = new Set<number>();
@@ -141,6 +147,7 @@ export class AbilityRunner {
     this.totems.length = 0;
     this.delayedCasts.length = 0;
     this.castCounter = 0;
+    this.knuckleToggle = 0;
     this.replicatedProjectiles.clear();
     this.seenNetIdsBuf.clear();
   }
@@ -220,6 +227,10 @@ export class AbilityRunner {
     // 1. Tick slot cooldowns and execute ready casts
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
+      if (slot.kind === 'ability') {
+        const def = ABILITIES[slot.id as AbilityId];
+        if (def.behavior === 'passive') continue;
+      }
       slot.cooldownTimer -= dt;
       if (slot.cooldownTimer <= 0) {
         if (slot.kind === 'ability') {
@@ -469,23 +480,25 @@ export class AbilityRunner {
             kind: 'boomerang',
             sourceId: 'wind_blade',
             spriteId: 'arcane',
-            color: PALETTE.mint,
+            color: PALETTE.rose,
             x: p.x,
             y: p.y,
             vx: Math.cos(angle) * stats.speed,
             vy: Math.sin(angle) * stats.speed,
             speed: stats.speed,
-            radius: Math.max(14, area * 0.72),
+            radius: Math.max(15, area * 0.72),
             damage,
             knockback: kb,
             pierceLeft: pierce,
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
-            spinSpeed: 12,
-            scale: 2.0,
+            spinSpeed: 13,
+            scale: 2.1,
             hitIds: new Set(),
             hitCooldowns: new Map(),
+            pullRadius: Math.max(78, area * 2.55),
+            pullStrength: 145,
           });
         }
         return;
@@ -537,8 +550,10 @@ export class AbilityRunner {
           age: 0,
           maxLife: stats.duration,
           hitIds: new Set(),
-          chillDuration: 2.6,
-          chillFactor: 0.45,
+          chillDuration: 3.0,
+          chillFactor: 0.42,
+          freezeDuration: 0.85,
+          stunDuration: 0.55,
           followPlayer: true,
           killsThisCast: 0,
           lifestealAwarded: false,
@@ -560,14 +575,19 @@ export class AbilityRunner {
           kb,
           stats.duration,
           PALETTE.butter,
-          ctx
+          ctx,
+          undefined,
+          0.35
         );
         return;
       }
 
       case 'plasma_beam': {
         const beamCount = Math.min(5, count);
-        const beamLength = Math.max(1050, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.85);
+        const beamLength = Math.min(
+          STANDARD_RANGED_MAX_RANGE,
+          Math.max(760, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.65)
+        );
         for (let i = 0; i < beamCount; i++) {
           let angle = baseAngle;
           if (beamCount === 2) {
@@ -718,19 +738,19 @@ export class AbilityRunner {
         const perpX = -Math.sin(baseAngle);
         const perpY = Math.cos(baseAngle);
         for (let i = 0; i < count; i++) {
-          const offset = (i - (count - 1) / 2) * 8;
-          const angle = baseAngle + (i - (count - 1) / 2) * 0.055;
+          const offset = (i - (count - 1) / 2) * 6;
+          const angle = baseAngle + (i - (count - 1) / 2) * 0.032;
           this.projectiles.push({
             kind: 'linear',
             sourceId: 'twin_pistols',
             spriteId: 'bullet',
-            color: PALETTE.butter,
+            color: PALETTE.mint,
             x: p.x + perpX * offset,
             y: p.y + perpY * offset,
             vx: Math.cos(angle) * stats.speed,
             vy: Math.sin(angle) * stats.speed,
             speed: stats.speed,
-            radius: Math.max(8, area * 0.75),
+            radius: Math.max(7, area * 0.72),
             damage,
             knockback: kb,
             pierceLeft: pierce,
@@ -740,6 +760,8 @@ export class AbilityRunner {
             spinSpeed: 0,
             scale: 1.75,
             hitIds: new Set(),
+            bonusCritChance: 0.08,
+            bossDamageMult: 1.22,
           });
         }
         return;
@@ -778,7 +800,7 @@ export class AbilityRunner {
       }
 
       case 'magic_longbow': {
-        const spread = count > 1 ? Math.min(0.32, (count - 1) * 0.11) : 0;
+        const spread = count > 1 ? Math.min(0.18, (count - 1) * 0.065) : 0;
         for (let i = 0; i < count; i++) {
           const angle =
             count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
@@ -792,7 +814,7 @@ export class AbilityRunner {
             vx: Math.cos(angle) * stats.speed,
             vy: Math.sin(angle) * stats.speed,
             speed: stats.speed,
-            radius: Math.max(11, area * 0.68),
+            radius: Math.max(9, area * 0.65),
             damage,
             knockback: kb,
             pierceLeft: pierce,
@@ -802,6 +824,9 @@ export class AbilityRunner {
             spinSpeed: 0,
             scale: 2.25,
             hitIds: new Set(),
+            bonusCritChance: 0.12,
+            bonusCritMult: 0.35,
+            bossDamageMult: 1.3,
           });
         }
         return;
@@ -809,19 +834,22 @@ export class AbilityRunner {
 
       case 'piercing_rail_bow': {
         const beamCount = Math.min(4, count);
-        const railLength = Math.max(1250, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.95);
+        const railLength = Math.min(
+          STANDARD_RANGED_MAX_RANGE + 30,
+          Math.max(820, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.72)
+        );
         for (let i = 0; i < beamCount; i++) {
           const angle =
             beamCount === 1
               ? baseAngle
-              : baseAngle + (i - (beamCount - 1) / 2) * 0.14;
+              : baseAngle + (i - (beamCount - 1) / 2) * 0.09;
           this.beams.push({
             sourceId: 'piercing_rail_bow',
             x: p.x,
             y: p.y,
             angle,
             length: railLength,
-            width: area,
+            width: Math.max(12, area),
             color: PALETTE.babyBlue,
             coreColor: PALETTE.white,
             damage,
@@ -829,6 +857,8 @@ export class AbilityRunner {
             age: 0,
             maxLife: stats.duration,
             hitIds: new Set(),
+            bonusCritChance: 0.1,
+            bossDamageMult: 1.25,
             secondTickDone: true,
             afterglowDone: true,
           });
@@ -1041,7 +1071,7 @@ export class AbilityRunner {
               sourceId: 'greatsword_cleave',
               visualKind: 'greatsword',
               angle: swingAngle,
-              arcSpread: 2.35, // ~135°
+              arcSpread: 2.65, // ~152° wider melee arc
               radius: area,
               color: PALETTE.peach,
               damage,
@@ -1083,7 +1113,9 @@ export class AbilityRunner {
 
       case 'shield_bash': {
         const bashes = Math.min(4, count);
-        const tauntRadius = Math.max(area * 1.45, 175);
+        const tauntRadius = Math.max(area * 1.5, 185);
+        // Wafer Aegis bash refreshes a modest personal shield barrier on cast
+        ctx.grantShieldInRadius?.(p.x, p.y, 28, Math.max(6, Math.round(6 + damage * 0.12)), 4.5);
         for (let i = 0; i < bashes; i++) {
           const delay = i * 0.14;
           const spawnBash = (): void => {
@@ -1092,7 +1124,7 @@ export class AbilityRunner {
               sourceId: 'shield_bash',
               visualKind: 'shield',
               angle: aimNow,
-              arcSpread: 1.9, // ~110°
+              arcSpread: 2.25, // ~129° wider frontline shield arc
               radius: area,
               color: PALETTE.babyBlue,
               damage,
@@ -1100,9 +1132,9 @@ export class AbilityRunner {
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
-              tauntDuration: 2.5,
+              tauntDuration: 2.8,
             });
-            ctx.tauntNearbyEnemies?.(ctx.player.x, ctx.player.y, tauntRadius, 2.5);
+            ctx.tauntNearbyEnemies?.(ctx.player.x, ctx.player.y, tauntRadius, 2.8);
             ctx.addScreenShake(2.2, 0.1);
           };
           if (delay === 0) {
@@ -1331,23 +1363,23 @@ export class AbilityRunner {
             x: zx,
             y: zy,
             radius: zoneRadius,
-            color: PALETTE.mint,
-            ringColor: PALETTE.mintLight,
+            color: PALETTE.rose,
+            ringColor: PALETTE.coralLight,
             damage,
             knockback: kb,
             age: 0,
             maxLife: stats.duration,
             tickTimer: 0.12,
-            tickInterval: 0.85,
-            healPerTick: Math.max(1, Math.round(1 + damage * 0.04)),
+            tickInterval: 0.72,
+            healPerTick: Math.max(2, Math.round(2 + stats.damage * 0.12)),
           });
-          ctx.spawnRingParticle(zx, zy, PALETTE.mintLight, zoneRadius * 0.85, 0.35);
+          ctx.spawnRingParticle(zx, zy, PALETTE.coralLight, zoneRadius * 0.85, 0.35);
         }
         return;
       }
 
       case 'acid_flask': {
-        const targets = this.pickTargetEnemies(ctx, count, 360);
+        const targets = this.pickTargetEnemies(ctx, count, 380);
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const tx = t
@@ -1370,8 +1402,8 @@ export class AbilityRunner {
             maxLife: stats.duration,
             tickTimer: 0.04,
             tickInterval: 0.45,
-            armorShredBonus: 0.3,
-            armorShredDuration: 3.5,
+            armorShredBonus: 0.25 + Math.min(0.1, (stats.damage - 14) * 0.0025),
+            armorShredDuration: 4.0,
           });
           ctx.spawnRingParticle(tx, ty, PALETTE.butter, area, 0.3);
           ctx.spawnParticles(tx, ty, PALETTE.butterDark, 8, { speedMin: 35, speedMax: 110 });
@@ -1617,6 +1649,450 @@ export class AbilityRunner {
         return;
       }
 
+      // ----------------------------------------------------------------------
+      // MOCHI BRAWLER (10)
+      // ----------------------------------------------------------------------
+      case 'whipped_knuckles': {
+        const punches = Math.min(4, count);
+        for (let i = 0; i < punches; i++) {
+          const sideSign = (this.knuckleToggle + i) % 2 === 0 ? 1 : -1;
+          const delay = i * 0.08;
+          const spawnPunch = (): void => {
+            const aimNow = this.getAimAngle(ctx);
+            this.meleeArcs.push({
+              sourceId: 'whipped_knuckles',
+              visualKind: 'knuckle',
+              angle: aimNow + sideSign * 0.22,
+              arcSpread: 2.25, // wide rapid crescent shockwave
+              radius: area,
+              color: sideSign > 0 ? PALETTE.rose : PALETTE.cream,
+              damage,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+            });
+          };
+          if (delay === 0) {
+            spawnPunch();
+          } else {
+            this.delayedCasts.push({ timer: delay, action: spawnPunch });
+          }
+        }
+        this.knuckleToggle = (this.knuckleToggle + 1) % 2;
+        return;
+      }
+
+      case 'caramel_uppercut': {
+        const swings = Math.min(3, count);
+        const pullRadius = Math.max(area * 1.45, 130);
+        for (let i = 0; i < swings; i++) {
+          const delay = i * 0.14;
+          const spawnUppercut = (): void => {
+            const aimNow = this.getAimAngle(ctx);
+            // Slightly pull nearby mobs into melee range before delivering the heavy uppercut
+            const nearby = ctx.spatialHash.queryRadius(
+              ctx.player.x,
+              ctx.player.y,
+              pullRadius,
+              this.queryBuf
+            );
+            for (let k = 0; k < nearby.length; k++) {
+              const enemy = nearby[k];
+              if (!enemy.alive || enemy.isBoss) continue;
+              const dx = ctx.player.x - enemy.x;
+              const dy = ctx.player.y - enemy.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 34) {
+                const pullDist = Math.min(28, dist - 30) * (1 - enemy.knockbackResist * 0.6);
+                enemy.x += (dx / dist) * pullDist;
+                enemy.y += (dy / dist) * pullDist;
+              }
+            }
+            this.meleeArcs.push({
+              sourceId: 'caramel_uppercut',
+              visualKind: 'uppercut',
+              angle: aimNow,
+              arcSpread: 2.45,
+              radius: area,
+              color: PALETTE.peachDark,
+              damage,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              healOnHit: 2,
+              healOnKill: 3,
+              bonusCritChance: 0.1,
+            });
+            ctx.spawnRingParticle(ctx.player.x, ctx.player.y, PALETTE.peachDark, area * 0.9, 0.22);
+            ctx.addScreenShake(2.6, 0.11);
+          };
+          if (delay === 0) {
+            spawnUppercut();
+          } else {
+            this.delayedCasts.push({ timer: delay, action: spawnUppercut });
+          }
+        }
+        return;
+      }
+
+      case 'berry_dropkick': {
+        const kicks = Math.min(4, count);
+        for (let i = 0; i < kicks; i++) {
+          const angle =
+            kicks === 1 ? baseAngle : baseAngle + (i - (kicks - 1) / 2) * 0.28;
+          this.projectiles.push({
+            kind: 'dash',
+            sourceId: 'berry_dropkick',
+            color: PALETTE.coral,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(18, area * 0.72),
+            damage,
+            knockback: kb,
+            pierceLeft: 999,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 0,
+            scale: 2.0,
+            hitIds: new Set(),
+            leaveTrail: true,
+            trailTimer: 0.03,
+          });
+        }
+        return;
+      }
+
+      case 'tapioca_stomp': {
+        this.novas.push({
+          sourceId: 'tapioca_stomp',
+          x: p.x,
+          y: p.y,
+          maxRadius: area,
+          currentRadius: 14,
+          color: PALETTE.lavenderDark,
+          ringColor: PALETTE.rose,
+          damage,
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          hitIds: new Set(),
+          stunDuration: 0.55,
+          followPlayer: true,
+          killsThisCast: 0,
+          lifestealAwarded: false,
+        });
+        ctx.spawnParticles(p.x, p.y, PALETTE.rose, 14, { speedMin: 60, speedMax: 165 });
+        ctx.addScreenShake(2.4, 0.12);
+        return;
+      }
+
+      case 'dough_hook': {
+        const spread = count > 1 ? Math.min(0.85, (count - 1) * 0.22) : 0;
+        for (let i = 0; i < count; i++) {
+          const angle =
+            count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
+          this.projectiles.push({
+            kind: 'boomerang',
+            sourceId: 'dough_hook',
+            spriteId: 'arcane',
+            color: PALETTE.creamDark,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(15, area * 0.7),
+            damage,
+            knockback: kb,
+            pierceLeft: 999,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 10,
+            scale: 2.0,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+            pullRadius: Math.max(70, area * 2.4),
+            pullStrength: 135,
+          });
+        }
+        return;
+      }
+
+      case 'jam_knuckle_aura': {
+        const orbitRadius = 64 * Math.sqrt(ctx.stats.areaMult);
+        this.orbits = this.orbits.filter((o) => o.sourceId !== 'jam_knuckle_aura');
+        this.orbits.push({
+          sourceId: 'jam_knuckle_aura',
+          visualKind: 'orb',
+          color: PALETTE.roseDark,
+          count,
+          orbitRadius,
+          itemRadius: Math.max(15, area * 0.85),
+          angularSpeed: stats.speed / Math.max(30, orbitRadius),
+          baseAngle: Math.random() * Math.PI * 2,
+          damage,
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          hitCooldowns: new Map(),
+        });
+        return;
+      }
+
+      case 'matcha_palm': {
+        const palms = Math.min(3, count);
+        const palmLength = Math.min(340, 220 * ctx.stats.areaMult);
+        for (let i = 0; i < palms; i++) {
+          const delay = i * 0.12;
+          const spawnPalm = (): void => {
+            const aimNow = this.getAimAngle(ctx);
+            this.beams.push({
+              sourceId: 'matcha_palm',
+              x: ctx.player.x,
+              y: ctx.player.y,
+              angle: aimNow,
+              length: palmLength,
+              width: area,
+              color: PALETTE.mint,
+              coreColor: PALETTE.white,
+              damage,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              secondTickDone: true,
+              afterglowDone: true,
+            });
+          };
+          if (delay === 0) spawnPalm();
+          else this.delayedCasts.push({ timer: delay, action: spawnPalm });
+        }
+        return;
+      }
+
+      case 'red_bean_smash': {
+        const targets = this.pickTargetEnemies(ctx, count, 280);
+        for (let i = 0; i < count; i++) {
+          const t = targets[i];
+          const tx = t
+            ? t.x + (Math.random() - 0.5) * 16
+            : p.x + Math.cos(baseAngle + (i - (count - 1) / 2) * 0.45) * 95;
+          const ty = t
+            ? t.y + (Math.random() - 0.5) * 16
+            : p.y + Math.sin(baseAngle + (i - (count - 1) / 2) * 0.45) * 95;
+          this.strikes.push({
+            sourceId: 'red_bean_smash',
+            visualKind: 'ground_slam',
+            x: tx,
+            y: ty,
+            radius: area,
+            color: PALETTE.coralDark,
+            damage,
+            knockback: kb,
+            delay: 0.18 + i * 0.06,
+            elapsed: 0,
+            impacted: false,
+            lingerTime: 0.35,
+            screenShake: 2.2,
+          });
+        }
+        return;
+      }
+
+      case 'sesame_flurry': {
+        const coneRad = 0.58;
+        for (let i = 0; i < count; i++) {
+          const t = count === 1 ? 0.5 : i / (count - 1);
+          const angle = baseAngle - coneRad / 2 + coneRad * t;
+          this.projectiles.push({
+            kind: 'linear',
+            sourceId: 'sesame_flurry',
+            spriteId: 'bullet',
+            color: PALETTE.butter,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(8, area * 0.72),
+            damage,
+            knockback: kb,
+            pierceLeft: pierce,
+            age: 0,
+            maxLife: stats.duration,
+            maxRange: 340,
+            rotation: angle,
+            spinSpeed: 0,
+            scale: 1.65,
+            hitIds: new Set(),
+          });
+        }
+        return;
+      }
+
+      case 'syrup_counter': {
+        for (let i = 0; i < count; i++) {
+          const offsetAngle = baseAngle + (i * Math.PI * 2) / Math.max(1, count);
+          const dist = i === 0 ? 10 : 48;
+          const zx = p.x + Math.cos(offsetAngle) * dist;
+          const zy = p.y + Math.sin(offsetAngle) * dist;
+          this.zones.push({
+            sourceId: 'syrup_counter',
+            visualKind: 'syrup_ring',
+            x: zx,
+            y: zy,
+            radius: area,
+            color: PALETTE.peach,
+            ringColor: PALETTE.peachDark,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            tickTimer: 0.08,
+            tickInterval: 0.48,
+            chillDuration: 1.2,
+            chillFactor: 0.6,
+          });
+          ctx.spawnRingParticle(zx, zy, PALETTE.peach, area * 0.9, 0.3);
+        }
+        return;
+      }
+
+      // ----------------------------------------------------------------------
+      // SHARED SWEET POOL (6 UNIVERSAL ABILITIES)
+      // ----------------------------------------------------------------------
+      case 'caramel_beam': {
+        const beamCount = Math.min(4, count);
+        const beamLength = Math.min(
+          STANDARD_RANGED_MAX_RANGE,
+          Math.max(760, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.65)
+        );
+        for (let i = 0; i < beamCount; i++) {
+          const angle =
+            beamCount === 1
+              ? baseAngle
+              : baseAngle + (i - (beamCount - 1) / 2) * 0.26;
+          this.beams.push({
+            sourceId: 'caramel_beam',
+            x: p.x,
+            y: p.y,
+            angle,
+            length: beamLength,
+            width: area,
+            color: PALETTE.peachDark,
+            coreColor: PALETTE.white,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            hitIds: new Set(),
+            secondTickAt: stats.duration * 0.55,
+            secondTickDone: false,
+            afterglowDone: true,
+          });
+        }
+        return;
+      }
+
+      case 'frosting_nova': {
+        this.novas.push({
+          sourceId: 'frosting_nova',
+          x: p.x,
+          y: p.y,
+          maxRadius: area,
+          currentRadius: 12,
+          color: PALETTE.rose,
+          ringColor: PALETTE.cream,
+          damage,
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          hitIds: new Set(),
+          chillDuration: 2.2,
+          chillFactor: 0.55,
+          followPlayer: true,
+          killsThisCast: 0,
+          lifestealAwarded: false,
+        });
+        ctx.spawnParticles(p.x, p.y, PALETTE.rose, 12, { speedMin: 60, speedMax: 155 });
+        return;
+      }
+
+      case 'boba_volley': {
+        const spread = count > 1 ? Math.min(0.62, (count - 1) * 0.14) : 0;
+        for (let i = 0; i < count; i++) {
+          const angle =
+            count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
+          this.projectiles.push({
+            kind: 'linear',
+            sourceId: 'boba_volley',
+            spriteId: 'arcane',
+            color: PALETTE.lavenderDark,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: 11,
+            damage,
+            knockback: kb,
+            pierceLeft: pierce,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 8,
+            scale: 1.85,
+            hitIds: new Set(),
+            explosiveRadius: area,
+          });
+        }
+        return;
+      }
+
+      case 'sprinkle_chakram': {
+        const spread = count > 1 ? Math.min(0.95, (count - 1) * 0.26) : 0;
+        for (let i = 0; i < count; i++) {
+          const angle =
+            count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
+          this.projectiles.push({
+            kind: 'boomerang',
+            sourceId: 'sprinkle_chakram',
+            spriteId: 'axe',
+            color: PALETTE.mint,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: Math.max(14, area * 0.72),
+            damage,
+            knockback: kb,
+            pierceLeft: 999,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 15,
+            scale: 2.0,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+          });
+        }
+        return;
+      }
+
+      case 'sour_candy_core':
+      case 'sponge_cake_padding': {
+        // Pure passive abilities apply continuous bonuses in buildComputedStats()
+        return;
+      }
+
       default:
         assertNever(id);
     }
@@ -1638,8 +2114,10 @@ export class AbilityRunner {
     const novaStart = this.novas.length;
     const orbitStart = this.orbits.length;
     const zoneStart = this.zones.length;
+    const meleeStart = this.meleeArcs.length;
+    const strikeStart = this.strikes.length;
 
-    this.executeSynergyCore(id, stats, ctx, baseAngle);
+    this.executeSynergyCore(id, branch, stats, ctx, baseAngle);
 
     // Stamp exact branchId & distinct branch color onto newly spawned effects
     // so co-op binary replication and client renderers display the chosen fork accurately.
@@ -1656,21 +2134,44 @@ export class AbilityRunner {
     for (let i = beamStart; i < this.beams.length; i++) {
       const bm = this.beams[i];
       bm.sourceId = branch.id;
-      bm.color = branch.color;
+      if (id !== 'kaleidoscope_sugar_beam') {
+        bm.color = branch.color;
+      }
       if (branch.branch === 'B' && branch.role === 'BOSS') {
         bm.bonusCritChance = Math.max(bm.bonusCritChance ?? 0, 0.25);
         bm.bonusCritMult = Math.max(bm.bonusCritMult ?? 0, 0.45);
+        bm.armorShredDuration = Math.max(bm.armorShredDuration ?? 0, 3.5);
+        bm.armorShredBonus = Math.max(bm.armorShredBonus ?? 0, 0.25);
       }
     }
     for (let i = novaStart; i < this.novas.length; i++) {
       const nv = this.novas[i];
       nv.sourceId = branch.id;
       nv.color = branch.color;
+      if (branch.branch === 'B' && branch.role === 'BOSS') {
+        nv.armorShredDuration = Math.max(nv.armorShredDuration ?? 0, 3.5);
+        nv.armorShredBonus = Math.max(nv.armorShredBonus ?? 0, 0.25);
+      }
     }
     for (let i = orbitStart; i < this.orbits.length; i++) {
       const orb = this.orbits[i];
       orb.sourceId = branch.id;
       orb.color = branch.color;
+    }
+    for (let i = meleeStart; i < this.meleeArcs.length; i++) {
+      const ma = this.meleeArcs[i];
+      ma.sourceId = branch.id;
+      ma.color = branch.color;
+    }
+    for (let i = strikeStart; i < this.strikes.length; i++) {
+      const st = this.strikes[i];
+      st.sourceId = branch.id;
+      st.color = branch.color;
+      if (branch.branch === 'B' && branch.role === 'BOSS') {
+        st.armorShredDuration = Math.max(st.armorShredDuration ?? 0, 3.5);
+        st.armorShredBonus = Math.max(st.armorShredBonus ?? 0, 0.3);
+        st.bonusCritChance = Math.max(st.bonusCritChance ?? 0, 0.2);
+      }
     }
     for (let i = zoneStart; i < this.zones.length; i++) {
       const zn = this.zones[i];
@@ -1701,12 +2202,17 @@ export class AbilityRunner {
         ctx.grantShieldInRadius?.(p.x, p.y, area * 1.2, Math.round(p.maxHp * 0.18), 4.5);
       } else if (id === 'celestial_panacea') {
         ctx.grantStarlightInRadius?.(p.x, p.y, 280, 4.0);
+      } else if (id === 'sticky_ring_brawl') {
+        ctx.grantHasteInRadius?.(p.x, p.y, area * 1.1, 3.0);
+      } else if (id === 'shortcake_bastion') {
+        ctx.grantShieldInRadius?.(p.x, p.y, 220, Math.round(p.maxHp * 0.14), 4.0);
       }
     }
   }
 
   private executeSynergyCore(
     id: SynergyId,
+    branch: EvolutionBranchDef,
     stats: AbilityStats,
     ctx: CombatContext,
     baseAngle: number
@@ -1819,9 +2325,12 @@ export class AbilityRunner {
       }
 
       case 'tempest_lance': {
-        // Dual high-voltage screen-wide beams + chain_arc_on_hit + crit_surge
+        // Dual high-voltage viewport-edge beams + chain_arc_on_hit + crit_surge
         const beamCount = Math.min(4, count);
-        const beamLength = Math.max(1400, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 1.05);
+        const beamLength = Math.min(
+          STANDARD_RANGED_MAX_RANGE + 30,
+          Math.max(820, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.72)
+        );
         for (let i = 0; i < beamCount; i++) {
           const angle =
             beamCount === 1
@@ -1951,9 +2460,12 @@ export class AbilityRunner {
       }
 
       case 'starlight_railgun': {
-        // 3 synchronized screen-wide starlight beams + bonus_crit_mult + starlight_afterglow
+        // Synchronized viewport-edge starlight beams + bonus_crit_mult + starlight_afterglow
         const beamCount = Math.min(5, count);
-        const railLength = Math.max(1600, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 1.15);
+        const railLength = Math.min(
+          STANDARD_RANGED_MAX_RANGE + 40,
+          Math.max(840, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.74)
+        );
         for (let i = 0; i < beamCount; i++) {
           const angle =
             beamCount === 1
@@ -2428,6 +2940,339 @@ export class AbilityRunner {
         return;
       }
 
+      // ----------------------------------------------------------------------
+      // MOCHI BRAWLER SYNERGIES (5)
+      // ----------------------------------------------------------------------
+      case 'mochi_haymaker': {
+        const isBossFork = branch.branch === 'B';
+        const swings = Math.min(5, count);
+        const pullRadius = Math.max(area * 1.45, 165);
+        for (let i = 0; i < swings; i++) {
+          const delay = i * (isBossFork ? 0.12 : 0.08);
+          const sideSign = i % 2 === 0 ? 1 : -1;
+          const spawnHaymaker = (): void => {
+            const aimNow = this.getAimAngle(ctx);
+            const nearby = ctx.spatialHash.queryRadius(
+              ctx.player.x,
+              ctx.player.y,
+              pullRadius,
+              this.queryBuf
+            );
+            for (let k = 0; k < nearby.length; k++) {
+              const enemy = nearby[k];
+              if (!enemy.alive || enemy.isBoss) continue;
+              const dx = ctx.player.x - enemy.x;
+              const dy = ctx.player.y - enemy.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 34) {
+                const pullDist = Math.min(34, dist - 28) * (1 - enemy.knockbackResist * 0.55);
+                enemy.x += (dx / dist) * pullDist;
+                enemy.y += (dy / dist) * pullDist;
+              }
+            }
+            this.meleeArcs.push({
+              sourceId: branch.id,
+              visualKind: isBossFork ? 'uppercut' : 'knuckle',
+              angle: isBossFork ? aimNow : aimNow + sideSign * (i >= 2 ? Math.PI : 0.2),
+              arcSpread: isBossFork ? 2.55 : 2.75,
+              radius: area,
+              color: branch.color,
+              damage,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              healOnHit: isBossFork ? 4 : 2,
+              healOnKill: isBossFork ? 5 : 3,
+              bonusCritChance: isBossFork ? 0.25 : 0.1,
+              armorShredDuration: isBossFork ? 3.5 : undefined,
+              armorShredBonus: isBossFork ? 0.25 : undefined,
+            });
+            ctx.spawnRingParticle(ctx.player.x, ctx.player.y, branch.color, area * 0.85, 0.22);
+          };
+          if (delay === 0) spawnHaymaker();
+          else this.delayedCasts.push({ timer: delay, action: spawnHaymaker });
+        }
+        ctx.addScreenShake(3.0, 0.14);
+        return;
+      }
+
+      case 'crimson_meteor_drop': {
+        const isBossFork = branch.branch === 'B';
+        const rings = Math.min(3, Math.max(1, count));
+        for (let r = 0; r < rings; r++) {
+          const delay = r * 0.18;
+          const spawnWave = (): void => {
+            this.novas.push({
+              sourceId: branch.id,
+              x: ctx.player.x,
+              y: ctx.player.y,
+              maxRadius: area * (r === 0 ? 1 : 1.15),
+              currentRadius: 16,
+              color: branch.color,
+              ringColor: PALETTE.cream,
+              damage: r === 0 ? damage : damage * 0.72,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              stunDuration: 0.75,
+              armorShredDuration: isBossFork ? 3.5 : undefined,
+              armorShredBonus: isBossFork ? 0.25 : undefined,
+              followPlayer: true,
+              lifestealOnMultiKill: true,
+              killsThisCast: 0,
+              lifestealAwarded: false,
+            });
+            ctx.addScreenShake(3.2, 0.14);
+          };
+          if (delay === 0) spawnWave();
+          else this.delayedCasts.push({ timer: delay, action: spawnWave });
+        }
+        return;
+      }
+
+      case 'glazed_cyclone': {
+        const orbitRadius = Math.max(76, area * 0.82);
+        this.orbits = this.orbits.filter((o) => o.sourceId !== branch.id && o.sourceId !== 'glazed_cyclone');
+        this.orbits.push({
+          sourceId: branch.id,
+          visualKind: 'orb',
+          color: branch.color,
+          count,
+          orbitRadius,
+          itemRadius: 20,
+          angularSpeed: stats.speed / Math.max(36, orbitRadius),
+          baseAngle: Math.random() * Math.PI * 2,
+          damage,
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          hitCooldowns: new Map(),
+          gravityDragRadius: branch.branch === 'A' ? orbitRadius * 1.9 : orbitRadius * 1.35,
+          cleavePulseTimer: 0.75,
+        });
+        return;
+      }
+
+      case 'azuki_cataclysm': {
+        const isBossFork = branch.branch === 'B';
+        const targets = this.pickTargetEnemies(ctx, count, 340);
+        for (let i = 0; i < count; i++) {
+          const t = targets[i];
+          const a = baseAngle + (i - (count - 1) / 2) * 0.48;
+          const tx = t ? t.x : p.x + Math.cos(a) * (105 + i * 24);
+          const ty = t ? t.y : p.y + Math.sin(a) * (105 + i * 24);
+          this.strikes.push({
+            sourceId: branch.id,
+            visualKind: 'ground_slam',
+            x: tx,
+            y: ty,
+            radius: area,
+            color: branch.color,
+            damage,
+            knockback: kb,
+            delay: 0.16 + i * 0.06,
+            elapsed: 0,
+            impacted: false,
+            lingerTime: 0.42,
+            seismicAftershock: !isBossFork,
+            lifestealOnMultiKill: true,
+            armorShredDuration: isBossFork ? 3.5 : undefined,
+            armorShredBonus: isBossFork ? 0.3 : undefined,
+            bonusCritChance: isBossFork ? 0.2 : undefined,
+            screenShake: 3.0,
+          });
+        }
+        return;
+      }
+
+      case 'sticky_ring_brawl': {
+        const isTeamFork = branch.branch === 'B';
+        for (let i = 0; i < count; i++) {
+          const a = baseAngle + (i * Math.PI * 2) / Math.max(1, count);
+          const dist = i === 0 ? 12 : 68;
+          const zx = p.x + Math.cos(a) * dist;
+          const zy = p.y + Math.sin(a) * dist;
+          this.zones.push({
+            sourceId: branch.id,
+            visualKind: 'syrup_ring',
+            x: zx,
+            y: zy,
+            radius: area,
+            color: branch.color,
+            ringColor: PALETTE.butter,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            tickTimer: 0.08,
+            tickInterval: 0.42,
+            pullStrength: isTeamFork ? 55 : 115,
+            chillDuration: 1.5,
+            chillFactor: 0.5,
+            armorShredDuration: isTeamFork ? 3.5 : undefined,
+            armorShredBonus: isTeamFork ? 0.25 : undefined,
+            grantHasteSec: isTeamFork ? 2.6 : undefined,
+          });
+          ctx.spawnRingParticle(zx, zy, branch.color, area, 0.32);
+        }
+        return;
+      }
+
+      // ----------------------------------------------------------------------
+      // SHARED SWEET POOL SYNERGIES (3 UNIVERSAL FUSIONS)
+      // ----------------------------------------------------------------------
+      case 'kaleidoscope_sugar_beam': {
+        // Central high-energy pastel ray + mirrored angled flank rays sweeping both flanks!
+        const isBossFork = branch.branch === 'B';
+        const beamLength = Math.min(
+          STANDARD_RANGED_MAX_RANGE + 20,
+          Math.max(820, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.72)
+        );
+        const pastelPalette = [
+          PALETTE.rose,
+          PALETTE.babyBlue,
+          PALETTE.butter,
+          PALETTE.mint,
+          PALETTE.lavender,
+        ];
+
+        // 1. Central high-energy ray
+        this.beams.push({
+          sourceId: branch.id,
+          x: p.x,
+          y: p.y,
+          angle: baseAngle,
+          sweepSpeed: 0,
+          length: beamLength,
+          width: area * (isBossFork ? 1.25 : 1.15),
+          color: isBossFork ? PALETTE.peachDark : PALETTE.rose,
+          coreColor: PALETTE.white,
+          damage: damage * (isBossFork ? 1.2 : 1.1),
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          hitIds: new Set(),
+          secondTickAt: stats.duration * 0.5,
+          secondTickDone: false,
+          chillDuration: 2.2,
+          chillFactor: 0.5,
+          bonusCritChance: isBossFork ? 0.25 : 0.1,
+          bonusCritMult: isBossFork ? 0.4 : 0,
+          bossDamageMult: isBossFork ? 1.28 : 1.0,
+          armorShredDuration: isBossFork ? 3.5 : undefined,
+          armorShredBonus: isBossFork ? 0.25 : undefined,
+          afterglowDone: true,
+        });
+
+        // 2. Mirrored angled flank rays (2 pairs = 4 flank rays on SWARM; 1 tight pair = 2 on BOSS)
+        const flankOffsets = isBossFork ? [0.15] : [0.24, 0.52];
+        for (let k = 0; k < flankOffsets.length; k++) {
+          const offset = flankOffsets[k];
+          const sweepMag = isBossFork ? -0.14 : 0.36 + k * 0.18;
+          for (const dir of [-1, 1] as const) {
+            const colorIdx = (k * 2 + (dir > 0 ? 1 : 2)) % pastelPalette.length;
+            this.beams.push({
+              sourceId: branch.id,
+              x: p.x,
+              y: p.y,
+              angle: baseAngle + dir * offset,
+              sweepSpeed: dir * sweepMag,
+              length: beamLength * (isBossFork ? 0.96 : 0.92),
+              width: area * (isBossFork ? 0.85 : 0.78),
+              color: pastelPalette[colorIdx],
+              coreColor: PALETTE.white,
+              damage: damage * (isBossFork ? 0.85 : 0.8),
+              knockback: kb * 0.85,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              secondTickAt: stats.duration * 0.52,
+              secondTickDone: false,
+              chillDuration: 2.0,
+              chillFactor: 0.55,
+              bonusCritChance: isBossFork ? 0.25 : 0.08,
+              bossDamageMult: isBossFork ? 1.22 : 1.0,
+              armorShredDuration: isBossFork ? 3.5 : undefined,
+              armorShredBonus: isBossFork ? 0.25 : undefined,
+              afterglowDone: true,
+            });
+          }
+        }
+        ctx.spawnRingParticle(p.x, p.y, PALETTE.rose, 68, 0.28);
+        ctx.addScreenShake(3.2, 0.14);
+        return;
+      }
+
+      case 'bubble_tea_barrage': {
+        const isBossFork = branch.branch === 'B';
+        const spread = isBossFork
+          ? Math.min(0.28, (count - 1) * 0.08)
+          : Math.min(0.92, (count - 1) * 0.14);
+        for (let i = 0; i < count; i++) {
+          const angle =
+            count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
+          this.projectiles.push({
+            kind: 'linear',
+            sourceId: branch.id,
+            spriteId: 'arcane',
+            color: branch.color,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * stats.speed,
+            vy: Math.sin(angle) * stats.speed,
+            speed: stats.speed,
+            radius: isBossFork ? 13 : 12,
+            damage,
+            knockback: kb,
+            pierceLeft: pierce,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: angle,
+            spinSpeed: 10,
+            scale: isBossFork ? 2.1 : 1.95,
+            hitIds: new Set(),
+            explosiveRadius: area,
+            clusterShrapnelCount: isBossFork ? 0 : 3,
+            bonusCritChance: isBossFork ? 0.24 : 0.12,
+            bonusCritMult: isBossFork ? 0.35 : 0,
+            bossDamageMult: isBossFork ? 1.25 : 1.0,
+            armorShredDuration: isBossFork ? 3.5 : undefined,
+            armorShredBonus: isBossFork ? 0.25 : undefined,
+          });
+        }
+        return;
+      }
+
+      case 'shortcake_bastion': {
+        const isTeamFork = branch.branch === 'B';
+        const orbitRadius = Math.max(76, area * 0.85);
+        this.orbits = this.orbits.filter(
+          (o) => o.sourceId !== branch.id && o.sourceId !== 'shortcake_bastion'
+        );
+        this.orbits.push({
+          sourceId: branch.id,
+          visualKind: 'ward',
+          spriteId: 'axe',
+          color: branch.color,
+          count,
+          orbitRadius,
+          itemRadius: 19,
+          angularSpeed: stats.speed / Math.max(36, orbitRadius),
+          baseAngle: Math.random() * Math.PI * 2,
+          damage,
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          hitCooldowns: new Map(),
+          cleavePulseTimer: isTeamFork ? undefined : 0.85,
+          shieldPulseTimer: isTeamFork ? 1.5 : undefined,
+          shieldAmount: isTeamFork ? Math.max(8, Math.round(p.maxHp * 0.1)) : undefined,
+        });
+        return;
+      }
+
       default:
         assertNever(id);
     }
@@ -2584,13 +3429,33 @@ export class AbilityRunner {
       }
 
       // Advance position & rotation
-      proj.x += proj.vx * dt;
-      proj.y += proj.vy * dt;
+      const stepDx = proj.vx * dt;
+      const stepDy = proj.vy * dt;
+      if (proj.originX === undefined || proj.originY === undefined) {
+        proj.originX = proj.x;
+        proj.originY = proj.y;
+      }
+      proj.x += stepDx;
+      proj.y += stepDy;
+      proj.distanceTraveled = (proj.distanceTraveled ?? 0) + Math.hypot(stepDx, stepDy);
       if (proj.spinSpeed !== 0) {
         proj.rotation += proj.spinSpeed * dt;
       }
 
-      // Firestorm pull_vortex mechanic
+      // Cap standard ranged projectile travel distance to ~viewport-edge range (~850-950 px)
+      // so ranged builds cannot clear mobs off-screen before they appear.
+      const isStandardRanged =
+        proj.kind === 'linear' || proj.kind === 'homing' || proj.kind === 'ricochet';
+      if (isStandardRanged) {
+        const capRange = proj.maxRange ?? STANDARD_RANGED_MAX_RANGE;
+        const distFromPlayerSq = (proj.x - p.x) * (proj.x - p.x) + (proj.y - p.y) * (proj.y - p.y);
+        if (proj.distanceTraveled >= capRange || distFromPlayerSq >= (capRange + 45) * (capRange + 45)) {
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Firestorm / Cotton Candy Vortex / Dough Hook pull_vortex mechanic
       if (proj.pullRadius && proj.pullStrength) {
         const pulled = ctx.spatialHash.queryRadius(
           proj.x,
@@ -2628,13 +3493,24 @@ export class AbilityRunner {
           proj.hitIds.add(enemy.id);
         }
 
+        // Apply slight long-range damage falloff (up to -20% between 450px and 900px) on ranged projectiles
+        let hitDamage = proj.damage;
+        if (isStandardRanged) {
+          const hitDist = Math.hypot(enemy.x - p.x, enemy.y - p.y);
+          if (hitDist > FALLOFF_START_DIST) {
+            const falloffSpan = Math.max(1, (proj.maxRange ?? STANDARD_RANGED_MAX_RANGE) - FALLOFF_START_DIST);
+            const falloffT = Math.min(1, (hitDist - FALLOFF_START_DIST) / falloffSpan);
+            hitDamage *= 1 - falloffT * MAX_RANGE_FALLOFF_PENALTY;
+          }
+        }
+
         // Apply direct or explosive hit
         if (proj.explosiveRadius && !proj.explosiveFinish) {
           this.triggerExplosion(
             proj.x,
             proj.y,
             proj.explosiveRadius,
-            proj.damage,
+            hitDamage,
             proj.knockback,
             proj.color,
             ctx,
@@ -2648,13 +3524,13 @@ export class AbilityRunner {
               proj.x,
               proj.y,
               proj.clusterShrapnelCount,
-              proj.damage * 0.45,
+              hitDamage * 0.45,
               proj.knockback * 0.5,
               ctx
             );
           }
         } else {
-          ctx.damageEnemy(enemy, proj.damage, {
+          ctx.damageEnemy(enemy, hitDamage, {
             knockback: proj.knockback,
             sourceX: proj.x - proj.vx * 0.05,
             sourceY: proj.y - proj.vy * 0.05,
@@ -2668,6 +3544,8 @@ export class AbilityRunner {
             armorShredBonus: proj.armorShredBonus,
             shatterBonus: proj.shatterBonus,
             bonusCritChance: proj.bonusCritChance,
+            bonusCritMult: proj.bonusCritMult,
+            bossDamageMult: proj.bossDamageMult,
           });
           if (proj.grantStarlightBuffOnHit) {
             const auraR = 190 * ctx.stats.areaMult * (ctx.stats.hasAuraRadiusBoost ? 1.25 : 1);
@@ -2877,13 +3755,16 @@ export class AbilityRunner {
         continue;
       }
 
-      // Keep beams anchored to player for snappy tracking
+      // Keep beams anchored to player for snappy tracking + optional angular sweep (Kaleidoscope Sugar Beam)
       b.x = ctx.player.x;
       b.y = ctx.player.y;
+      if (b.sweepSpeed) {
+        b.angle += b.sweepSpeed * dt;
+      }
       const x2 = b.x + Math.cos(b.angle) * b.length;
       const y2 = b.y + Math.sin(b.angle) * b.length;
 
-      // Second sear tick for sustained beams (plasma_beam, tempest_lance)
+      // Second sear tick for sustained beams (plasma_beam, tempest_lance, kaleidoscope_sugar_beam)
       let dmgMultiplier = 1;
       if (!b.secondTickDone && b.secondTickAt !== undefined && b.age >= b.secondTickAt) {
         b.secondTickDone = true;
@@ -2943,6 +3824,11 @@ export class AbilityRunner {
             color: b.color,
             bonusCritChance: b.bonusCritChance,
             bonusCritMult: b.bonusCritMult,
+            bossDamageMult: b.bossDamageMult,
+            armorShredDuration: b.armorShredDuration,
+            armorShredBonus: b.armorShredBonus,
+            chillDuration: b.chillDuration,
+            chillFactor: b.chillFactor,
           });
 
           // Tempest Lance chain_arc_on_hit mechanic
@@ -3002,6 +3888,8 @@ export class AbilityRunner {
           burnDps: n.burnDps,
           burnDuration: n.burnDuration,
           burnColor: n.burnColor,
+          armorShredDuration: n.armorShredDuration,
+          armorShredBonus: n.armorShredBonus,
           shatterBonus: n.shatterBonus,
         });
         if (died) {
@@ -3172,9 +4060,9 @@ export class AbilityRunner {
         const dx = enemy.x - p.x;
         const dy = enemy.y - p.y;
         const dist = Math.hypot(dx, dy);
-        // Point-blank enemies are always hit; otherwise check sector angle
+        // Point-blank enemies are always hit; generous close-quarters sector forgiveness
         const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - arc.angle));
-        if (dist <= enemy.radius + 14 || angleDiff <= halfSpread + 0.14) {
+        if (dist <= enemy.radius + 18 || angleDiff <= halfSpread + 0.18) {
           arc.hitIds.add(enemy.id);
           ctx.damageEnemy(enemy, arc.damage, {
             knockback: arc.knockback,
@@ -3182,6 +4070,11 @@ export class AbilityRunner {
             sourceY: p.y,
             color: arc.color,
             tauntDuration: arc.tauntDuration,
+            extraHealOnHit: arc.healOnHit,
+            extraHealOnKill: arc.healOnKill,
+            bonusCritChance: arc.bonusCritChance,
+            armorShredDuration: arc.armorShredDuration,
+            armorShredBonus: arc.armorShredBonus,
           });
         }
       }
@@ -3206,6 +4099,9 @@ export class AbilityRunner {
             sourceX: s.x,
             sourceY: s.y,
             color: s.color,
+            armorShredDuration: s.armorShredDuration,
+            armorShredBonus: s.armorShredBonus,
+            bonusCritChance: s.bonusCritChance,
           });
           if (died) kills++;
         }
@@ -3293,7 +4189,8 @@ export class AbilityRunner {
     duration: number,
     color: string,
     ctx: CombatContext,
-    initialExcludeId?: number
+    initialExcludeId?: number,
+    stunDuration?: number
   ): void {
     const visited = new Set<number>();
     if (initialExcludeId !== undefined) visited.add(initialExcludeId);
@@ -3320,6 +4217,7 @@ export class AbilityRunner {
         sourceX: curX,
         sourceY: curY,
         color,
+        stunDuration,
       });
       ctx.spawnParticles(target.x, target.y, color, 5, { speedMin: 40, speedMax: 120 });
       curX = target.x;
@@ -3526,6 +4424,8 @@ export class AbilityRunner {
             color: z.color,
             armorShredBonus: z.armorShredBonus,
             armorShredDuration: z.armorShredDuration,
+            chillDuration: z.chillDuration,
+            chillFactor: z.chillFactor,
             burnDps: z.burnDps,
             burnDuration: z.burnDuration,
             burnColor: z.color,

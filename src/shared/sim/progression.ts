@@ -1,6 +1,12 @@
 import { ABILITIES, getAbilitiesForClass } from '../data/abilities';
 import { getAvailableBossArtifacts } from '../data/artifacts';
-import { CLASSES, MAX_ABILITY_LEVEL, MAX_ACTIVE_ABILITY_SLOTS } from '../data/classes';
+import {
+  CLASSES,
+  FUSION_UNLOCK_LEVELS,
+  MAX_ABILITY_LEVEL,
+  MAX_ACTIVE_ABILITY_SLOTS,
+  MAX_FUSION_SLOTS,
+} from '../data/classes';
 import { PALETTE } from '../data/palette';
 import { getSynergiesForClass } from '../data/synergies';
 import type {
@@ -18,32 +24,97 @@ import type {
   PlayerState,
 } from './types';
 
+// ============================================================================
+// MAGIC-SURVIVAL-STYLE 3-FUSION-SLOT PROGRESSION HELPERS
+// ============================================================================
+
+/**
+ * Returns how many Fusion/Synergy slots a player has unlocked at `level`:
+ * Slot 1 at Lv 12, Slot 2 at Lv 24, Slot 3 at Lv 36 (hard cap = 3).
+ */
+export function getUnlockedFusionSlots(level: number): number {
+  let unlocked = 0;
+  for (let i = 0; i < FUSION_UNLOCK_LEVELS.length; i++) {
+    if (level >= FUSION_UNLOCK_LEVELS[i]) {
+      unlocked++;
+    }
+  }
+  return Math.min(MAX_FUSION_SLOTS, unlocked);
+}
+
+/**
+ * Returns the next level threshold that unlocks a Fusion slot, or `null` once
+ * all 3 Fusion slots are unlocked or filled.
+ */
+export function getNextFusionUnlockLevel(level: number, activeFusions: number): number | null {
+  if (activeFusions >= MAX_FUSION_SLOTS) return null;
+  for (let i = 0; i < FUSION_UNLOCK_LEVELS.length; i++) {
+    if (level < FUSION_UNLOCK_LEVELS[i]) {
+      return FUSION_UNLOCK_LEVELS[i];
+    }
+  }
+  return null;
+}
+
+/**
+ * Formats the player-facing fusion progress string for HUD & upgrade modals:
+ * e.g. `Fusions: 1/3 — Next at Lv 24`, `Fusions: 0/3 — Slot Ready!`, or `Fusions: 3/3 — MAX`.
+ */
+export function formatFusionSlotStatus(level: number, activeFusions: number): string {
+  const clampedActive = Math.max(0, Math.min(MAX_FUSION_SLOTS, activeFusions));
+  if (clampedActive >= MAX_FUSION_SLOTS) {
+    return `Fusions: ${MAX_FUSION_SLOTS}/${MAX_FUSION_SLOTS} — MAX`;
+  }
+  const unlocked = getUnlockedFusionSlots(level);
+  const nextLv = getNextFusionUnlockLevel(level, clampedActive);
+  if (clampedActive < unlocked) {
+    return nextLv
+      ? `Fusions: ${clampedActive}/${MAX_FUSION_SLOTS} — Slot Ready (Next Lv ${nextLv})`
+      : `Fusions: ${clampedActive}/${MAX_FUSION_SLOTS} — Slot Ready!`;
+  }
+  return nextLv
+    ? `Fusions: ${clampedActive}/${MAX_FUSION_SLOTS} — Next at Lv ${nextLv}`
+    : `Fusions: ${clampedActive}/${MAX_FUSION_SLOTS}`;
+}
+
+export function canEvolveMoreFusions(
+  player: Pick<PlayerState, 'level' | 'ownedSynergies'>
+): boolean {
+  const active = player.ownedSynergies.size;
+  if (active >= MAX_FUSION_SLOTS) return false;
+  return active < getUnlockedFusionSlots(player.level);
+}
+
 /**
  * Pure stat aggregation from hero base stats, Global Passive Ledger,
- * owned artifacts, and active temporary buffs (e.g., Retribution Aegis).
+ * active passive abilities, owned artifacts, and active temporary buffs.
  */
-export function buildComputedStats(player: Pick<
-  PlayerState,
-  'heroId' | 'globalPassives' | 'ownedArtifacts' | 'retributionBuffTimer'
-> &
-  Partial<
-    Pick<
-      PlayerState,
-      | 'hasteBuffTimer'
-      | 'starlightBuffTimer'
-      | 'sharedCdAuraTimer'
-      | 'totemRegenTimer'
-      | 'compassHasteStacks'
-      | 'compassHasteTimer'
-      | 'macaronAuraTimer'
+export function buildComputedStats(
+  player: Pick<
+    PlayerState,
+    'heroId' | 'globalPassives' | 'ownedArtifacts' | 'retributionBuffTimer'
+  > &
+    Partial<
+      Pick<
+        PlayerState,
+        | 'activeSlots'
+        | 'hasteBuffTimer'
+        | 'starlightBuffTimer'
+        | 'sharedCdAuraTimer'
+        | 'totemRegenTimer'
+        | 'compassHasteStacks'
+        | 'compassHasteTimer'
+        | 'macaronAuraTimer'
+      >
     >
-  >): ComputedPlayerStats {
+): ComputedPlayerStats {
   const base = CLASSES[player.heroId].baseStats;
   let maxHpFlat = 0;
   let maxHpMult = 0;
   let moveSpeedMult = 0;
   let pickupRadiusMult = 0;
   let armorBonus = 0;
+  let contactResistBonus = 0;
   let critChanceBonus = 0;
   let critMultBonus = 0;
   let hpRegenBonus = 0;
@@ -54,6 +125,8 @@ export function buildComputedStats(player: Pick<
   let knockbackMultBonus = 0;
   let projectileBonus = 0;
   let pierceBonus = 0;
+  let closeRangeCritBonus = 0;
+  let closeRangeDamageBonus = 0;
 
   for (let i = 0; i < player.globalPassives.length; i++) {
     const m = player.globalPassives[i].modifiers;
@@ -62,6 +135,7 @@ export function buildComputedStats(player: Pick<
     if (m.moveSpeedMult) moveSpeedMult += m.moveSpeedMult;
     if (m.pickupRadiusMult) pickupRadiusMult += m.pickupRadiusMult;
     if (m.armor) armorBonus += m.armor;
+    if (m.contactResist) contactResistBonus += m.contactResist;
     if (m.critChance) critChanceBonus += m.critChance;
     if (m.critMultiplier) critMultBonus += m.critMultiplier;
     if (m.hpRegen) hpRegenBonus += m.hpRegen;
@@ -74,9 +148,26 @@ export function buildComputedStats(player: Pick<
     if (m.pierceBonus) pierceBonus += m.pierceBonus;
   }
 
+  // Per-level scaling for active passive abilities (Sour Candy Core, Sponge Cake Padding)
+  const slots = player.activeSlots ?? [];
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    if (slot.kind !== 'ability') continue;
+    if (slot.id === 'sour_candy_core') {
+      critChanceBonus += slot.level * 0.015;
+      closeRangeCritBonus += slot.level * 0.02;
+      closeRangeDamageBonus += slot.level * 0.03;
+    } else if (slot.id === 'sponge_cake_padding') {
+      contactResistBonus += slot.level * 0.03;
+      maxHpFlat += slot.level * 6;
+    }
+  }
+
   const retributionBonus = player.retributionBuffTimer > 0 ? 0.25 : 0;
   const hasteMoveBonus = (player.hasteBuffTimer ?? 0) > 0 ? 0.22 : 0;
   const hasteCdBonus = (player.hasteBuffTimer ?? 0) > 0 ? 0.16 : 0;
+  // Sugar-Rush Aura grants +12% Crit Chance alongside move speed & cooldown haste
+  const hasteCritBonus = (player.hasteBuffTimer ?? 0) > 0 ? 0.12 : 0;
   const starlightCritBonus = (player.starlightBuffTimer ?? 0) > 0 ? 0.15 : 0;
   const starlightCdBonus = (player.starlightBuffTimer ?? 0) > 0 ? 0.12 : 0;
   const sharedCdBonus = (player.sharedCdAuraTimer ?? 0) > 0 ? 0.12 : 0;
@@ -94,16 +185,24 @@ export function buildComputedStats(player: Pick<
 
   const hasMacaronResonanceCharm = player.ownedArtifacts.includes('macaron_resonance_charm');
   const hasCursedLicoriceDice = player.ownedArtifacts.includes('cursed_licorice_dice');
+  const classDmgMult = base.baseDamageMult ?? 1.0;
+  const classAreaMult = base.baseAreaMult ?? 1.0;
 
   return {
     maxHp: Math.max(40, Math.round((base.maxHp + maxHpFlat) * Math.max(0.4, 1 + maxHpMult))),
     moveSpeed: base.moveSpeed * (1 + moveSpeedMult + hasteMoveBonus + compassHasteBonus),
     pickupRadius: base.pickupRadius * (1 + pickupRadiusMult),
     armor: Math.min(0.75, base.armor + armorBonus),
-    critChance: Math.min(0.95, base.critChance + critChanceBonus + starlightCritBonus),
+    contactDamageResist: Math.min(0.65, base.contactDamageResist + contactResistBonus),
+    flatDamageReduction: base.flatDamageReduction ?? 0,
+    critChance: Math.min(
+      0.95,
+      base.critChance + critChanceBonus + hasteCritBonus + starlightCritBonus
+    ),
     critMultiplier: base.critMultiplier + critMultBonus,
     hpRegen: base.hpRegen + hpRegenBonus + totemRegenBonus,
-    damageMult: 0.85 + damageMultBonus * 0.8 + retributionBonus,
+    damageMult: (0.85 + damageMultBonus * 0.8 + retributionBonus) * classDmgMult,
+    bossDamageMult: base.bossDamageMult ?? 1.0,
     cooldownMult: Math.max(
       0.42,
       1.18 -
@@ -114,13 +213,21 @@ export function buildComputedStats(player: Pick<
           compassHasteBonus +
           macaronAuraBonus)
     ),
-    areaMult: 1 + areaMultBonus,
+    areaMult: (1 + areaMultBonus) * classAreaMult,
     xpGainMult: 1 + xpGainMultBonus,
     knockbackMult: 1 + knockbackMultBonus,
     projectileBonus: Math.min(1, Math.round(projectileBonus * 0.8)),
     pierceBonus: Math.round(pierceBonus),
+    reviveSpeedMult: base.reviveSpeedMult ?? 1.0,
+    reviveRadiusMult: base.reviveRadiusMult ?? 1.0,
+    waferAegisIntervalSec: base.waferAegisIntervalSec ?? 0,
+    noShields: Boolean(base.noShields),
+    closeRangeLifesteal: base.closeRangeLifesteal ?? 0,
+    killHealFlat: base.killHealFlat ?? 0,
+    closeRangeCritBonus,
+    closeRangeDamageBonus,
     hasRetributionAegis: player.ownedArtifacts.includes('retribution_aegis'),
-    hasOverhealToShield: player.ownedArtifacts.includes('aether_alembic'),
+    hasOverhealToShield: !base.noShields && player.ownedArtifacts.includes('aether_alembic'),
     hasAuraRadiusBoost: hasMacaronResonanceCharm,
     hasPrismSugarLens: player.ownedArtifacts.includes('prism_sugar_lens'),
     hasWhippedMirageBell: player.ownedArtifacts.includes('whipped_mirage_bell'),
@@ -137,9 +244,11 @@ export function buildComputedStats(player: Pick<
 
 /**
  * Returns all Synergy Evolutions currently ready for a player
- * (both component abilities active at Lv 10 and Synergy not yet owned).
+ * (both component abilities active at Lv 10, Synergy not yet owned,
+ * AND the player has an open Fusion slot unlocked at Lv 12 / 24 / 36, max 3).
  */
 export function getAvailableSynergyEvolutionsForPlayer(player: PlayerState): SynergyDef[] {
+  if (!canEvolveMoreFusions(player)) return [];
   const classSynergies = getSynergiesForClass(player.heroId);
   return classSynergies.filter((syn) => {
     if (player.ownedSynergies.has(syn.id)) return false;
@@ -185,6 +294,9 @@ export function formatGlobalPassiveShortTag(
   if (modifiers.moveSpeedMult) {
     return `ALL +${Math.round(modifiers.moveSpeedMult * 100)}% SPD`;
   }
+  if (modifiers.contactResist) {
+    return `ALL +${Math.round(modifiers.contactResist * 100)}% CONT`;
+  }
   if (modifiers.armor) {
     return `ALL +${Math.round(modifiers.armor * 100)}% ARM`;
   }
@@ -208,6 +320,8 @@ export function formatGlobalPassiveShortTag(
 
 export function formatAbilityStepShortTag(step?: AbilityLevelStep): string {
   if (!step) return 'UPGRADE';
+  if (step.description.includes('Close Crit')) return '+CLOSE CRIT';
+  if (step.description.includes('Contact Resist')) return '+3% CONT +HP';
   const d = step.deltas;
   if (d.count && d.count > 0) return `+${d.count} Proj`;
   if (d.pierce && d.pierce > 0) return `+${d.pierce} Pierce`;

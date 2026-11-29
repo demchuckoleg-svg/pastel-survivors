@@ -142,7 +142,13 @@ const SNAPSHOT_SELF_PENDING_OFFSET = 20;
 // DETERMINISTIC ENUM <-> U8 LOOKUP TABLES
 // ============================================================================
 
-export const HERO_IDS: readonly HeroId[] = ['mage', 'ranger', 'knight', 'alchemist'] as const;
+export const HERO_IDS: readonly HeroId[] = [
+  'mage',
+  'ranger',
+  'knight',
+  'alchemist',
+  'mochi_brawler',
+] as const;
 
 export function encodeClassId(heroId: HeroId): number {
   const idx = HERO_IDS.indexOf(heroId);
@@ -347,7 +353,35 @@ export const ABILITY_AND_SYNERGY_IDS: readonly CombatSourceId[] = [
   'aegis_lantern',
   'plague_glacier',
   'celestial_panacea',
-  // Branching Synergy Evolutions (60..99, 40 branch IDs)
+  // Mochi Brawler abilities (60..69)
+  'whipped_knuckles',
+  'caramel_uppercut',
+  'berry_dropkick',
+  'tapioca_stomp',
+  'dough_hook',
+  'jam_knuckle_aura',
+  'matcha_palm',
+  'red_bean_smash',
+  'sesame_flurry',
+  'syrup_counter',
+  // Mochi Brawler synergies (70..74)
+  'mochi_haymaker',
+  'crimson_meteor_drop',
+  'glazed_cyclone',
+  'azuki_cataclysm',
+  'sticky_ring_brawl',
+  // Shared Sweet Pool abilities (75..80)
+  'caramel_beam',
+  'frosting_nova',
+  'boba_volley',
+  'sour_candy_core',
+  'sprinkle_chakram',
+  'sponge_cake_padding',
+  // Shared Sweet Pool synergies (81..83)
+  'kaleidoscope_sugar_beam',
+  'bubble_tea_barrage',
+  'shortcake_bastion',
+  // Branching Synergy Evolutions (84..139, 56 branch IDs)
   ...EVOLUTION_BRANCH_IDS,
 ] as const;
 
@@ -642,6 +676,9 @@ export type ServerRichEventMessage =
       choices: LevelUpChoice[];
       pendingQueueCount: number;
       rerollsLeft?: number;
+      activeFusions?: number;
+      unlockedFusionSlots?: number;
+      maxFusionSlots?: number;
     }
   | {
       type: 'UpgradeApplied';
@@ -658,6 +695,9 @@ export type ServerRichEventMessage =
       artifactId?: ArtifactId;
       nextLevel?: number;
       remainingQueueCount: number;
+      activeFusions?: number;
+      unlockedFusionSlots?: number;
+      maxFusionSlots?: number;
     }
   | {
       type: 'GameOver';
@@ -744,6 +784,9 @@ export type ServerControlMessage =
       isHost: boolean;
       roomState: RoomStatePayload;
       personalUpgrade: PersonalUpgradePayload | null;
+      activeFusions?: number;
+      unlockedFusionSlots?: number;
+      maxFusionSlots?: number;
     }
   | {
       type: 'PLAYER_DISCONNECTED';
@@ -1877,7 +1920,13 @@ export function peekBinaryOpcode(input: ArrayBuffer | Uint8Array): number | null
 // ============================================================================
 
 export function isValidHeroId(value: unknown): value is HeroId {
-  return value === 'mage' || value === 'ranger' || value === 'knight' || value === 'alchemist';
+  return (
+    value === 'mage' ||
+    value === 'ranger' ||
+    value === 'knight' ||
+    value === 'alchemist' ||
+    value === 'mochi_brawler'
+  );
 }
 
 export function isValidPaceMode(value: unknown): value is RoomPaceMode {

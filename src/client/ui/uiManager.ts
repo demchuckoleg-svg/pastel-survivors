@@ -98,6 +98,7 @@ const HERO_ROLE_BADGES: Record<HeroId, { text: string; cls: string }> = {
   mage: { text: 'CC / AOE', cls: 'cc' },
   ranger: { text: 'BURST', cls: 'burst' },
   alchemist: { text: 'SUPPORT', cls: 'support' },
+  mochi_brawler: { text: 'VAMP', cls: 'vamp' },
 };
 
 function heroRoleBadgeHtml(heroId: HeroId): string {
@@ -153,6 +154,7 @@ export class UIManager {
   private hudBossAttack!: HTMLSpanElement;
   private hudBossFill!: HTMLDivElement;
   private hudBossHpText!: HTMLDivElement;
+  private hudFusionBar!: HTMLDivElement;
   private hudSlotsStrip!: HTMLDivElement;
   private hudArtifactsStrip!: HTMLDivElement;
 
@@ -160,6 +162,7 @@ export class UIManager {
   private menuPreviewCanvases: Array<{ heroId: HeroId; canvas: HTMLCanvasElement }> = [];
 
   // Dirty-checking cache for HUD DOM updates
+  private lastFusionKey = '';
   private lastSlotsKey = '';
   private lastArtifactsKey = '';
   private lastSquadKey = '';
@@ -212,6 +215,7 @@ export class UIManager {
       ranger: this.game.sprites.heroes.ranger[0].toDataURL(),
       knight: this.game.sprites.heroes.knight[0].toDataURL(),
       alchemist: this.game.sprites.heroes.alchemist[0].toDataURL(),
+      mochi_brawler: this.game.sprites.heroes.mochi_brawler[0].toDataURL(),
     };
 
     this.root.innerHTML = '';
@@ -556,7 +560,7 @@ export class UIManager {
         <div class="title-screen">
           <div class="title-badge-pill">16x16 PIXEL-ART ROGUELITE</div>
           <h1 class="menu-title title-main-heading">PASTEL SURVIVORS</h1>
-          <p class="menu-subtitle">3 Heroes • 30 Abilities • 15 Synergies • 3 Bosses • 1–4P Co-op</p>
+          <p class="menu-subtitle">5 Heroes • 56 Abilities • 3 Fusion Slots • 5 Bosses • 1–4P Co-op</p>
 
           <div class="title-nav-stack">
             <button type="button" class="px-btn px-btn-primary title-nav-btn title-play-btn" data-menu-nav="class_select">
@@ -1225,6 +1229,7 @@ export class UIManager {
           </div>
 
           <p class="class-desc">${escapeHtml(cls.description)}</p>
+          <div class="hero-role-summary-pill">${escapeHtml(cls.roleSummary)}</div>
 
           <div class="class-stats-grid">
             <div class="class-stat-pill"><span>HP</span><span>${cls.baseStats.maxHp}</span></div>
@@ -1245,7 +1250,7 @@ export class UIManager {
 
           <div class="hero-abilities-section">
             <div class="hero-abilities-header">
-              <span>Class Abilities</span>
+              <span>Class & Shared Sweet Pool (8 Fusions · 3 Slots @ Lv 12/24/36)</span>
               <span class="px-pill">${classAbilities.length} ABILITIES</span>
             </div>
             <div class="hero-abilities-grid">
@@ -1723,7 +1728,10 @@ export class UIManager {
       </div>
 
       <div class="hud-bottom-dock">
-        <div class="hud-slots-strip" data-hud-slots></div>
+        <div class="hud-loadout-col">
+          <div class="hud-fusion-bar" data-hud-fusion></div>
+          <div class="hud-slots-strip" data-hud-slots></div>
+        </div>
         <div class="hud-artifacts-strip hidden" data-hud-artifacts></div>
       </div>
     `;
@@ -1751,6 +1759,7 @@ export class UIManager {
     this.hudBossAttack = this.hudLayer.querySelector('[data-hud-boss-attack]')!;
     this.hudBossFill = this.hudLayer.querySelector('[data-hud-boss-fill]')!;
     this.hudBossHpText = this.hudLayer.querySelector('[data-hud-boss-hp-text]')!;
+    this.hudFusionBar = this.hudLayer.querySelector('[data-hud-fusion]')!;
     this.hudSlotsStrip = this.hudLayer.querySelector('[data-hud-slots]')!;
     this.hudArtifactsStrip = this.hudLayer.querySelector('[data-hud-artifacts]')!;
 
@@ -1778,6 +1787,7 @@ export class UIManager {
   }
 
   private resetHudCaches(): void {
+    this.lastFusionKey = '';
     this.lastSlotsKey = '';
     this.lastArtifactsKey = '';
     this.lastSquadKey = '';
@@ -2047,6 +2057,25 @@ export class UIManager {
       }
     }
 
+    // 3-Slot Fusion Progress Bar (Lv 12 / 24 / 36)
+    const fp = this.game.getFusionProgress();
+    const fusionKey = `${fp.active}/${fp.unlocked}/${fp.max}:${fp.nextLevel ?? 'max'}`;
+    if (force || fusionKey !== this.lastFusionKey) {
+      this.lastFusionKey = fusionKey;
+      const pipsHtml: string[] = [];
+      for (let i = 0; i < fp.max; i++) {
+        const state = i < fp.active ? 'filled' : i < fp.unlocked ? 'open' : 'locked';
+        const pipSymbol = state === 'filled' ? '★' : state === 'open' ? '◇' : '·';
+        pipsHtml.push(`<span class="hud-fusion-pip ${state}">${pipSymbol}</span>`);
+      }
+      this.hudFusionBar.classList.toggle('is-capped', fp.active >= fp.max);
+      this.hudFusionBar.classList.toggle('has-open', fp.active < fp.unlocked);
+      this.hudFusionBar.innerHTML = `
+        <span class="hud-fusion-pips" aria-hidden="true">${pipsHtml.join('')}</span>
+        <span class="hud-fusion-text">${escapeHtml(fp.label)}</span>
+      `;
+    }
+
     // 6-slot Ability Strip
     const slots = this.game.getActiveSlots();
     const slotsKey = slots.map((s) => `${s.kind}:${s.id}:${s.level}`).join('|');
@@ -2215,6 +2244,7 @@ export class UIManager {
           <span class="live-upgrade-source-pill ${
             up.source === 'boss_chest' || isEvolutionFork ? 'chest' : ''
           }">${sourceTag}</span>
+          <span class="live-fusion-pill">${escapeHtml(this.game.getFusionProgress().label)}</span>
           ${rerollBtnHtml}
           ${overflowBadgeHtml}
         </div>
@@ -2394,6 +2424,7 @@ export class UIManager {
               : `Choose 1 upgrade (${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} active slots used)`
           }</p>
           <div class="modal-header-pills">
+            <span class="px-pill fusion-progress-pill">${escapeHtml(this.game.getFusionProgress().label)}</span>
             ${queuePill}
             ${rerollBtnHtml}
           </div>
@@ -2690,7 +2721,7 @@ export class UIManager {
             STATS & PASSIVES
           </button>
           <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'synergies' ? 'active' : ''}" data-pause-tab="synergies">
-            SYNERGIES (${ownedSynergies.size}/${synergies.length})
+            FUSIONS (${this.game.getFusionProgress().active}/${this.game.getFusionProgress().max})
           </button>
         </div>
 
@@ -2737,8 +2768,8 @@ export class UIManager {
 
           <div class="pause-section ${synHiddenMobile}" data-pause-panel="synergies">
             <h3 class="pause-section-title">
-              <span>${escapeHtml(classDef.name)} Synergy Reference (Lv 10 + Lv 10)</span>
-              <span class="px-pill">${ownedSynergies.size}/${synergies.length}</span>
+              <span>${escapeHtml(classDef.name)} Fusion Recipes (${synergies.length} Paths • Max 3/Run)</span>
+              <span class="px-pill fusion-progress-pill">${escapeHtml(this.game.getFusionProgress().label)}</span>
             </h3>
             <div class="synergy-ref-list">
               ${synergyRowsHtml}
