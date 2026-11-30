@@ -431,20 +431,31 @@ export class AbilityRenderer {
         drawPixelSegment(ctx2d, vfx.chainLink, pScreen.x, pScreen.y, pos.x, pos.y, 10, undefined, 0.9, 14);
       }
 
-      // Firestorm swirling pixel cyclone halo
-      if (proj.sourceId === 'firestorm') {
-        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, Math.min(48, proj.radius * 0.95), PALETTE.coral, 0.3);
-        drawRotatedPixelSprite(
+      // Firestorm blazing fire tornado (larger than green wind_blade tornado)
+      if (
+        proj.sourceId === 'firestorm' ||
+        proj.sourceId === 'firestorm_a' ||
+        proj.sourceId === 'firestorm_b'
+      ) {
+        drawTintedPixelRing(
           ctx2d,
-          vfx.projFirestormHalo,
+          vfx.zoneFill,
           pos.x,
           pos.y,
-          proj.rotation,
-          Math.min(2.8, Math.max(1.5, (proj.radius * 1.05) / 16))
+          Math.min(60, proj.radius * 1.1),
+          PALETTE.coral,
+          0.32
         );
-      }
-
-      if (proj.sourceId === 'wind_blade') {
+        const sway = Math.sin(proj.age * 18) * 0.18;
+        drawRotatedPixelSprite(
+          ctx2d,
+          vfx.projFireTornado,
+          pos.x,
+          pos.y,
+          sway,
+          Math.min(4.2, Math.max(3.0, (proj.radius * 1.15) / 16))
+        );
+      } else if (proj.sourceId === 'wind_blade') {
         const sway = Math.sin(proj.age * 16) * 0.16;
         drawRotatedPixelSprite(
           ctx2d,

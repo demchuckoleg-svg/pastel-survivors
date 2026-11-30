@@ -26,6 +26,7 @@ export interface VfxSpriteAtlas {
   orbitalFist: HTMLCanvasElement;
   vampOrb: HTMLCanvasElement;
   projWindBlade: HTMLCanvasElement;
+  projFireTornado: HTMLCanvasElement;
   projDashSlash: HTMLCanvasElement;
   projFirestormHalo: HTMLCanvasElement;
   projOrbGeneric: HTMLCanvasElement;
@@ -351,6 +352,25 @@ const PROJ_WIND_BLADE = [
   '.......kk.......',
   '.......kk.......',
   '................',
+];
+
+const PROJ_FIRE_TORNADO = [
+  '.k.kkkkkkkkkk.k.',
+  'kRkrrywwwwyrrkRk',
+  'kRrppyyyyyyppRrk',
+  '.kRRrppwwpprRRk.',
+  '..kRrppyyppRrk..',
+  '.k.kRrpyyprRk.k.',
+  '...kRppwwppRk...',
+  '...kRrpyyprRk...',
+  '....kRpyypRk....',
+  '....kRrwwrRk....',
+  '.....kRppRk.....',
+  '.....kRyyRk.....',
+  '......kRrk......',
+  '......kryk......',
+  '.......kk.......',
+  '.......kk.......',
 ];
 
 const PROJ_DASH_SLASH = [
@@ -1188,6 +1208,7 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     orbitalFist: bakeMatrix(ORBITAL_FIST),
     vampOrb: bakeMirrored(VAMP_ORB_HALF, 8),
     projWindBlade: bakeMatrix(PROJ_WIND_BLADE),
+    projFireTornado: bakeMatrix(PROJ_FIRE_TORNADO),
     projDashSlash: bakeMatrix(PROJ_DASH_SLASH),
     projFirestormHalo: bakeMirrored(PROJ_FIRESTORM_HALO_HALF, 8),
     projOrbGeneric: bakeMirrored(PROJ_ORB_GENERIC_HALF, 8),

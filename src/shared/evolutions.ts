@@ -99,16 +99,16 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     projectileSprite: 'fireball',
     color: PALETTE.coral,
     requires: ['fireball', 'wind_blade'],
-    description: 'Blazing flame cyclones forged from Sugar Bolt and Cotton Candy Gust.',
+    description: 'Giant blazing fire tornadoes forged from Sugar Bolt and Cotton Candy Gust.',
     branchA: {
       role: 'SWARM',
       name: 'Toffee Twister',
       shortTag: 'SWARM · VORTEX',
       color: PALETTE.coral,
-      description: '5 wide flame cyclones pull hordes inward and burst in scorching blasts.',
+      description: '5 massive fire tornadoes powerfully pull hordes inward and burst in scorching blasts.',
       evolvedSpec: {
         behavior: 'boomerang',
-        summary: '5 wide spiraling flame cyclones with strong vortex pull and explosive embers.',
+        summary: '5 massive spiraling fire tornadoes with intense vortex pull and explosive embers.',
         specialMechanics: ['pull_vortex', 'burn_dot', 'explosive_finish'],
         stats: {
           damage: 74,
@@ -132,11 +132,11 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Crème Brûlée Lance',
       shortTag: 'BOSS · SHRED',
       color: PALETTE.peachDark,
-      description: '3 toasted caramel cyclones melt frosting (+30% vuln) with high sizzle DPS.',
+      description: '3 giant caramel fire tornadoes pull foes in and melt frosting (+30% vuln) with high sizzle DPS.',
       evolvedSpec: {
         behavior: 'boomerang',
-        summary: 'Focused high-speed solar cyclones that shred boss armor and inflict heavy burn.',
-        specialMechanics: ['armor_shred_30', 'heavy_burn_dot', 'crit_surge'],
+        summary: 'Focused giant fire tornadoes that pull foes inward, shred boss armor, and inflict heavy burn.',
+        specialMechanics: ['pull_vortex', 'armor_shred_30', 'heavy_burn_dot', 'crit_surge'],
         stats: {
           damage: 112,
           cooldown: 1.05,

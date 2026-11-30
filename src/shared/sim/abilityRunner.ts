@@ -58,7 +58,13 @@ export interface CombatContext {
   viewportWidth: number;
   viewportHeight: number;
   damageEnemy: (enemy: EnemyEntity, rawDamage: number, opts?: DamageOptions) => boolean;
-  tauntNearbyEnemies?: (x: number, y: number, radius: number, durationSec: number) => number;
+  tauntNearbyEnemies?: (
+    x: number,
+    y: number,
+    radius: number,
+    durationSec: number,
+    toPoint?: boolean
+  ) => number;
   healPlayer: (amount: number) => void;
   spawnVampOrb?: (fromX: number, fromY: number, healAmount: number) => void;
   getLowestHpAlly?: () => { id: PlayerId; x: number; y: number } | null;
@@ -2154,6 +2160,7 @@ export class AbilityRunner {
           const a = baseAngle + (i - (decoys - 1) * 0.5) * 0.7;
           const dx = p.x + Math.cos(a) * 95;
           const dy = p.y + Math.sin(a) * 95;
+          const tauntRadius = Math.max(180, area * 3.5);
           this.tripwires.push({
             sourceId: 'boba_volley',
             variant: 'decoy',
@@ -2168,9 +2175,11 @@ export class AbilityRunner {
             age: 0,
             maxLife: 2.5,
             triggered: false,
+            tauntPulseTimer: 0.5,
+            tauntRadius,
             hitCooldowns: new Map(),
           });
-          ctx.tauntNearbyEnemies?.(dx, dy, Math.max(180, area * 3.5), 2.2);
+          ctx.tauntNearbyEnemies?.(dx, dy, tauntRadius, 2.5, true);
           ctx.spawnRingParticle(dx, dy, PALETTE.lavenderDark, 44, 0.3);
         }
         return;
@@ -2818,7 +2827,8 @@ export class AbilityRunner {
       // MAGE SYNERGIES (5)
       // ----------------------------------------------------------------------
       case 'firestorm': {
-        // Blazing tornado fireballs: pull_vortex, burn_dot, explosive_finish
+        // Blazing fire tornadoes: strong pull_vortex, burn_dot, explosive_finish
+        const isSwarmFork = branch.branch !== 'B';
         for (let i = 0; i < count; i++) {
           const angle = baseAngle + (i * Math.PI * 2) / count;
           this.projectiles.push({
@@ -2831,7 +2841,7 @@ export class AbilityRunner {
             vx: Math.cos(angle) * stats.speed,
             vy: Math.sin(angle) * stats.speed,
             speed: stats.speed,
-            radius: Math.max(26, area * 0.58),
+            radius: Math.max(36, area * (isSwarmFork ? 0.72 : 0.65)),
             damage,
             knockback: kb,
             pierceLeft: Math.max(3, pierce),
@@ -2839,11 +2849,11 @@ export class AbilityRunner {
             maxLife: stats.duration,
             rotation: angle,
             spinSpeed: 14,
-            scale: 2.8,
+            scale: isSwarmFork ? 3.5 : 3.1,
             hitIds: new Set(),
             hitCooldowns: new Map(),
-            pullRadius: area * 1.5,
-            pullStrength: 175,
+            pullRadius: Math.max(155, area * (isSwarmFork ? 2.65 : 2.15)),
+            pullStrength: isSwarmFork ? 340 : 275,
             burnDps: damage * 0.28,
             burnDuration: 2.5,
             burnColor: PALETTE.coral,
@@ -3750,6 +3760,8 @@ export class AbilityRunner {
           const a = baseAngle + (i - (decoys - 1) * 0.5) * 0.9;
           const dx = p.x + Math.cos(a) * 105;
           const dy = p.y + Math.sin(a) * 105;
+          const decoyLife = isBossFork ? 3.2 : 2.4;
+          const tauntRadius = 230;
           this.tripwires.push({
             sourceId: branch.id,
             variant: 'decoy',
@@ -3762,12 +3774,14 @@ export class AbilityRunner {
             damage: damage * (isBossFork ? 1.85 : 1.55),
             knockback: kb * 1.25,
             age: 0,
-            maxLife: isBossFork ? 3.2 : 2.4,
+            maxLife: decoyLife,
             triggered: false,
             fireVolleyTimer: isBossFork ? 0.45 : undefined,
+            tauntPulseTimer: 0.5,
+            tauntRadius,
             hitCooldowns: new Map(),
           });
-          ctx.tauntNearbyEnemies?.(dx, dy, 230, 2.4);
+          ctx.tauntNearbyEnemies?.(dx, dy, tauntRadius, decoyLife, true);
           ctx.spawnRingParticle(dx, dy, branch.color, 50, 0.3);
         }
         return;
@@ -4384,7 +4398,8 @@ export class AbilityRunner {
           const dy = proj.y - enemy.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 8) {
-            const pull = proj.pullStrength * (1 - enemy.knockbackResist * 0.7) * dt;
+            const rawPull = proj.pullStrength * (1 - enemy.knockbackResist * 0.7) * dt;
+            const pull = Math.min(dist - 6, rawPull);
             enemy.x += (dx / dist) * pull;
             enemy.y += (dy / dist) * pull;
           }
@@ -5750,6 +5765,20 @@ export class AbilityRunner {
       }
 
       if (tr.variant === 'decoy') {
+        if (tr.tauntPulseTimer !== undefined && tr.age < tr.maxLife) {
+          tr.tauntPulseTimer -= dt;
+          if (tr.tauntPulseTimer <= 0) {
+            tr.tauntPulseTimer = 0.5;
+            const remaining = Math.max(0.2, tr.maxLife - tr.age);
+            ctx.tauntNearbyEnemies?.(
+              tr.x1,
+              tr.y1,
+              tr.tauntRadius ?? Math.max(180, tr.radius * 2.4),
+              remaining,
+              true
+            );
+          }
+        }
         if (tr.fireVolleyTimer !== undefined) {
           tr.fireVolleyTimer -= dt;
           if (tr.fireVolleyTimer <= 0) {

@@ -279,6 +279,8 @@ export interface EnemyEntity extends SpatialEntity {
   armorShredBonus: number;
   tauntTimer: number;
   tauntTargetId: PlayerId | null;
+  tauntTargetX: number | null;
+  tauntTargetY: number | null;
   stateFlags: number;
   rangedCooldown: number;
   aiState?: 'normal' | 'windup' | 'lunge';
@@ -977,6 +979,8 @@ export interface ActiveTripwireTrap {
   reflectDamage?: boolean;
   shrapnelCone?: boolean;
   fireVolleyTimer?: number;
+  tauntPulseTimer?: number;
+  tauntRadius?: number;
   hitCooldowns: Map<number, number>;
 }
 

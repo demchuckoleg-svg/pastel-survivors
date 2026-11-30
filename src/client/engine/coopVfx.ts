@@ -1559,24 +1559,35 @@ export class CoopVfxSystem {
           : 1;
       const alpha = Math.max(0, Math.min(1, fade)) * op;
 
-      if (proj.sourceId === 'firestorm') {
-        drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, Math.min(48, proj.radius * 0.95), PALETTE.coral, 0.32 * op);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        drawRotatedPixelSprite(
+      const isFirestorm =
+        proj.sourceId === 'firestorm' ||
+        proj.sourceId === 'firestorm_a' ||
+        proj.sourceId === 'firestorm_b';
+      if (isFirestorm) {
+        drawTintedPixelRing(
           ctx,
-          vfx.projFirestormHalo,
+          vfx.zoneFill,
           pos.x,
           pos.y,
-          proj.rotation,
-          Math.min(2.8, Math.max(1.5, (proj.radius * 1.05) / 16))
+          Math.min(60, proj.radius * 1.1),
+          PALETTE.coral,
+          0.32 * op
         );
-        ctx.restore();
       }
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (proj.sourceId === 'wind_blade') {
+      if (isFirestorm) {
+        const sway = Math.sin(proj.age * 18) * 0.18;
+        drawRotatedPixelSprite(
+          ctx,
+          vfx.projFireTornado,
+          pos.x,
+          pos.y,
+          sway,
+          Math.min(4.2, Math.max(3.0, (proj.radius * 1.15) / 16))
+        );
+      } else if (proj.sourceId === 'wind_blade') {
         const sway = Math.sin(proj.age * 16) * 0.16;
         drawRotatedPixelSprite(
           ctx,

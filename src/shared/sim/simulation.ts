@@ -1206,7 +1206,9 @@ export class GameSimulation {
     if (enemy.freezeTimer > 0) flags |= EnemyStateFlag.FROZEN;
     if (enemy.stunTimer > 0) flags |= EnemyStateFlag.STUNNED;
     if (enemy.burnTimer > 0) flags |= EnemyStateFlag.BURNING;
-    if (enemy.tauntTimer > 0 && enemy.tauntTargetId !== null) flags |= EnemyStateFlag.TAUNTED;
+    if (enemy.tauntTimer > 0 && (enemy.tauntTargetId !== null || enemy.tauntTargetX !== null)) {
+      flags |= EnemyStateFlag.TAUNTED;
+    }
     if (enemy.isElite) flags |= EnemyStateFlag.ELITE;
     if (enemy.armorShredTimer > 0) flags |= EnemyStateFlag.ARMOR_SHRED;
     enemy.chilled = enemy.slowTimer > 0;
@@ -1310,6 +1312,8 @@ export class GameSimulation {
       armorShredBonus: 0,
       tauntTimer: 0,
       tauntTargetId: null,
+      tauntTargetX: null,
+      tauntTargetY: null,
       stateFlags: isElite ? EnemyStateFlag.ELITE : EnemyStateFlag.NONE,
       rangedCooldown: def.rangedCooldown
         ? def.rangedCooldown * (0.5 + this.rng.next() * 0.5)
@@ -1410,6 +1414,8 @@ export class GameSimulation {
       armorShredBonus: 0,
       tauntTimer: 0,
       tauntTargetId: null,
+      tauntTargetX: null,
+      tauntTargetY: null,
       stateFlags: EnemyStateFlag.NONE,
       rangedCooldown: 0,
       aiState: 'normal',
@@ -1465,6 +1471,8 @@ export class GameSimulation {
         armorShredBonus: 0,
         tauntTimer: 0,
         tauntTargetId: null,
+        tauntTargetX: null,
+        tauntTargetY: null,
         stateFlags: EnemyStateFlag.NONE,
         rangedCooldown: 0,
         aiState: 'normal',
@@ -1656,6 +1664,8 @@ export class GameSimulation {
       const taunterId = opts.tauntTargetId ?? attacker.id;
       enemy.tauntTimer = Math.max(enemy.tauntTimer, opts.tauntDuration);
       enemy.tauntTargetId = taunterId;
+      enemy.tauntTargetX = null;
+      enemy.tauntTargetY = null;
       this.emit({
         type: 'EnemyTaunted',
         enemyId: enemy.id,
@@ -1803,18 +1813,22 @@ export class GameSimulation {
   };
 
   /**
-   * Taunts nearby non-boss enemies within `radius` to focus `taunterId` for `durationSec`.
-   * Used by Knight's Shield Bash and Bastion Quake to peel packs off teammates.
+   * Taunts nearby non-boss enemies within `radius` to focus `taunterId` (or world point `(x, y)` when `toPoint` is true) for `durationSec`.
+   * Used by Knight's Shield Bash / Bastion Quake (player taunt) and Mage's Mirage Macaron decoy (point taunt).
    */
   public tauntNearbyEnemies(
     taunterId: PlayerId,
     x: number,
     y: number,
     radius: number,
-    durationSec = 2.5
+    durationSec = 2.5,
+    toPoint = false
   ): number {
-    const taunter = this.players.get(taunterId);
-    if (!taunter || !taunter.alive || taunter.downed || durationSec <= 0) return 0;
+    if (durationSec <= 0) return 0;
+    if (!toPoint) {
+      const taunter = this.players.get(taunterId);
+      if (!taunter || !taunter.alive || taunter.downed) return 0;
+    }
 
     const candidates = this.spatialHash.queryRadius(x, y, radius, this.tauntQueryBuf);
     let tauntedCount = 0;
@@ -1823,7 +1837,15 @@ export class GameSimulation {
       const enemy = candidates[i];
       if (!enemy.alive || enemy.isBoss) continue;
       enemy.tauntTimer = Math.max(enemy.tauntTimer, durationSec);
-      enemy.tauntTargetId = taunterId;
+      if (toPoint) {
+        enemy.tauntTargetId = null;
+        enemy.tauntTargetX = x;
+        enemy.tauntTargetY = y;
+      } else {
+        enemy.tauntTargetId = taunterId;
+        enemy.tauntTargetX = null;
+        enemy.tauntTargetY = null;
+      }
       this.syncEnemyStateFlags(enemy);
       this.emit({
         type: 'EnemyTaunted',
@@ -1915,6 +1937,8 @@ export class GameSimulation {
       if (!e.isBoss) {
         e.tauntTimer = Math.max(e.tauntTimer, 2.2);
         e.tauntTargetId = p.id;
+        e.tauntTargetX = null;
+        e.tauntTargetY = null;
         this.syncEnemyStateFlags(e);
       }
     }
@@ -2702,7 +2726,11 @@ export class GameSimulation {
       }
       if (e.tauntTimer > 0) {
         e.tauntTimer = Math.max(0, e.tauntTimer - dt);
-        if (e.tauntTimer === 0) e.tauntTargetId = null;
+        if (e.tauntTimer === 0) {
+          e.tauntTargetId = null;
+          e.tauntTargetX = null;
+          e.tauntTargetY = null;
+        }
       }
       if (e.armorShredTimer > 0) {
         e.armorShredTimer = Math.max(0, e.armorShredTimer - dt);
@@ -2783,12 +2811,17 @@ export class GameSimulation {
         continue;
       }
 
-      const dx = target.x - e.x;
-      const dy = target.y - e.y;
+      const hasPointTaunt =
+        !e.isBoss && e.tauntTimer > 0 && e.tauntTargetX !== null && e.tauntTargetY !== null;
+      const chaseX = hasPointTaunt ? e.tauntTargetX! : target.x;
+      const chaseY = hasPointTaunt ? e.tauntTargetY! : target.y;
+      const dx = chaseX - e.x;
+      const dy = chaseY - e.y;
       const distSq = dx * dx + dy * dy;
 
-      // Recycle far-away standard enemies back around the arena edge
-      if (distSq > despawnDistSq) {
+      // Recycle far-away standard enemies back around the arena edge (measured from player)
+      const playerDistSq = (target.x - e.x) * (target.x - e.x) + (target.y - e.y) * (target.y - e.y);
+      if (playerDistSq > despawnDistSq) {
         const angle = this.rng.next() * Math.PI * 2;
         const r = Math.hypot(this.arenaWidth * 0.5, this.arenaHeight * 0.5) + 90;
         e.x = target.x + Math.cos(angle) * r;
@@ -2801,7 +2834,10 @@ export class GameSimulation {
       const d = Math.sqrt(distSq);
       const immobilized = e.freezeTimer > 0 || e.stunTimer > 0;
 
-      if (!immobilized && d > 0.01) {
+      if (hasPointTaunt && !immobilized && d <= 10) {
+        e.vx = 0;
+        e.vy = 0;
+      } else if (!immobilized && d > 0.01) {
         const def = ENEMIES[e.archetypeId];
         const moveSpd = e.speed * (e.slowTimer > 0 ? e.slowFactor : 1);
         const nx = dx / d;
@@ -3322,8 +3358,8 @@ export class GameSimulation {
       viewportHeight: this.arenaHeight,
       damageEnemy: (enemy, rawDamage, opts = {}) =>
         this.damageEnemy(enemy, rawDamage, { ...opts, playerId: player.id }),
-      tauntNearbyEnemies: (x, y, radius, durationSec) =>
-        this.tauntNearbyEnemies(player.id, x, y, radius, durationSec),
+      tauntNearbyEnemies: (x, y, radius, durationSec, toPoint) =>
+        this.tauntNearbyEnemies(player.id, x, y, radius, durationSec, toPoint),
       healPlayer: (amount) => {
         if (player.heroId === 'mochi_brawler') {
           const applied = this.consumeVampHealBudget(player, amount);

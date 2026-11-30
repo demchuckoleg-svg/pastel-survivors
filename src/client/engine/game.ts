@@ -2480,6 +2480,8 @@ export class GameEngine {
           armorShredBonus: 0,
           tauntTimer: 0,
           tauntTargetId: null,
+          tauntTargetX: null,
+          tauntTargetY: null,
           stateFlags: 0,
           rangedCooldown: 0,
           alive: true,
