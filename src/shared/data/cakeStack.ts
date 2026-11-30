@@ -19,7 +19,7 @@ import type {
 //
 //   hit = (Recipe + Sugar × sugarRatio)      // 1. base: ability level damage + flat Sugar
 //       × (1 + Σ Sweetness%)                  // 2. generic additive "% All Damage" pool
-//       × (1 + Σ Flavor%[ability flavors])    // 3. flavor-specific additive pools
+//       × (1 + max Flavor%[ability flavors])  // 3. strongest matching additive flavor pool
 //       × Π Cake Tiers                        // 4. fusions × Golden Spoons × Overcharge
 //       × Sweet Streak                        // 5. short-lived kill-streak momentum
 //       × crit tier                           // 6. crit / Double-Dip / Triple-Dip
@@ -321,12 +321,15 @@ export function createEmptyFlavorPools(): FlavorPools {
   return { toasty: 0, frosty: 0, fizzy: 0, fruity: 0, chewy: 0 };
 }
 
-/** Additive sum of the flavor pools for a set of flavor tags (fusions count each flavor once). */
+/**
+ * Flavor multiplier for a weapon carrying `flavors`. Mixed-flavor fusions use the STRONGEST
+ * matching pool (never the sum), so they can't double-dip two pools, while a mono-flavor
+ * build keeps its full bonus on any fusion that shares its flavor.
+ */
 export function getFlavorMult(pools: FlavorPools, flavors: readonly FlavorTag[]): number {
   let bonus = 0;
   for (let i = 0; i < flavors.length; i++) {
-    if (flavors.indexOf(flavors[i]) !== i) continue;
-    bonus += pools[flavors[i]] ?? 0;
+    bonus = Math.max(bonus, pools[flavors[i]] ?? 0);
   }
   return 1 + bonus;
 }

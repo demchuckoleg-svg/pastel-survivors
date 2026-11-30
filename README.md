@@ -15,7 +15,7 @@ Every hit is built from separate layers. Bonuses inside a layer **add together**
 ```
 hit = (Recipe + Sugar × sugarRatio)      // 1. ability-level damage + flat Sugar
     × (1 + Σ Sweetness%)                  // 2. generic "% All Damage" pool
-    × (1 + Σ Flavor%[ability flavors])    // 3. Toasty / Frosty / Fizzy / Fruity / Chewy pools
+    × (1 + max Flavor%[ability flavors])  // 3. Toasty / Frosty / Fizzy / Fruity / Chewy pools
     × Π Cake Tiers                        // 4. Fusions ×1.30 · Golden Spoons ×1.12 · Overcharge ×1.06/★
     × Sweet Streak                        // 5. +1% per 10 recent kills (max +60%)
     × crit tier                           // 6. crit → Double-Dip (crit²) → Triple-Dip (crit³)
@@ -26,7 +26,7 @@ hit = (Recipe + Sugar × sugarRatio)      // 1. ability-level damage + flat Suga
 |---|---|
 | **Sugar** | +1 per level, elite Sugar Cubes (+2, 45s cooldown), some artifacts. Each ability's *Sugar Ratio* sets how much it gains: slow, heavy hits get up to 200%, rapid fire about 35–55%. |
 | **Sweetness %** | Lv 5 / Lv 10 passives, artifacts, fusion branch bonuses, class role modifier. |
-| **Flavor %** | Every ability has one flavor, and fusions inherit both parts' flavors. Flavor passives build around a theme. |
+| **Flavor %** | Every ability has one flavor. Fusions carry both parts' flavors but use only the **stronger** matching pool, never the sum, so a mono-flavor build keeps its full bonus and mixed fusions can't double-dip. Flavor passives build around a theme. |
 | **Cake Tiers** | Each active fusion (×1.30). Each boss kill gives a party-wide **Golden Spoon** (×1.12). **Overcharge** levels on maxed weapons are infinite (×1.06 each) and replace Endless Mastery. |
 | **Sweet Streak** | Kill momentum, shown as a HUD pill. |
 | **Crit tiers** | Crit chance is uncapped up to 300%. Chance above 100% rolls pink Double-Dip / Triple-Dip crits. |
