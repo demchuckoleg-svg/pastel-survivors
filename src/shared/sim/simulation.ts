@@ -2625,21 +2625,26 @@ export class GameSimulation {
       }
     }
 
-    // 4. Periodic colorful Sugar Jellybean Candy Hordes (tight-knit group of 16-24 fast frail enemies)
+    // 4. Periodic colorful Sugar Jellybean Candy Hordes (2-3 tight-knit packs of 16-24 fast frail enemies)
     if (!bossActive && this.elapsedRunSec >= this.nextCandyHordeSec) {
       this.nextCandyHordeSec += 34;
-      const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-      const hordeCount = 16 + Math.floor(this.rng.next() * 9); // 16..24
-      const hordeAngle = this.rng.next() * Math.PI * 2;
-      const hordeDist = spawnRadius + 40;
-      const centerX = anchor.x + Math.cos(hordeAngle) * hordeDist;
-      const centerY = anchor.y + Math.sin(hordeAngle) * hordeDist;
+      const packCount = 2 + (this.rng.next() < 0.5 ? 1 : 0); // 2..3 hordes at a time
+      const baseHordeAngle = this.rng.next() * Math.PI * 2;
+      for (let pack = 0; pack < packCount; pack++) {
+        const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
+        const hordeCount = 16 + Math.floor(this.rng.next() * 9); // 16..24
+        const hordeAngle =
+          baseHordeAngle + (pack * Math.PI * 2) / packCount + (this.rng.next() - 0.5) * 0.45;
+        const hordeDist = spawnRadius + 40 + this.rng.next() * 35;
+        const centerX = anchor.x + Math.cos(hordeAngle) * hordeDist;
+        const centerY = anchor.y + Math.sin(hordeAngle) * hordeDist;
 
-      for (let i = 0; i < hordeCount; i++) {
-        if (this.enemies.length >= MAX_ENEMIES) break;
-        const a = (i / hordeCount) * Math.PI * 2 + (this.rng.next() - 0.5) * 0.4;
-        const r = 10 + this.rng.next() * 34;
-        this.spawnEnemy('jellybean', centerX + Math.cos(a) * r, centerY + Math.sin(a) * r);
+        for (let i = 0; i < hordeCount; i++) {
+          if (this.enemies.length >= MAX_ENEMIES) break;
+          const a = (i / hordeCount) * Math.PI * 2 + (this.rng.next() - 0.5) * 0.4;
+          const r = 10 + this.rng.next() * 34;
+          this.spawnEnemy('jellybean', centerX + Math.cos(a) * r, centerY + Math.sin(a) * r);
+        }
       }
     }
   }
