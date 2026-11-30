@@ -18,6 +18,7 @@ import type {
   BinaryCombatEvent,
   WireBossState,
 } from '@shared/protocol';
+import { getBrawlerPunchMetrics } from '@shared/sim/math';
 import type { BossRuntime } from '@shared/sim/types';
 import {
   drawPixelSegment,
@@ -737,7 +738,11 @@ export class CoopVfxSystem {
             : 'greatsword',
           angle: aimAngle,
           arcSpread: ev.abilityId === 'shield_bash' ? 2.25 : 2.55,
-          radius: Math.max(72, Math.min(130, stats?.area ?? 86)),
+          radius: isUppercut
+            ? (stats?.area ?? 64) * 1.08
+            : isKnuckle
+            ? (stats?.area ?? 58) * 1.12
+            : Math.max(72, Math.min(130, stats?.area ?? 86)),
           color,
           age: 0,
           maxLife: 0.24,
@@ -1250,11 +1255,12 @@ export class CoopVfxSystem {
       const progress = Math.min(1, arc.age / arc.maxLife);
       const alpha = Math.max(0, 1 - progress * 0.85) * op;
       const isBrawler = arc.visualKind === 'knuckle' || arc.visualKind === 'uppercut';
-      const fwd = isBrawler ? 20 : 0;
+      const brawlerMetrics = isBrawler ? getBrawlerPunchMetrics(arc.radius) : null;
+      const fwd = brawlerMetrics ? brawlerMetrics.forwardOffset : 0;
       const drawX = pScreen.x + Math.cos(arc.angle) * fwd;
       const drawY = pScreen.y + Math.sin(arc.angle) * fwd;
-      const slashScale = isBrawler
-        ? Math.min(2.6, Math.max(1.5, (arc.radius * 0.85) / 16))
+      const slashScale = brawlerMetrics
+        ? brawlerMetrics.slashScale
         : Math.min(3.4, Math.max(1.8, (arc.radius * 1.05) / 16));
 
       ctx.save();

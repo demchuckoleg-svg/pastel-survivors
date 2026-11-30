@@ -126,6 +126,7 @@ export interface CoopMatchEndSummary {
 interface CoopLocalProgression {
   heroId: HeroId;
   activeSlots: ActiveAbilitySlot[];
+  fusionSlots: ActiveAbilitySlot[];
   consumedAbilities: Set<AbilityId>;
   ownedSynergies: Set<SynergyId>;
   syncedActiveFusions: number;
@@ -265,6 +266,7 @@ function createInitialCoopProgression(heroId: HeroId): CoopLocalProgression {
   const prog: CoopLocalProgression = {
     heroId,
     activeSlots: initialSlots,
+    fusionSlots: [],
     consumedAbilities: new Set<AbilityId>(),
     ownedSynergies: new Set<SynergyId>(),
     syncedActiveFusions: 0,
@@ -696,6 +698,13 @@ export class GameEngine {
       return this.coopProgression.activeSlots;
     }
     return this.player.activeSlots;
+  }
+
+  public getFusionSlots(): readonly ActiveAbilitySlot[] {
+    if (this.sessionMode === 'coop') {
+      return this.coopProgression.fusionSlots;
+    }
+    return this.player.fusionSlots;
   }
 
   public getConsumedAbilities(): ReadonlySet<AbilityId> {
@@ -1409,7 +1418,7 @@ export class GameEngine {
       prog.activeSlots = prog.activeSlots.filter(
         (s) => !(s.kind === 'ability' && syn.requires.includes(s.id as AbilityId))
       );
-      prog.activeSlots.push({
+      prog.fusionSlots.push({
         kind: 'synergy',
         id: syn.id,
         branchId: branch.id,

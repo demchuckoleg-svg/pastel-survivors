@@ -64,7 +64,7 @@ export const ENEMIES: Record<EnemySpriteId, EnemyArchetypeDef> = {
     behavior: 'swarm_mini',
     baseHp: 11,
     baseXp: 2,
-    speed: 92,
+    speed: 130,
     damage: 6,
     radius: 10,
     knockbackResist: 0,
@@ -80,7 +80,7 @@ export const ENEMIES: Record<EnemySpriteId, EnemyArchetypeDef> = {
     behavior: 'swarm_mini',
     baseHp: 8,
     baseXp: 3,
-    speed: 98,
+    speed: 148,
     damage: 5,
     radius: 9,
     knockbackResist: 0,
@@ -399,6 +399,21 @@ export function enemyHP(baseHP: number, t: number): number {
     mult *= Math.pow(1.05, minutes - 25);
   }
   return baseHP * mult;
+}
+
+/**
+ * Scaled enemy damage at elapsed time `t` (in minutes).
+ * Gentle early ramp (+6%/min), curving smoothly upward in mid/late game
+ * so high-sustain Vamp and Tank builds remain killable if they face-tank swarms.
+ */
+export function enemyDamage(baseDamage: number, t: number): number {
+  const minutes = Math.max(0, t);
+  let mult = 1 + 0.06 * minutes + 0.0022 * minutes * minutes;
+  if (minutes > 12) {
+    const ex = minutes - 12;
+    mult += 0.003 * ex * ex;
+  }
+  return baseDamage * mult;
 }
 
 /**

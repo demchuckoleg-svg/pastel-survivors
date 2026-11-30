@@ -9,7 +9,7 @@ import type {
   EvolutionBranchDef,
   SynergyId,
 } from '../data/types';
-import { normalizeAngle, pointToSegmentDistSq } from './math';
+import { getBrawlerPunchMetrics, normalizeAngle, pointToSegmentDistSq } from './math';
 import type { SpatialHash } from './spatialHash';
 import type {
   AbilityRenderState,
@@ -220,38 +220,49 @@ export class AbilityRunner {
   }
 
   /**
-   * Ticks all active ability slots, fires ready abilities/synergies, and updates
-   * all active projectiles, beams, novas, orbits, melee arcs, strikes, turrets, trails, zones, and totems.
+   * Ticks all active ability slots and dedicated fusion slots, fires ready abilities/synergies,
+   * and updates all active projectiles, beams, novas, orbits, melee arcs, strikes, turrets, trails, zones, and totems.
    */
-  public update(dt: number, slots: ActiveAbilitySlot[], ctx: CombatContext): void {
-    // 1. Tick slot cooldowns and execute ready casts
-    for (let i = 0; i < slots.length; i++) {
-      const slot = slots[i];
-      if (slot.kind === 'ability') {
-        const def = ABILITIES[slot.id as AbilityId];
-        if (def.behavior === 'passive') continue;
-      }
-      slot.cooldownTimer -= dt;
-      if (slot.cooldownTimer <= 0) {
+  public update(
+    dt: number,
+    slots: ActiveAbilitySlot[],
+    ctx: CombatContext,
+    fusionSlots?: ActiveAbilitySlot[]
+  ): void {
+    // 1. Tick slot cooldowns and execute ready casts (main abilities + dedicated fusion slots)
+    const tickSlotList = (list: ActiveAbilitySlot[]): void => {
+      for (let i = 0; i < list.length; i++) {
+        const slot = list[i];
         if (slot.kind === 'ability') {
           const def = ABILITIES[slot.id as AbilityId];
-          const stats = getAbilityStatsAtLevel(def, slot.level);
-          const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
-          slot.cooldownTimer = effectiveCd;
-          this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
-            this.executeAbility(def.id, stats, runCtx, aimAngle)
-          );
-        } else {
-          const synId = slot.id as SynergyId;
-          const branch = getEvolutionBranchDef(slot.branchId ?? synId);
-          const stats = branch.evolvedSpec.stats;
-          const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
-          slot.cooldownTimer = effectiveCd;
-          this.castWithMirageBell(ctx, branch.id, true, branch.color, (aimAngle, runCtx) =>
-            this.executeSynergy(synId, branch, stats, runCtx, aimAngle)
-          );
+          if (def.behavior === 'passive') continue;
+        }
+        slot.cooldownTimer -= dt;
+        if (slot.cooldownTimer <= 0) {
+          if (slot.kind === 'ability') {
+            const def = ABILITIES[slot.id as AbilityId];
+            const stats = getAbilityStatsAtLevel(def, slot.level);
+            const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
+            slot.cooldownTimer = effectiveCd;
+            this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
+              this.executeAbility(def.id, stats, runCtx, aimAngle)
+            );
+          } else {
+            const synId = slot.id as SynergyId;
+            const branch = getEvolutionBranchDef(slot.branchId ?? synId);
+            const stats = branch.evolvedSpec.stats;
+            const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
+            slot.cooldownTimer = effectiveCd;
+            this.castWithMirageBell(ctx, branch.id, true, branch.color, (aimAngle, runCtx) =>
+              this.executeSynergy(synId, branch, stats, runCtx, aimAngle)
+            );
+          }
         }
       }
+    };
+    tickSlotList(slots);
+    if (fusionSlots && fusionSlots.length > 0) {
+      tickSlotList(fusionSlots);
     }
 
     // 2. Tick delayed casts (double-casts, staggered follow-ups, multi-ring waves)
@@ -434,7 +445,12 @@ export class AbilityRunner {
     const area = stats.area * ctx.stats.areaMult;
     const kb = (stats.knockback ?? 0) * ctx.stats.knockbackMult;
     const count = Math.max(1, stats.count + Math.min(1, Math.max(0, ctx.stats.projectileBonus)));
-    const pierce = stats.pierce >= 999 ? 999 : stats.pierce + ctx.stats.pierceBonus;
+    const pierceBonus = Math.min(2, Math.max(0, ctx.stats.pierceBonus));
+    const rawPierce = stats.pierce >= 999 ? 3 : Math.max(0, Math.floor(stats.pierce * 0.65));
+    const pierce =
+      ctx.player.heroId === 'ranger'
+        ? Math.min(2, Math.max(0, Math.floor(rawPierce * 0.65) + Math.min(1, pierceBonus)))
+        : rawPierce + pierceBonus;
 
     switch (id) {
       // ----------------------------------------------------------------------
@@ -1079,6 +1095,7 @@ export class AbilityRunner {
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
+              maxTargets: 5 + Math.min(2, ctx.stats.pierceBonus),
             });
           };
           if (delay === 0) {
@@ -1132,6 +1149,7 @@ export class AbilityRunner {
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
+              maxTargets: 5 + Math.min(2, ctx.stats.pierceBonus),
               tauntDuration: 2.8,
             });
             ctx.tauntNearbyEnemies?.(ctx.player.x, ctx.player.y, tauntRadius, 2.8);
@@ -1332,7 +1350,7 @@ export class AbilityRunner {
             radius: Math.max(20, area * 0.8),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -1672,6 +1690,9 @@ export class AbilityRunner {
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
+              maxTargets: 2 + Math.min(1, ctx.stats.pierceBonus),
+              healOnHit: 1,
+              healOnKill: 2,
             });
           };
           if (delay === 0) {
@@ -1723,6 +1744,7 @@ export class AbilityRunner {
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
+              maxTargets: 3 + Math.min(1, ctx.stats.pierceBonus),
               healOnHit: 2,
               healOnKill: 3,
               bonusCritChance: 0.1,
@@ -1756,7 +1778,7 @@ export class AbilityRunner {
             radius: Math.max(18, area * 0.72),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -1802,8 +1824,8 @@ export class AbilityRunner {
           this.projectiles.push({
             kind: 'boomerang',
             sourceId: 'dough_hook',
-            spriteId: 'arcane',
-            color: PALETTE.creamDark,
+            spriteId: 'hook',
+            color: PALETTE.rose,
             x: p.x,
             y: p.y,
             vx: Math.cos(angle) * stats.speed,
@@ -1812,12 +1834,12 @@ export class AbilityRunner {
             radius: Math.max(15, area * 0.7),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(2, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
-            spinSpeed: 10,
-            scale: 2.0,
+            spinSpeed: 0,
+            scale: 2.1,
             hitIds: new Set(),
             hitCooldowns: new Map(),
             pullRadius: Math.max(70, area * 2.4),
@@ -1916,7 +1938,7 @@ export class AbilityRunner {
           this.projectiles.push({
             kind: 'linear',
             sourceId: 'sesame_flurry',
-            spriteId: 'bullet',
+            spriteId: 'sesame',
             color: PALETTE.butter,
             x: p.x,
             y: p.y,
@@ -2035,7 +2057,7 @@ export class AbilityRunner {
           this.projectiles.push({
             kind: 'linear',
             sourceId: 'boba_volley',
-            spriteId: 'arcane',
+            spriteId: 'boba',
             color: PALETTE.lavenderDark,
             x: p.x,
             y: p.y,
@@ -2066,7 +2088,7 @@ export class AbilityRunner {
           this.projectiles.push({
             kind: 'boomerang',
             sourceId: 'sprinkle_chakram',
-            spriteId: 'axe',
+            spriteId: 'chakram',
             color: PALETTE.mint,
             x: p.x,
             y: p.y,
@@ -2076,7 +2098,7 @@ export class AbilityRunner {
             radius: Math.max(14, area * 0.72),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(2, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -2193,7 +2215,7 @@ export class AbilityRunner {
       case 'lychee_haymaker_wave': {
         const spread = count > 1 ? 0.24 : 0;
         const projColor = id === 'licorice_whip' ? PALETTE.lavender : PALETTE.rose;
-        const spriteId = id === 'licorice_whip' ? 'shadow' : 'arcane';
+        const spriteId = id === 'licorice_whip' ? 'licorice' : 'lychee_wave';
         for (let i = 0; i < count; i++) {
           const offset = (i - (count - 1) * 0.5) * spread;
           const angle = baseAngle + offset;
@@ -2210,11 +2232,11 @@ export class AbilityRunner {
             radius: Math.max(10, area * 0.8),
             damage,
             knockback: kb,
-            pierceLeft: Math.max(2, pierce),
+            pierceLeft: Math.max(1, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
-            spinSpeed: 10,
+            spinSpeed: id === 'licorice_whip' ? 10 : 0,
             scale: 1.75,
             hitIds: new Set(),
             hitCooldowns: new Map(),
@@ -2231,7 +2253,7 @@ export class AbilityRunner {
           this.projectiles.push({
             sourceId: 'jawbreaker_sling',
             kind: 'boomerang',
-            spriteId: 'bullet',
+            spriteId: 'jawbreaker',
             color: PALETTE.coral,
             x: p.x,
             y: p.y,
@@ -2241,7 +2263,7 @@ export class AbilityRunner {
             radius: Math.max(12, area * 0.85),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(2, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -2329,7 +2351,7 @@ export class AbilityRunner {
           this.projectiles.push({
             sourceId: id,
             kind: 'homing',
-            spriteId: isHoney ? 'vial' : 'spear',
+            spriteId: isHoney ? 'honeycomb' : 'spear',
             color: isHoney ? PALETTE.butter : PALETTE.butterDark,
             x: p.x,
             y: p.y,
@@ -2498,7 +2520,12 @@ export class AbilityRunner {
     const area = stats.area * ctx.stats.areaMult;
     const kb = (stats.knockback ?? 0) * ctx.stats.knockbackMult;
     const count = Math.max(1, stats.count + Math.min(1, Math.max(0, ctx.stats.projectileBonus)));
-    const pierce = stats.pierce >= 999 ? 999 : stats.pierce + ctx.stats.pierceBonus;
+    const pierceBonus = Math.min(2, Math.max(0, ctx.stats.pierceBonus));
+    const rawPierce = stats.pierce >= 999 ? 4 : Math.max(0, Math.floor(stats.pierce * 0.55));
+    const pierce =
+      ctx.player.heroId === 'ranger'
+        ? Math.min(3, Math.max(0, Math.floor(rawPierce * 0.65) + Math.min(1, pierceBonus)))
+        : rawPierce + pierceBonus;
 
     switch (id) {
       // ----------------------------------------------------------------------
@@ -2521,7 +2548,7 @@ export class AbilityRunner {
             radius: Math.max(26, area * 0.58),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -2580,7 +2607,7 @@ export class AbilityRunner {
             radius: 15,
             damage: damage * 0.85,
             knockback: kb * 0.7,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -2825,7 +2852,7 @@ export class AbilityRunner {
             radius: Math.max(12, area * 0.65),
             damage,
             knockback: kb,
-            pierceLeft: Math.max(8, pierce),
+            pierceLeft: Math.max(2, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -2961,7 +2988,7 @@ export class AbilityRunner {
             radius: Math.max(22, area * 0.72),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -3034,7 +3061,7 @@ export class AbilityRunner {
             radius: Math.max(24, area * 0.72),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -3202,7 +3229,7 @@ export class AbilityRunner {
             radius: Math.max(13, area * 0.55),
             damage,
             knockback: kb,
-            pierceLeft: Math.max(4, pierce),
+            pierceLeft: Math.max(2, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -3259,6 +3286,7 @@ export class AbilityRunner {
               age: 0,
               maxLife: stats.duration,
               hitIds: new Set(),
+              maxTargets: 4 + Math.min(2, ctx.stats.pierceBonus),
               healOnHit: isBossFork ? 3 : 2,
               healOnKill: isBossFork ? 4 : 2,
               bonusCritChance: isBossFork ? 0.25 : 0.1,
@@ -3493,7 +3521,7 @@ export class AbilityRunner {
           this.projectiles.push({
             kind: 'linear',
             sourceId: branch.id,
-            spriteId: 'arcane',
+            spriteId: 'boba',
             color: branch.color,
             x: p.x,
             y: p.y,
@@ -3606,7 +3634,7 @@ export class AbilityRunner {
       case 'citrus_combo_breaker': {
         const isBossFork = branch.branch === 'B';
         const spread = count > 1 ? 0.28 : 0;
-        const spriteId = id === 'prism_taffy_storm' ? 'shadow' : 'arcane';
+        const spriteId = id === 'prism_taffy_storm' ? 'licorice' : 'lychee_wave';
         for (let i = 0; i < count; i++) {
           const offset = (i - (count - 1) * 0.5) * spread;
           const angle = baseAngle + offset;
@@ -3623,7 +3651,7 @@ export class AbilityRunner {
             radius: Math.max(12, area * 0.7),
             damage,
             knockback: kb,
-            pierceLeft: Math.max(4, pierce),
+            pierceLeft: Math.max(2, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -3685,7 +3713,7 @@ export class AbilityRunner {
           this.projectiles.push({
             sourceId: branch.id,
             kind: 'boomerang',
-            spriteId: 'bullet',
+            spriteId: 'jawbreaker',
             color: branch.color,
             x: p.x,
             y: p.y,
@@ -3695,7 +3723,7 @@ export class AbilityRunner {
             radius: Math.max(14, area * 0.72),
             damage,
             knockback: kb,
-            pierceLeft: 999,
+            pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
             rotation: angle,
@@ -3813,7 +3841,7 @@ export class AbilityRunner {
           this.projectiles.push({
             sourceId: branch.id,
             kind: 'homing',
-            spriteId: isHoney ? 'vial' : 'spear',
+            spriteId: isHoney ? 'honeycomb' : 'spear',
             color: branch.color,
             x: p.x,
             y: p.y,
@@ -4195,14 +4223,12 @@ export class AbilityRunner {
           }
         }
 
-        // Decrement pierce for non-infinite projectiles
-        if (proj.pierceLeft < 999) {
-          if (proj.pierceLeft <= 0) {
-            destroyed = true;
-            break;
-          }
-          proj.pierceLeft--;
+        // Decrement pierce on every hit (only beams remain always-piercing)
+        if (proj.pierceLeft <= 0) {
+          destroyed = true;
+          break;
         }
+        proj.pierceLeft--;
       }
 
       if (destroyed) {
@@ -4622,38 +4648,74 @@ export class AbilityRunner {
         continue;
       }
 
-      const halfSpread = arc.arcSpread * 0.5;
-      const fwd = arc.forwardOffset ?? 0;
-      const ox = p.x + Math.cos(arc.angle) * fwd;
-      const oy = p.y + Math.sin(arc.angle) * fwd;
       const isBrawlerPunch = arc.visualKind === 'knuckle' || arc.visualKind === 'uppercut';
-      const candidates = ctx.spatialHash.queryRadius(ox, oy, arc.radius, this.queryBuf);
-      for (let c = 0; c < candidates.length; c++) {
-        const enemy = candidates[c];
-        if (!enemy.alive || arc.hitIds.has(enemy.id)) continue;
+      const hitPool: Array<{ enemy: EnemyEntity; distSq: number }> = [];
+      if (isBrawlerPunch) {
+        const { maxAlong, halfWidth } = getBrawlerPunchMetrics(arc.radius);
+        const cosA = Math.cos(arc.angle);
+        const sinA = Math.sin(arc.angle);
+        const midAlong = maxAlong * 0.5;
+        const qx = p.x + cosA * midAlong;
+        const qy = p.y + sinA * midAlong;
+        const queryR = Math.hypot(midAlong, halfWidth) + 40;
+        const candidates = ctx.spatialHash.queryRadius(qx, qy, queryR, this.queryBuf);
+        for (let c = 0; c < candidates.length; c++) {
+          const enemy = candidates[c];
+          if (!enemy.alive || arc.hitIds.has(enemy.id)) continue;
 
-        const dx = enemy.x - p.x;
-        const dy = enemy.y - p.y;
-        const dist = Math.hypot(dx, dy);
-        // Point-blank enemies are always hit; tighter sector forgiveness for Brawler punches
-        const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - arc.angle));
-        const pointBlankPad = isBrawlerPunch ? 10 : 18;
-        const anglePad = isBrawlerPunch ? 0.06 : 0.18;
-        if (dist <= enemy.radius + pointBlankPad || angleDiff <= halfSpread + anglePad) {
-          arc.hitIds.add(enemy.id);
-          ctx.damageEnemy(enemy, arc.damage, {
-            knockback: arc.knockback,
-            sourceX: p.x,
-            sourceY: p.y,
-            color: arc.color,
-            tauntDuration: arc.tauntDuration,
-            extraHealOnHit: arc.healOnHit,
-            extraHealOnKill: arc.healOnKill,
-            bonusCritChance: arc.bonusCritChance,
-            armorShredDuration: arc.armorShredDuration,
-            armorShredBonus: arc.armorShredBonus,
-          });
+          const dx = enemy.x - p.x;
+          const dy = enemy.y - p.y;
+          const along = dx * cosA + dy * sinA;
+          const across = -dx * sinA + dy * cosA;
+          const clampedAlong = Math.max(0, Math.min(maxAlong, along));
+          const clampedAcross = Math.max(-halfWidth, Math.min(halfWidth, across));
+          const dAlong = along - clampedAlong;
+          const dAcross = across - clampedAcross;
+          if (dAlong * dAlong + dAcross * dAcross <= enemy.radius * enemy.radius) {
+            hitPool.push({ enemy, distSq: dx * dx + dy * dy });
+          }
         }
+      } else {
+        const halfSpread = arc.arcSpread * 0.5;
+        const fwd = arc.forwardOffset ?? 0;
+        const ox = p.x + Math.cos(arc.angle) * fwd;
+        const oy = p.y + Math.sin(arc.angle) * fwd;
+        const candidates = ctx.spatialHash.queryRadius(ox, oy, arc.radius, this.queryBuf);
+        for (let c = 0; c < candidates.length; c++) {
+          const enemy = candidates[c];
+          if (!enemy.alive || arc.hitIds.has(enemy.id)) continue;
+
+          const dx = enemy.x - p.x;
+          const dy = enemy.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - arc.angle));
+          if (dist <= enemy.radius + 18 || angleDiff <= halfSpread + 0.18) {
+            hitPool.push({ enemy, distSq: dx * dx + dy * dy });
+          }
+        }
+      }
+
+      if (hitPool.length > 1 && arc.maxTargets !== undefined) {
+        hitPool.sort((a, b) => a.distSq - b.distSq);
+      }
+      for (let h = 0; h < hitPool.length; h++) {
+        if (arc.maxTargets !== undefined && arc.hitIds.size >= arc.maxTargets) {
+          break;
+        }
+        const enemy = hitPool[h].enemy;
+        arc.hitIds.add(enemy.id);
+        ctx.damageEnemy(enemy, arc.damage, {
+          knockback: arc.knockback,
+          sourceX: p.x,
+          sourceY: p.y,
+          color: arc.color,
+          tauntDuration: arc.tauntDuration,
+          extraHealOnHit: arc.healOnHit,
+          extraHealOnKill: arc.healOnKill,
+          bonusCritChance: arc.bonusCritChance,
+          armorShredDuration: arc.armorShredDuration,
+          armorShredBonus: arc.armorShredBonus,
+        });
       }
     }
   }

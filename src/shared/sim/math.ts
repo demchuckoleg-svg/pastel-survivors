@@ -73,3 +73,22 @@ export function tileHash(tx: number, ty: number): number {
   h = ((h ^ (h >> 13)) * 1274126177) | 0;
   return ((h ^ (h >> 16)) >>> 0) % 100;
 }
+
+/**
+ * Shared visual & hitbox geometry for Mochi Brawler forward-protruding punches
+ * (`whipped_knuckles`, `caramel_uppercut`, `mochi_haymaker`).
+ * Guarantees the 16x16 `SLASH_ARC` sprite (crescent pixels in x ∈ [-3, +7.5], y ∈ [-7, +7])
+ * and the authoritative oriented-box hitbox align 1:1 in both Solo and Co-op.
+ */
+export function getBrawlerPunchMetrics(radius: number): {
+  forwardOffset: number;
+  slashScale: number;
+  maxAlong: number;
+  halfWidth: number;
+} {
+  const slashScale = clamp(radius / 22, 1.8, 4.2);
+  const forwardOffset = Math.round(radius * 0.44);
+  const maxAlong = forwardOffset + 7.5 * slashScale;
+  const halfWidth = 7.0 * slashScale;
+  return { forwardOffset, slashScale, maxAlong, halfWidth };
+}

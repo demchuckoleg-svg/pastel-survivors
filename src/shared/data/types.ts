@@ -27,6 +27,14 @@ export type ProjectileSpriteId =
   | 'hammer'
   | 'spear'
   | 'vial'
+  | 'hook'
+  | 'licorice'
+  | 'boba'
+  | 'chakram'
+  | 'jawbreaker'
+  | 'honeycomb'
+  | 'lychee_wave'
+  | 'sesame'
   | 'enemy_orb';
 export type GroundSpriteId =
   | 'tile'

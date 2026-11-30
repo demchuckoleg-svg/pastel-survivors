@@ -12,6 +12,7 @@ import {
   COOP_BOSS_SPAWN_INTERVAL_MIN,
   COOP_PACE_TIME_SCALE,
   ENEMIES,
+  enemyDamage,
   getBossForEncounter,
   pickWaveArchetype,
   scaledBossHP,
@@ -540,6 +541,7 @@ export class GameSimulation {
       revivePct: 0,
       stateFlags: PlayerStateFlag.NONE,
       activeSlots: [],
+      fusionSlots: [],
       consumedAbilities: new Set<AbilityId>(),
       ownedSynergies: new Set<SynergyId>(),
       ownedSynergyBranches: new Map<SynergyId, EvolutionBranchId>(),
@@ -801,7 +803,6 @@ export class GameSimulation {
     runner?.clearEffectsForAbility(reqA);
     runner?.clearEffectsForAbility(reqB);
 
-    const insertIdx = Math.min(idxA, idxB);
     p.activeSlots = p.activeSlots.filter(
       (s) => !(s.kind === 'ability' && (s.id === reqA || s.id === reqB))
     );
@@ -813,7 +814,7 @@ export class GameSimulation {
       level: 1,
       cooldownTimer: 0.05,
     };
-    p.activeSlots.splice(Math.min(insertIdx, p.activeSlots.length), 0, evolvedSlot);
+    p.fusionSlots.push(evolvedSlot);
     p.ownedSynergies.add(synergyId);
     p.ownedSynergyBranches.set(synergyId, branch.id);
 
@@ -1288,7 +1289,7 @@ export class GameSimulation {
       hp: maxHp,
       maxHp,
       speed: def.speed,
-      damage: def.damage * (1 + 0.06 * minutes) * eliteDmgMult,
+      damage: enemyDamage(def.damage, minutes) * eliteDmgMult,
       xpValue,
       knockbackResist: isElite
         ? Math.min(0.85, def.knockbackResist + 0.2)
@@ -1702,32 +1703,22 @@ export class GameSimulation {
       attacker.alive &&
       !attacker.downed &&
       attacker.hp < attacker.maxHp &&
-      !opts.isSecondaryProc
+      !opts.isSecondaryProc &&
+      opts.extraHealOnHit &&
+      opts.extraHealOnHit > 0 &&
+      attacker.vampHealIcdTimer <= 0 &&
+      this.rng.next() < 0.45
     ) {
-      const windowCap = Math.max(12, Math.round(attacker.maxHp * 0.12));
-      let vampHeal = 0;
-      if (
-        attacker.computedStats.closeRangeLifesteal > 0 &&
-        distSqToAttacker <= 220 * 220 &&
-        attacker.vampHealIcdTimer <= 0 &&
-        this.rng.next() < 0.3
-      ) {
-        vampHeal += Math.max(1, Math.round(dmg * attacker.computedStats.closeRangeLifesteal));
+      const windowCap = Math.max(10, Math.round(attacker.maxHp * 0.1));
+      const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
+      const applied = Math.min(opts.extraHealOnHit, remainingCap);
+      if (applied > 0) {
         attacker.vampHealIcdTimer = 0.28;
-      }
-      if (opts.extraHealOnHit && opts.extraHealOnHit > 0 && this.rng.next() < 0.45) {
-        vampHeal += opts.extraHealOnHit;
-      }
-      if (vampHeal > 0) {
-        const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
-        const applied = Math.min(vampHeal, remainingCap);
-        if (applied > 0) {
-          attacker.vampHealWindowAmount += applied;
-          if (attacker.vampHealWindowTimer <= 0) {
-            attacker.vampHealWindowTimer = 1.0;
-          }
-          this.healPlayer(applied, attacker.id, false);
+        attacker.vampHealWindowAmount += applied;
+        if (attacker.vampHealWindowTimer <= 0) {
+          attacker.vampHealWindowTimer = 1.0;
         }
+        this.healPlayer(applied, attacker.id, false);
       }
     }
 
@@ -1783,41 +1774,38 @@ export class GameSimulation {
     }
 
     if (enemy.hp <= 0) {
-      // Mochi Brawler chance-based zipping berry heal orb on kills
-      if (attacker.alive && !attacker.downed && attacker.hp < attacker.maxHp) {
-        const killHealBase =
-          attacker.computedStats.killHealFlat > 0 && attacker.killHealIcdTimer <= 0
-            ? attacker.computedStats.killHealFlat
-            : 0;
-        const extraKillHeal = opts.extraHealOnKill ?? 0;
-        const totalKillHeal = Math.round(killHealBase + extraKillHeal);
-        const procChance = extraKillHeal > 0 ? 0.55 : 0.35;
-        if (totalKillHeal > 0 && this.rng.next() < procChance) {
-          if (killHealBase > 0) {
-            attacker.killHealIcdTimer = 0.35;
+      // Ability-specific vampiric zipping berry heal orb on kills (Whipped Knuckles, Caramel Uppercut, Mochi Haymaker)
+      const extraKillHeal = opts.extraHealOnKill ?? 0;
+      if (
+        extraKillHeal > 0 &&
+        attacker.alive &&
+        !attacker.downed &&
+        attacker.hp < attacker.maxHp &&
+        attacker.killHealIcdTimer <= 0 &&
+        this.rng.next() < 0.5
+      ) {
+        attacker.killHealIcdTimer = 0.35;
+        const windowCap = Math.max(12, Math.round(attacker.maxHp * 0.12));
+        const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
+        const applied = Math.min(Math.round(extraKillHeal), remainingCap);
+        if (applied > 0) {
+          attacker.vampHealWindowAmount += applied;
+          if (attacker.vampHealWindowTimer <= 0) {
+            attacker.vampHealWindowTimer = 1.0;
           }
-          const windowCap = Math.max(14, Math.round(attacker.maxHp * 0.14));
-          const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
-          const applied = Math.min(totalKillHeal, remainingCap);
-          if (applied > 0) {
-            attacker.vampHealWindowAmount += applied;
-            if (attacker.vampHealWindowTimer <= 0) {
-              attacker.vampHealWindowTimer = 1.0;
-            }
-            this.vampOrbs.push({
-              playerId: attacker.id,
-              x: enemy.x,
-              y: enemy.y,
-              heal: applied,
-              age: 0,
-            });
-            this.emit({
-              type: 'VampOrb',
-              playerId: attacker.id,
-              fromX: enemy.x,
-              fromY: enemy.y,
-            });
-          }
+          this.vampOrbs.push({
+            playerId: attacker.id,
+            x: enemy.x,
+            y: enemy.y,
+            heal: applied,
+            age: 0,
+          });
+          this.emit({
+            type: 'VampOrb',
+            playerId: attacker.id,
+            fromX: enemy.x,
+            fromY: enemy.y,
+          });
         }
       }
       this.handleEnemyDeath(enemy);
@@ -2182,10 +2170,14 @@ export class GameSimulation {
       accentColor: burstColor,
     });
 
-    // Drop XP gem (3 tiers)
-    const xpTier: PickupSpriteId =
-      enemy.xpValue >= 20 ? 'xp_large' : enemy.xpValue >= 9 ? 'xp_medium' : 'xp_small';
-    this.spawnPickup(xpTier, enemy.x, enemy.y, enemy.xpValue);
+    // Drop XP gem (3 tiers) — small swarm enemies have a 50% chance to drop XP
+    const isSmallSwarm =
+      enemy.archetypeId === 'jellybean' || enemy.archetypeId === 'minislime';
+    if (!isSmallSwarm || this.rng.next() < 0.5) {
+      const xpTier: PickupSpriteId =
+        enemy.xpValue >= 20 ? 'xp_large' : enemy.xpValue >= 9 ? 'xp_medium' : 'xp_small';
+      this.spawnPickup(xpTier, enemy.x, enemy.y, enemy.xpValue);
+    }
 
     // Rare regular enemy drops: Magnet Orb (0.55%) & Pastel Heart (1.25%)
     const roll = this.rng.next();
@@ -2235,7 +2227,7 @@ export class GameSimulation {
       const runner = this.abilityRunners.get(player.id);
       if (!runner) continue;
       const combatCtx = this.createCombatContext(player);
-      runner.update(dt, player.activeSlots, combatCtx);
+      runner.update(dt, player.activeSlots, combatCtx, player.fusionSlots);
     }
 
     // Prune dead enemies after combat step
@@ -2618,11 +2610,11 @@ export class GameSimulation {
       }
     }
 
-    // 4. Periodic colorful Sugar Jellybean Candy Hordes (tight-knit group of 10-15 frail enemies)
+    // 4. Periodic colorful Sugar Jellybean Candy Hordes (tight-knit group of 16-24 fast frail enemies)
     if (!bossActive && this.elapsedRunSec >= this.nextCandyHordeSec) {
       this.nextCandyHordeSec += 34;
       const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-      const hordeCount = 10 + Math.floor(this.rng.next() * 6); // 10..15
+      const hordeCount = 16 + Math.floor(this.rng.next() * 9); // 16..24
       const hordeAngle = this.rng.next() * Math.PI * 2;
       const hordeDist = spawnRadius + 40;
       const centerX = anchor.x + Math.cos(hordeAngle) * hordeDist;
@@ -2631,7 +2623,7 @@ export class GameSimulation {
       for (let i = 0; i < hordeCount; i++) {
         if (this.enemies.length >= MAX_ENEMIES) break;
         const a = (i / hordeCount) * Math.PI * 2 + (this.rng.next() - 0.5) * 0.4;
-        const r = 8 + this.rng.next() * 26;
+        const r = 10 + this.rng.next() * 34;
         this.spawnEnemy('jellybean', centerX + Math.cos(a) * r, centerY + Math.sin(a) * r);
       }
     }

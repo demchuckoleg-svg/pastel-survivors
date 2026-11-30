@@ -1,4 +1,5 @@
 import { PALETTE } from '@shared/data/palette';
+import { getBrawlerPunchMetrics } from '@shared/sim/math';
 import type { AbilityRenderState } from '@shared/sim/types';
 import {
   drawPixelSegment,
@@ -238,11 +239,12 @@ export class AbilityRenderer {
       const progress = Math.min(1, arc.age / arc.maxLife);
       const alpha = Math.max(0, 1 - progress * 0.85);
       const isBrawler = arc.visualKind === 'knuckle' || arc.visualKind === 'uppercut';
-      const fwd = arc.forwardOffset ?? (isBrawler ? 20 : 0);
+      const brawlerMetrics = isBrawler ? getBrawlerPunchMetrics(arc.radius) : null;
+      const fwd = brawlerMetrics ? brawlerMetrics.forwardOffset : arc.forwardOffset ?? 0;
       const drawX = pScreen.x + Math.cos(arc.angle) * fwd;
       const drawY = pScreen.y + Math.sin(arc.angle) * fwd;
-      const slashScale = isBrawler
-        ? Math.min(2.6, Math.max(1.5, (arc.radius * 0.85) / 16))
+      const slashScale = brawlerMetrics
+        ? brawlerMetrics.slashScale
         : Math.min(3.4, Math.max(1.8, (arc.radius * 1.05) / 16));
 
       ctx2d.save();

@@ -225,6 +225,7 @@ export interface PlayerState {
 
   // Per-player progression state (independent per player in co-op)
   activeSlots: ActiveAbilitySlot[];
+  fusionSlots: ActiveAbilitySlot[];
   consumedAbilities: Set<AbilityId>;
   ownedSynergies: Set<SynergyId>;
   ownedSynergyBranches: Map<SynergyId, EvolutionBranchId>;
@@ -755,6 +756,7 @@ export interface ActiveMeleeArc {
   age: number;
   maxLife: number;
   hitIds: Set<number>;
+  maxTargets?: number;
   tauntDuration?: number;
   pullStrength?: number;
   healOnHit?: number;

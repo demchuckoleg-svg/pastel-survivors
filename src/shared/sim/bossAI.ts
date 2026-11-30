@@ -171,8 +171,9 @@ export function getBossTelegraphScale(encounterIndex: number): number {
  * Gentle damage scaling with elapsed time and cycle count.
  */
 export function getBossDamageScale(elapsedMinutes: number, encounterIndex: number): number {
+  const minutes = Math.max(0, elapsedMinutes);
   const cycle = getBossCycle(encounterIndex);
-  return 1 + 0.045 * Math.max(0, elapsedMinutes) + cycle * 0.15;
+  return 1 + 0.045 * minutes + 0.0015 * minutes * minutes + cycle * 0.15;
 }
 
 // ============================================================================

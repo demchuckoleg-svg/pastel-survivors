@@ -3,11 +3,13 @@ import { getArtifactDef } from '@shared/data/artifacts';
 import {
   CLASS_LIST,
   CLASSES,
+  FUSION_UNLOCK_LEVELS,
   MAX_ABILITY_LEVEL,
   MAX_ACTIVE_ABILITY_SLOTS,
 } from '@shared/data/classes';
 import {
   findSynergyForAbility,
+  getEvolutionBranchDef,
   getEvolutionBranchesForSynergy,
   getSynergiesForClass,
   SYNERGIES,
@@ -2057,21 +2059,41 @@ export class UIManager {
       }
     }
 
-    // 3-Slot Fusion Progress Bar (Lv 12 / 24 / 36)
+    // 3-Slot Dedicated Fusion Bar (Lv 12 / 24 / 36)
     const fp = this.game.getFusionProgress();
-    const fusionKey = `${fp.active}/${fp.unlocked}/${fp.max}:${fp.nextLevel ?? 'max'}`;
+    const fusionSlots = this.game.getFusionSlots();
+    const fusionIdsKey = fusionSlots.map((s) => `${s.id}:${s.branchId ?? ''}`).join(',');
+    const fusionKey = `${fp.active}/${fp.unlocked}/${fp.max}:${fp.nextLevel ?? 'max'}|${fusionIdsKey}`;
     if (force || fusionKey !== this.lastFusionKey) {
       this.lastFusionKey = fusionKey;
-      const pipsHtml: string[] = [];
+      const fusionSlotHtml: string[] = [];
       for (let i = 0; i < fp.max; i++) {
-        const state = i < fp.active ? 'filled' : i < fp.unlocked ? 'open' : 'locked';
-        const pipSymbol = state === 'filled' ? '★' : state === 'open' ? '◇' : '·';
-        pipsHtml.push(`<span class="hud-fusion-pip ${state}">${pipSymbol}</span>`);
+        const fSlot = fusionSlots[i];
+        if (fSlot) {
+          const syn = SYNERGIES[fSlot.id as SynergyId];
+          const branch = getEvolutionBranchDef(fSlot.branchId ?? syn.id);
+          const iconUrl = this.game.sprites.iconUrls[syn.iconId];
+          fusionSlotHtml.push(`
+            <div class="hud-fusion-slot filled" title="${escapeHtml(branch.name)} (${escapeHtml(branch.role)}) — ${escapeHtml(syn.name)}">
+              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(branch.name)}" />
+              <span class="hud-slot-lv syn">★</span>
+            </div>
+          `);
+        } else if (i < fp.unlocked) {
+          fusionSlotHtml.push(
+            `<div class="hud-fusion-slot open" title="Fusion Slot ${i + 1} Ready — max 2 paired abilities to evolve">◇</div>`
+          );
+        } else {
+          const unlockLv = FUSION_UNLOCK_LEVELS[i] ?? 75;
+          fusionSlotHtml.push(
+            `<div class="hud-fusion-slot locked" title="Fusion Slot ${i + 1} unlocks at Level ${unlockLv}">L${unlockLv}</div>`
+          );
+        }
       }
       this.hudFusionBar.classList.toggle('is-capped', fp.active >= fp.max);
       this.hudFusionBar.classList.toggle('has-open', fp.active < fp.unlocked);
       this.hudFusionBar.innerHTML = `
-        <span class="hud-fusion-pips" aria-hidden="true">${pipsHtml.join('')}</span>
+        <div class="hud-fusion-slots">${fusionSlotHtml.join('')}</div>
         <span class="hud-fusion-text">${escapeHtml(fp.label)}</span>
       `;
     }
@@ -2538,9 +2560,9 @@ export class UIManager {
     const aimMode = this.game.input.getAimMode();
     const teammateFx = this.game.getTeammateEffectsMode();
     const graphics = this.game.getGraphicsQuality();
-    const activeSlots = this.game.getActiveSlots();
+    const fusionSlots = this.game.getFusionSlots();
     const activeBranchBySyn = new Map<SynergyId, EvolutionBranchId>();
-    for (const slot of activeSlots) {
+    for (const slot of fusionSlots) {
       if (slot.kind === 'synergy' && slot.branchId) {
         activeBranchBySyn.set(slot.id as SynergyId, slot.branchId);
       }
@@ -2949,8 +2971,7 @@ export class UIManager {
     const heroDataUrl = this.heroIconUrls[heroId];
     const nb = summary.newBests;
 
-    const slotsHtml = this.game
-      .getActiveSlots()
+    const slotsHtml = [...this.game.getFusionSlots(), ...this.game.getActiveSlots()]
       .map((slot) => {
         if (slot.kind === 'synergy') {
           const syn = SYNERGIES[slot.id as keyof typeof SYNERGIES];
@@ -3072,8 +3093,7 @@ export class UIManager {
       })
       .join('');
 
-    const slotsHtml = this.game
-      .getActiveSlots()
+    const slotsHtml = [...this.game.getFusionSlots(), ...this.game.getActiveSlots()]
       .map((slot) => {
         if (slot.kind === 'synergy') {
           const syn = SYNERGIES[slot.id as keyof typeof SYNERGIES];

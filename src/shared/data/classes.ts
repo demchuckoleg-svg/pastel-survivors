@@ -99,8 +99,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     name: 'Mochi Brawler',
     title: 'Berry-Glazed Bruiser',
     description:
-      'Relentless frontline vampiric bruiser with high HP, solid speed, and zero shields; sustains through aggression via chance-based Berry Lifesteal and zipping Berry Heal Orbs on kills.',
-    roleSummary: 'VAMP · Zero Shields, Chance Berry Lifesteal & Kill Orbs, 22% Contact Resist',
+      'Relentless frontline vampiric bruiser with high HP, solid speed, and zero shields; sustains specifically through his vampiric melee punches (Whipped Knuckles, Caramel Uppercut, Mochi Haymaker).',
+    roleSummary: 'VAMP · Zero Shields, Vampiric Melee Punches, 22% Contact Resist',
     accentColor: PALETTE.rose,
     baseStats: {
       maxHp: 150,
@@ -112,8 +112,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       critMultiplier: 1.6,
       hpRegen: 0,
       noShields: true,
-      closeRangeLifesteal: 0.05,
-      killHealFlat: 2.0,
+      closeRangeLifesteal: 0,
+      killHealFlat: 0,
     },
     startingAbilityId: 'whipped_knuckles',
   },
@@ -132,7 +132,7 @@ export const MAX_ABILITY_LEVEL = 10;
 
 /** Magic-Survival-style 3-Fusion-Slot cap & level unlock thresholds. */
 export const MAX_FUSION_SLOTS = 3;
-export const FUSION_UNLOCK_LEVELS = [12, 24, 36] as const;
+export const FUSION_UNLOCK_LEVELS = [25, 50, 75] as const;
 
 export function getClassDef(id: ClassId): ClassDef {
   return CLASSES[id];

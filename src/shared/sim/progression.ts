@@ -546,7 +546,7 @@ export function generateLevelUpChoicesForPlayer(
       title: branch.name,
       subtitle: `${syn.name} (${ABILITIES[reqA].name} + ${ABILITIES[reqB].name})`,
       description: branch.description,
-      passivePreview: `Frees 1 slot + keeps Lv5/Lv10 passives + ${branch.bonusPassive.label}`,
+      passivePreview: `Moves to Fusion Slot (frees 2 slots) + keeps Lv5/Lv10 passives + ${branch.bonusPassive.label}`,
       color: branch.color,
     }));
   }

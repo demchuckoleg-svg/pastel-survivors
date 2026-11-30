@@ -483,6 +483,14 @@ export const PROJECTILE_SPRITE_IDS: readonly ProjectileSpriteId[] = [
   'hammer',
   'spear',
   'vial',
+  'hook',
+  'licorice',
+  'boba',
+  'chakram',
+  'jawbreaker',
+  'honeycomb',
+  'lychee_wave',
+  'sesame',
   'enemy_orb',
 ] as const;
 
