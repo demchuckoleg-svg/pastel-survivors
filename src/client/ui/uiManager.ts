@@ -11,7 +11,6 @@ import {
   GOLDEN_SPOON_MULT,
   MELT_PER_STATUS,
   MELT_PER_STATUS_HOURGLASS,
-  MELT_SHRED_CAP,
   OVERCHARGE_MULT,
 } from '@shared/data/cakeStack';
 import {
@@ -2674,82 +2673,133 @@ export class UIManager {
   }
 
   /**
-   * Cake Stack damage breakdown: every layer that multiplies into each hit, so late-game
-   * players can see WHY a weapon hits for 40K (Sugar, Sweetness, Flavors, Tiers, Streak, Crit, Melt).
+   * Magic-Survival-style overall stat sheet for the pause / build menu: flat damage, damage
+   * increase, every multiplicative amplifier, crit, flavors, then offense / defense / utility.
    */
-  private renderCakeStackHtml(hasHourglass: boolean): string {
+  private renderStatSheetHtml(
+    heroId: HeroId,
+    stats: ReturnType<GameEngine['getComputedStats']>,
+    hpState: { hp: number }
+  ): string {
     const cake = this.game.getCakeStackView();
+    const classMult = CLASSES[heroId].baseStats.baseDamageMult ?? 1;
+    const increase = cake.sweetnessMult / classMult - 1;
+    const fusionMult = Math.pow(FUSION_TIER_MULT, cake.fusionTiers);
+    const spoonMult = Math.pow(GOLDEN_SPOON_MULT, cake.goldenSpoons);
     const streakMult = 1 + cake.streakBonus;
-    const globalMult = cake.sweetnessMult * cake.cakeTierMult * streakMult;
-    const critPct = Math.round(cake.critChance * 100);
-    const dipPct = Math.max(0, Math.round((cake.critChance - 1) * 100));
-    const critText =
-      cake.critChance >= 2
-        ? `Triple-Dip ${Math.max(0, critPct - 200)}% (×${Math.pow(cake.critMultiplier, 3).toFixed(1)})`
-        : cake.critChance >= 1
-        ? `Double-Dip ${dipPct}% (×${Math.pow(cake.critMultiplier, 2).toFixed(1)})`
-        : `${critPct}% (×${cake.critMultiplier.toFixed(2)})`;
-    const meltPerStatus = Math.round((hasHourglass ? MELT_PER_STATUS_HOURGLASS : MELT_PER_STATUS) * 100);
+    const critChance = cake.critChance;
+    const critMult = cake.critMultiplier;
+    // Expected crit factor including Double-Dip (crit²) / Triple-Dip (crit³) tiers past 100%
+    const guaranteed = Math.min(3, Math.floor(critChance));
+    const frac = Math.min(3, critChance) - guaranteed;
+    const tierMult = (t: number): number => (t <= 0 ? 1 : Math.pow(critMult, t));
+    const avgCrit =
+      guaranteed >= 3 ? tierMult(3) : (1 - frac) * tierMult(guaranteed) + frac * tierMult(guaranteed + 1);
+    const ampMult = cake.cakeTierMult * streakMult;
+    const totalMult = cake.sweetnessMult * ampMult * avgCrit;
+    const meltPerStatus = Math.round(
+      (stats.hasCaramelizedHourglass ? MELT_PER_STATUS_HOURGLASS : MELT_PER_STATUS) * 100
+    );
+    const signedPct = (v: number): string => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
+
+    type Row = [label: string, value: string, hint: string, emphasis?: 'total' | 'sub'];
+    const damageRows: Row[] = [
+      ['Sugar (flat / hit)', `+${formatBig(cake.sugar)}`, "Added to every hit × each ability's Sugar Ratio"],
+      ['Damage Increase', signedPct(increase), 'Additive Sweetness %: passives, artifacts, fusion bonuses'],
+    ];
+    if (Math.abs(classMult - 1) > 0.001) {
+      damageRows.push(['Class Modifier', formatMult(classMult), `${CLASSES[heroId].name} role damage`]);
+    }
+    damageRows.push(
+      ['Damage Amp', formatMult(ampMult), 'Multiplies everything: Fusions × Golden Spoons × Sweet Streak'],
+      ['· Fusions', `${formatMult(fusionMult)} (${cake.fusionTiers})`, `×${FUSION_TIER_MULT.toFixed(2)} per active fusion`, 'sub'],
+      ['· Golden Spoons', `${formatMult(spoonMult)} (${cake.goldenSpoons})`, `×${GOLDEN_SPOON_MULT.toFixed(2)} per boss killed`, 'sub'],
+      ['· Sweet Streak', formatMult(streakMult), '+1% per 10 recent kills (max +60%)', 'sub'],
+      ['Crit Chance', `${Math.round(critChance * 100)}%`, 'Past 100% rolls Double-Dip (crit²), past 200% Triple-Dip (crit³)'],
+      ['Crit Damage', formatMult(critMult), critChance >= 1 ? `Double-Dip ×${tierMult(2).toFixed(2)}` : 'Damage on crit'],
+      ['Boss Damage', formatMult(cake.bossDamageMult), 'Class role multiplier vs bosses (Ranger also vs elites)'],
+      ['Melt', `+${meltPerStatus}%/status`, 'Chill, freeze, burn, stun + armor shred amplify ALL party damage'],
+      ['Total Multiplier', formatMult(totalMult), 'Increase × Class × Amp × average crit (before Sugar & Flavor)', 'total']
+    );
 
     const flavorChips = FLAVOR_LIST.map((f) => {
       const meta = FLAVORS[f];
       const pct = Math.round((cake.flavorPools[f] ?? 0) * 100);
       return `<span class="cake-flavor-chip ${pct > 0 ? '' : 'empty'}" style="background:${meta.color}" title="${escapeHtml(
-        meta.name
-      )}: ${escapeHtml(meta.blurb)}">${escapeHtml(meta.name)} +${pct}%</span>`;
+        `${meta.name}: ${meta.blurb}`
+      )}">${escapeHtml(meta.name)} +${pct}%</span>`;
     }).join('');
 
-    const rows: Array<[string, string, string]> = [
-      ['1 · Sugar', `+${formatBig(cake.sugar)}`, 'Flat per hit × each ability\'s Sugar Ratio (+1 per level, Sugar Cubes, artifacts)'],
-      ['2 · Sweetness', formatMult(cake.sweetnessMult), 'Additive "% All Damage" pool (passives, artifacts, class role)'],
-      [
-        '4 · Cake Tiers',
-        formatMult(cake.cakeTierMult),
-        `${cake.fusionTiers} Fusion × ${FUSION_TIER_MULT.toFixed(2)} · ${cake.goldenSpoons} Golden Spoon × ${GOLDEN_SPOON_MULT.toFixed(
-          2
-        )} · Overcharge ×${OVERCHARGE_MULT.toFixed(2)}/★ per weapon`,
-      ],
-      ['5 · Sweet Streak', formatMult(streakMult), '+1% per 10 kills in the last ~4s (max +60%)'],
-      ['6 · Crit Tier', critText, 'Crit chance past 100% rolls Double-Dip (crit²), past 200% Triple-Dip (crit³)'],
-      [
-        '7 · Melt',
-        `+${meltPerStatus}%/status`,
-        `Enemy debuffs amplify ALL party damage: chill, freeze, burn, stun + armor shred up to +${Math.round(
-          MELT_SHRED_CAP * 100
-        )}%`,
-      ],
+    const cdr = 1 - stats.cooldownMult;
+    const offenseRows: Row[] = [
+      ['Cooldown', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Faster casts (floor ×0.42)'],
+      ['Area', formatPercent(stats.areaMult), 'Size of zones, explosions, arcs'],
+      ['+Projectiles', `+${stats.projectileBonus}`, 'Extra projectiles per cast (max +1)'],
+      ['+Pierce', `+${stats.pierceBonus}`, 'Extra enemies pierced'],
+      ['Knockback', formatPercent(stats.knockbackMult), 'Push strength'],
     ];
+    const defenseRows: Row[] = [
+      ['Max HP', `${hpState.hp} / ${Math.round(stats.maxHp)}`, 'Current / maximum health'],
+      ['HP Regen', `${stats.hpRegen.toFixed(1)}/s`, 'Health per second'],
+      ['Armor', formatPercent(stats.armor), 'Reduces all damage taken'],
+      ['Contact Resist', formatPercent(stats.contactDamageResist), 'Reduces body-contact damage'],
+    ];
+    if (stats.flatDamageReduction > 0) {
+      defenseRows.push(['Flat Reduction', `-${stats.flatDamageReduction}`, 'Subtracted from every hit']);
+    }
+    const special = [
+      stats.hasWhippedMirageBell ? '6th Echo' : '',
+      stats.hasRetributionAegis ? 'Aegis' : '',
+      stats.hasSourLemonBattery ? 'Arc 15%' : '',
+      stats.hasMarshmallowCushion ? 'Cushion' : '',
+      stats.bonusRerolls > 0 ? `+${stats.bonusRerolls} Reroll` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const utilityRows: Row[] = [
+      ['Move Speed', `${Math.round(stats.moveSpeed)}`, 'Pixels per second'],
+      ['Pickup', `${Math.round(stats.pickupRadius)}px`, 'XP gem pickup radius'],
+      ['XP Gain', formatPercent(stats.xpGainMult), 'XP from gems'],
+    ];
+    if (special) utilityRows.push(['Special', special, 'Artifact effects']);
 
-    const renderRows = (list: Array<[string, string, string]>): string =>
-      list
-      .map(
-        ([label, value, hint]) => `
-          <div class="cake-row" title="${escapeHtml(hint)}">
-            <span class="cake-row-label">${escapeHtml(label)}</span>
-            <span class="cake-row-value">${escapeHtml(value)}</span>
-            <span class="cake-row-hint">${escapeHtml(hint)}</span>
-          </div>
-        `
-      )
-      .join('');
-    const flavorRowHtml = `
-      <div class="cake-row cake-row-flavors">
-        <span class="cake-row-label">3 · Flavor</span>
-        <span class="cake-flavor-chips">${flavorChips}</span>
+    const renderRows = (rows: Row[]): string =>
+      rows
+        .map(
+          ([label, value, hint, emphasis]) => `
+            <div class="sheet-row ${emphasis ?? ''}" title="${escapeHtml(hint)}">
+              <span class="sheet-label">${escapeHtml(label)}</span>
+              <span class="sheet-value">${escapeHtml(value)}</span>
+            </div>
+          `
+        )
+        .join('');
+    const group = (title: string, rows: Row[], extra = ''): string => `
+      <div class="sheet-group">
+        <div class="sheet-group-title">${escapeHtml(title)}</div>
+        ${renderRows(rows)}
+        ${extra}
       </div>
     `;
 
     return `
-      <h3 class="pause-section-title" style="margin-top:4px">
-        <span>Cake Stack Damage</span>
-        <span class="px-pill" style="background:var(--butter)" title="Sweetness × Cake Tiers × Sweet Streak">GLOBAL ${escapeHtml(
-          formatMult(globalMult)
+      <h3 class="pause-section-title">
+        <span>Stats</span>
+        <span class="px-pill" style="background:var(--butter)" title="Damage Increase × Class × Damage Amp × average crit">DMG ${escapeHtml(
+          formatMult(totalMult)
         )}</span>
       </h3>
-      <div class="cake-stack-list">
-        ${renderRows(rows.slice(0, 2))}
-        ${flavorRowHtml}
-        ${renderRows(rows.slice(2))}
+      <div class="stat-sheet">
+        ${group(
+          'Damage',
+          damageRows,
+          `<div class="sheet-row sheet-flavors"><span class="sheet-label">Flavor Damage</span><span class="cake-flavor-chips">${flavorChips}</span></div>`
+        )}
+        <div class="sheet-side">
+          ${group('Offense', offenseRows)}
+          ${group('Defense', defenseRows)}
+          ${group('Utility', utilityRows)}
+        </div>
       </div>
     `;
   }
@@ -2776,41 +2826,7 @@ export class UIManager {
       }
     }
 
-    const cdrPct = Math.round((1 - stats.cooldownMult) * 100);
-    const statRows: Array<[string, string]> = [
-      ['Max HP', `${hpState.hp} / ${Math.round(stats.maxHp)}`],
-      ['HP Regen', `${stats.hpRegen.toFixed(1)}/s`],
-      ['Move Speed', `${Math.round(stats.moveSpeed)}`],
-      ['Armor', formatPercent(stats.armor)],
-      ['Damage', formatPercent(stats.damageMult)],
-      ['Cooldown', `-${cdrPct}%`],
-      ['Area', formatPercent(stats.areaMult)],
-      ['Crit', `${Math.round(stats.critChance * 100)}% (${stats.critMultiplier.toFixed(1)}x)`],
-      ['Pickup', `${Math.round(stats.pickupRadius)}px`],
-      ['XP Gain', formatPercent(stats.xpGainMult)],
-      ['+Proj / Pierce', `+${stats.projectileBonus} / +${stats.pierceBonus}`],
-      [
-        'Special',
-        [
-          stats.hasWhippedMirageBell ? '6th Echo' : '',
-          stats.hasRetributionAegis ? 'Aegis' : '',
-          stats.hasSourLemonBattery ? 'Arc 15%' : '',
-          stats.hasMarshmallowCushion ? 'Cushion' : '',
-          stats.bonusRerolls > 0 ? `+${stats.bonusRerolls} Reroll` : '',
-        ]
-          .filter(Boolean)
-          .join(', ') || 'None',
-      ],
-    ];
-
-    const cakeStackHtml = this.renderCakeStackHtml(stats.hasCaramelizedHourglass);
-
-    const statsHtml = statRows
-      .map(
-        ([label, val]) =>
-          `<div class="stat-row"><span>${escapeHtml(label)}</span><span>${escapeHtml(val)}</span></div>`
-      )
-      .join('');
+    const statSheetHtml = this.renderStatSheetHtml(heroId, stats, hpState);
 
     const passivesHtml =
       passives.length > 0
@@ -2960,15 +2976,7 @@ export class UIManager {
 
         <div class="pause-grid">
           <div class="pause-section ${statsHiddenMobile}" data-pause-panel="stats">
-            <h3 class="pause-section-title">
-              <span>Live Computed Stats</span>
-              <span class="px-pill">${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} SLOTS</span>
-            </h3>
-            <div class="stats-table">
-              ${statsHtml}
-            </div>
-
-            ${cakeStackHtml}
+            ${statSheetHtml}
 
             <h3 class="pause-section-title" style="margin-top:4px">
               <span>Owned Artifacts</span>
