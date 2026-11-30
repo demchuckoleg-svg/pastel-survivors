@@ -331,6 +331,41 @@ canvas.pixel-art {
   color: var(--text-muted);
 }
 
+/* Cake Stack Golden Spoon counter */
+.hud-spoon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--butter-light, #fff3c4);
+  border: 1.5px solid var(--outline);
+  padding: 1px 7px 1px 5px;
+  color: var(--outline);
+}
+
+.hud-spoon-icon {
+  width: 8px;
+  height: 16px;
+  margin: -2px 0;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.hud-spoon-pill.is-new {
+  animation: hud-spoon-pop 0.9s steps(3) 1;
+}
+
+@keyframes hud-spoon-pop {
+  0% {
+    transform: scale(1.35);
+    background: var(--butter-dark);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* Cake Stack Sweet Streak momentum pill */
 .hud-streak-pill {
   font-size: 10px;

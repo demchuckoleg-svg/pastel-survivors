@@ -170,6 +170,9 @@ export class UIManager {
   private hudFusionBar!: HTMLDivElement;
   private hudStreakPill!: HTMLDivElement;
   private lastStreakPct = -1;
+  private hudSpoonPill!: HTMLDivElement;
+  private hudSpoonText!: HTMLSpanElement;
+  private lastSpoons = -1;
   private hudSlotsStrip!: HTMLDivElement;
   private hudArtifactsStrip!: HTMLDivElement;
 
@@ -1722,6 +1725,16 @@ export class UIManager {
             </div>
             <div class="hud-meta-pills">
               <div class="hud-next-boss" data-hud-next-boss>BOSS IN 10:00</div>
+              <div class="hud-spoon-pill hidden" data-hud-spoons title="Golden Spoons: every boss kill grants the whole party a permanent ×${GOLDEN_SPOON_MULT.toFixed(
+                2
+              )} damage tier">
+                <svg class="hud-spoon-icon" viewBox="0 0 7 14" width="7" height="14" shape-rendering="crispEdges" aria-hidden="true">
+                  <path fill="#3a3245" d="M2 0h3v1h1v4h-1v1h-1v7h-1v1h-1v-1h-1V6h-1V5H0V1h1V0h1z" />
+                  <path fill="#e2c973" d="M2 1h3v4H5v1H4v7H3V6H2V5H1V1h1z" />
+                  <path fill="#fff7d6" d="M2 2h1v2H2z" />
+                </svg>
+                <span data-hud-spoons-text></span>
+              </div>
               <div class="hud-streak-pill hidden" data-hud-streak title="Sweet Streak: +1% damage per 10 recent kills (max +60%)"></div>
               <div class="hud-coop-meta hidden" data-hud-coop-meta></div>
               <div class="hud-reconnect-badge hidden" data-hud-reconnect>RECONNECTING...</div>
@@ -1787,6 +1800,8 @@ export class UIManager {
     this.hudBossHpText = this.hudLayer.querySelector('[data-hud-boss-hp-text]')!;
     this.hudFusionBar = this.hudLayer.querySelector('[data-hud-fusion]')!;
     this.hudStreakPill = this.hudLayer.querySelector('[data-hud-streak]')!;
+    this.hudSpoonPill = this.hudLayer.querySelector('[data-hud-spoons]')!;
+    this.hudSpoonText = this.hudLayer.querySelector('[data-hud-spoons-text]')!;
     this.hudSlotsStrip = this.hudLayer.querySelector('[data-hud-slots]')!;
     this.hudArtifactsStrip = this.hudLayer.querySelector('[data-hud-artifacts]')!;
 
@@ -1913,8 +1928,24 @@ export class UIManager {
       this.hudXpText.textContent = `${Math.floor(xpState.xp)} / ${xpState.xpToNext} XP`;
     }
 
+    const cakeView = this.game.getCakeStackView();
+
+    // Cake Stack Golden Spoon counter (party-wide boss-kill damage tiers)
+    const spoons = cakeView.goldenSpoons;
+    if (force || spoons !== this.lastSpoons) {
+      const gained = this.lastSpoons >= 0 && spoons > this.lastSpoons;
+      this.lastSpoons = spoons;
+      this.hudSpoonPill.classList.toggle('hidden', spoons <= 0);
+      this.hudSpoonText.textContent = `×${spoons} · ${formatMult(Math.pow(GOLDEN_SPOON_MULT, spoons))} DMG`;
+      if (gained) {
+        this.hudSpoonPill.classList.remove('is-new');
+        void this.hudSpoonPill.offsetWidth;
+        this.hudSpoonPill.classList.add('is-new');
+      }
+    }
+
     // Cake Stack Sweet Streak momentum pill
-    const streakPct = Math.round(this.game.getCakeStackView().streakBonus * 100);
+    const streakPct = Math.round(cakeView.streakBonus * 100);
     if (force || streakPct !== this.lastStreakPct) {
       this.lastStreakPct = streakPct;
       this.hudStreakPill.classList.toggle('hidden', streakPct <= 0);
