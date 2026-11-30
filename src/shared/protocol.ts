@@ -124,23 +124,25 @@ const INPUT_AXIS_SCALE = 10000; // [-1, 1] -> [-10000, 10000], fits in i16
 const I16_MIN = -32768;
 const I16_MAX = 32767;
 const U16_MAX = 65535;
+const U32_MAX = 4294967295;
 const U8_MAX = 255;
 
 // Byte sizes for fixed-width records
-export const SNAPSHOT_HEADER_BYTES = 26;
+export const SNAPSHOT_HEADER_BYTES = 30;
 export const SNAPSHOT_BOSS_BYTES = 16;
 export const SNAPSHOT_PLAYER_BYTES = 15;
 export const SNAPSHOT_ENEMY_BYTES = 8;
 export const SNAPSHOT_PICKUP_BYTES = 7;
-export const PERSONAL_XP_PACKET_BYTES = 7;
+export const PERSONAL_XP_PACKET_BYTES = 11;
 export const CLIENT_INPUT_PACKET_BYTES = 10;
 export const PICK_UPGRADE_PACKET_BYTES = 2;
 
 // Byte offsets inside SNAPSHOT header for zero-reencode per-client XP patching
 const SNAPSHOT_SELF_PLAYER_ID_OFFSET = 15;
+// XP fields are u32: late-game levels (Lv 82+) need more than 65,535 XP per level.
 const SNAPSHOT_SELF_XP_OFFSET = 16;
-const SNAPSHOT_SELF_XP_TO_NEXT_OFFSET = 18;
-const SNAPSHOT_SELF_PENDING_OFFSET = 20;
+const SNAPSHOT_SELF_XP_TO_NEXT_OFFSET = 20;
+const SNAPSHOT_SELF_PENDING_OFFSET = 24;
 
 // ============================================================================
 // DETERMINISTIC ENUM <-> U8 LOOKUP TABLES
@@ -907,6 +909,10 @@ function clampU16(value: number): number {
   return clampInt(value, 0, U16_MAX);
 }
 
+function clampU32(value: number): number {
+  return clampInt(value, 0, U32_MAX);
+}
+
 function clampU8(value: number): number {
   return clampInt(value, 0, U8_MAX);
 }
@@ -1004,17 +1010,17 @@ export function encodeSnapshot(
   view.setUint8(offset, headerFlags);
   offset += 1;
 
-  // Per-client personal XP fields (offsets 15..20)
+  // Per-client personal XP fields (offsets 15..24; XP values are u32)
   view.setUint8(offset, clampU8(snapshot.selfPlayerId));
   offset += 1;
-  view.setUint16(offset, clampU16(snapshot.selfXp), true);
-  offset += 2;
-  view.setUint16(offset, clampU16(snapshot.selfXpToNext), true);
-  offset += 2;
+  view.setUint32(offset, clampU32(snapshot.selfXp), true);
+  offset += 4;
+  view.setUint32(offset, clampU32(snapshot.selfXpToNext), true);
+  offset += 4;
   view.setUint8(offset, clampU8(snapshot.selfPendingUpgrades));
   offset += 1;
 
-  // Entity counts (offsets 21..25)
+  // Entity counts (offsets 25..29)
   view.setUint8(offset, playerCount);
   offset += 1;
   view.setUint16(offset, enemyCount, true);
@@ -1114,7 +1120,7 @@ export function encodeSnapshot(
 }
 
 /**
- * Patches the 6 personal XP header bytes inside an already-encoded snapshot
+ * Patches the 10 personal XP header bytes inside an already-encoded snapshot
  * so the server encodes the shared world once per tick and customizes personal
  * XP per connected client in O(1).
  */
@@ -1128,8 +1134,8 @@ export function patchSnapshotPersonalXp(
   if (encodedSnapshot.byteLength < SNAPSHOT_HEADER_BYTES) return;
   const view = toDataView(encodedSnapshot);
   view.setUint8(SNAPSHOT_SELF_PLAYER_ID_OFFSET, clampU8(selfPlayerId));
-  view.setUint16(SNAPSHOT_SELF_XP_OFFSET, clampU16(selfXp), true);
-  view.setUint16(SNAPSHOT_SELF_XP_TO_NEXT_OFFSET, clampU16(selfXpToNext), true);
+  view.setUint32(SNAPSHOT_SELF_XP_OFFSET, clampU32(selfXp), true);
+  view.setUint32(SNAPSHOT_SELF_XP_TO_NEXT_OFFSET, clampU32(selfXpToNext), true);
   view.setUint8(SNAPSHOT_SELF_PENDING_OFFSET, clampU8(selfPendingUpgrades));
 }
 
@@ -1166,10 +1172,10 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
 
   const selfPlayerId = view.getUint8(offset);
   offset += 1;
-  const selfXp = view.getUint16(offset, true);
-  offset += 2;
-  const selfXpToNext = view.getUint16(offset, true);
-  offset += 2;
+  const selfXp = view.getUint32(offset, true);
+  offset += 4;
+  const selfXpToNext = view.getUint32(offset, true);
+  offset += 4;
   const selfPendingUpgrades = view.getUint8(offset);
   offset += 1;
 
@@ -1349,8 +1355,8 @@ export function encodePersonalXp(
   view.setUint8(0, BinaryOpcode.PERSONAL_XP);
   view.setUint8(1, clampU8(packet.playerId));
   view.setUint8(2, clampU8(packet.level));
-  view.setUint16(3, clampU16(packet.xp), true);
-  view.setUint16(5, clampU16(packet.xpToNext), true);
+  view.setUint32(3, clampU32(packet.xp), true);
+  view.setUint32(7, clampU32(packet.xpToNext), true);
   return new Uint8Array(buffer, 0, PERSONAL_XP_PACKET_BYTES);
 }
 
@@ -1365,8 +1371,8 @@ export function decodePersonalXp(input: ArrayBuffer | Uint8Array): WirePersonalX
   return {
     playerId: view.getUint8(1),
     level: view.getUint8(2),
-    xp: view.getUint16(3, true),
-    xpToNext: view.getUint16(5, true),
+    xp: view.getUint32(3, true),
+    xpToNext: view.getUint32(7, true),
   };
 }
 

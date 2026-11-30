@@ -324,6 +324,19 @@ function testProtocolBinaryRoundTrips(): void {
   const xpPacket = decodePersonalXp(encodePersonalXp({ playerId: 3, level: 7, xp: 45, xpToNext: 180 }));
   assert.deepEqual(xpPacket, { playerId: 3, level: 7, xp: 45, xpToNext: 180 });
 
+  // Late-game XP (Lv 82+ needs > 65,535 XP per level) survives as u32 in both XP paths
+  const bigXpPacket = decodePersonalXp(
+    encodePersonalXp({ playerId: 1, level: 90, xp: 70_123, xpToNext: 91_475 })
+  );
+  assert.deepEqual(bigXpPacket, { playerId: 1, level: 90, xp: 70_123, xpToNext: 91_475 });
+  const bigXpCopy = new Uint8Array(encoded);
+  patchSnapshotPersonalXp(bigXpCopy, 1, 70_123, 91_475, 2);
+  const bigXpSnap = decodeSnapshot(bigXpCopy);
+  assert.equal(bigXpSnap.selfXp, 70_123);
+  assert.equal(bigXpSnap.selfXpToNext, 91_475);
+  assert.equal(bigXpSnap.selfPendingUpgrades, 2);
+  assert.equal(bigXpSnap.players.length, decoded.players.length);
+
   // Binary combat events round-trip
   const combatEvents: BinaryCombatEvent[] = [
     {
