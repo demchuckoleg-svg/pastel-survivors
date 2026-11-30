@@ -157,7 +157,7 @@ export class GameSimulation {
   private overflowSpawnPressure = 0;
   private nextBossEncounterIndex = 0;
   private nextSwarmWaveSec = 45;
-  private nextCandyHordeSec = 28;
+  private nextCandyHordeSec = 180;
   private vampOrbs: Array<{
     playerId: PlayerId;
     x: number;
@@ -658,7 +658,7 @@ export class GameSimulation {
     this.overflowSpawnPressure = 0;
     this.nextBossEncounterIndex = 0;
     this.nextSwarmWaveSec = 45;
-    this.nextCandyHordeSec = 28;
+    this.nextCandyHordeSec = 180;
     this.vampOrbs.length = 0;
     this.kills = 0;
     this.bossesDefeated = 0;
