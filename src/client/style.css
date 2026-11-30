@@ -331,6 +331,52 @@ canvas.pixel-art {
   color: var(--text-muted);
 }
 
+/* Cake Stack Flavor chips (cards, recipes, ability details) */
+.flavor-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.flavor-chip {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--outline);
+  color: var(--outline);
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.flavor-chip.compact {
+  padding: 0 3px;
+  font-size: 8.5px;
+  line-height: 11px;
+}
+
+.choice-top-row .flavor-chip-group,
+.syn-meta-row .flavor-chip-group {
+  margin-left: auto;
+}
+
+/* Flavor corner pips on HUD slots & hero ability tiles */
+.flavor-pips {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.flavor-pip {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--outline);
+}
+
 /* Compact Cake Stack pills on phones: drop the long words, keep the numbers */
 @media (max-width: 640px) {
   .hud-pill-long {

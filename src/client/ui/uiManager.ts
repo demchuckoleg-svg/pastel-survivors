@@ -2,8 +2,11 @@ import { ABILITIES, getAbilitiesForClass, getAbilityDef } from '@shared/data/abi
 import { getArtifactDef } from '@shared/data/artifacts';
 import { formatBig, formatMult } from '@shared/bigNumber';
 import {
+  ABILITY_FLAVORS,
   FLAVOR_LIST,
   FLAVORS,
+  getFusionFlavors,
+  getSugarRatio,
   FUSION_TIER_MULT,
   GOLDEN_SPOON_MULT,
   MELT_PER_STATUS,
@@ -28,6 +31,7 @@ import {
 import type {
   AbilityId,
   ArtifactDef,
+  FlavorTag,
   BossId,
   EvolutionBranchId,
   HeroId,
@@ -1168,6 +1172,14 @@ export class UIManager {
             <div class="ability-detail-title-row">
               <h4>${escapeHtml(ab.name)}</h4>
               ${ab.id === cls.startingAbilityId ? '<span class="px-pill" style="background:var(--butter)">SIGNATURE</span>' : ''}
+              ${this.renderFlavorChipsHtml([ABILITY_FLAVORS[ab.id]])}
+              ${
+                ab.behavior === 'passive'
+                  ? ''
+                  : `<span class="px-pill" title="Share of your Sugar (flat per-hit damage) this ability adds to each hit">SUGAR ×${getSugarRatio(
+                      ab
+                    ).toFixed(2)}</span>`
+              }
             </div>
             <p class="ability-detail-desc">${escapeHtml(ab.description)}</p>
           </div>
@@ -1219,6 +1231,7 @@ export class UIManager {
             title="${escapeHtml(ab.name)}"
           >
             ${isSig ? '<span class="hero-ability-sig-dot" title="Signature Ability">★</span>' : ''}
+            ${this.renderFlavorPipsHtml([ABILITY_FLAVORS[ab.id]])}
             <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(ab.name)}" />
             <span class="hero-ability-tile-name">${escapeHtml(ab.name)}</span>
           </button>
@@ -2149,6 +2162,7 @@ export class UIManager {
               (fSlot.overcharge ?? 0) > 0 ? ` · Overcharge ★${fSlot.overcharge}` : ''
             }">
               <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(branch.name)}" />
+              ${this.renderFlavorPipsHtml(getFusionFlavors(syn.requires))}
               <span class="hud-slot-lv syn">★${(fSlot.overcharge ?? 0) > 0 ? fSlot.overcharge : ''}</span>
             </div>
           `);
@@ -2203,6 +2217,7 @@ export class UIManager {
               oc > 0 ? ` · Overcharge ★${oc}` : ''
             })">
               <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(ab.name)}" />
+              ${this.renderFlavorPipsHtml([ABILITY_FLAVORS[ab.id]])}
               <span class="hud-slot-lv ${isMax ? 'max' : ''}">${lvText}</span>
             </div>
           `);
@@ -2321,6 +2336,7 @@ export class UIManager {
               <span class="live-upgrade-headline">
                 ${roleBadgeHtml}
                 <span class="live-upgrade-title">${escapeHtml(choice.shortTitle)}</span>
+                ${this.renderFlavorChipsHtml(this.getChoiceFlavors(choice), true)}
                 ${
                   isEvolutionFork
                     ? ''
@@ -2490,6 +2506,7 @@ export class UIManager {
           >
             <div class="choice-top-row">
               ${badgeHtml}
+              ${this.renderFlavorChipsHtml(this.getChoiceFlavors(choice))}
               <span class="choice-key-hint">[${idx + 1}]</span>
             </div>
 
@@ -2628,6 +2645,33 @@ export class UIManager {
   // ==========================================================================
   // 4. PAUSE MENU + SYNERGY REFERENCE PANEL + DEBUG TOOLS
   // ==========================================================================
+
+  /** Cake Stack flavors carried by a level-up choice (abilities: 1, fusions/fusion overcharge: 1–2). */
+  private getChoiceFlavors(choice: LevelUpChoice): FlavorTag[] {
+    if (choice.synergyId) return getFusionFlavors(SYNERGIES[choice.synergyId].requires);
+    if (choice.abilityId) return [ABILITY_FLAVORS[choice.abilityId]];
+    return [];
+  }
+
+  /** Pastel flavor chips (e.g. `TOASTY`, `FIZZY`) for cards, recipes and tooltips. */
+  private renderFlavorChipsHtml(flavors: readonly FlavorTag[], compact = false): string {
+    if (flavors.length === 0) return '';
+    return `<span class="flavor-chip-group">${flavors
+      .map((f) => {
+        const meta = FLAVORS[f];
+        return `<span class="flavor-chip ${compact ? 'compact' : ''}" style="background:${meta.color}" title="${escapeHtml(
+          `${meta.name} flavor: ${meta.blurb}. Boosted by +% ${meta.name} Damage.`
+        )}">${escapeHtml(compact ? meta.name.slice(0, 1) : meta.name.toUpperCase())}</span>`;
+      })
+      .join('')}</span>`;
+  }
+
+  /** Tiny colored corner pips marking a HUD slot's flavor(s). */
+  private renderFlavorPipsHtml(flavors: readonly FlavorTag[]): string {
+    return `<span class="flavor-pips">${flavors
+      .map((f) => `<span class="flavor-pip" style="background:${FLAVORS[f].color}"></span>`)
+      .join('')}</span>`;
+  }
 
   /**
    * Cake Stack damage breakdown: every layer that multiplies into each hit, so late-game
@@ -2840,6 +2884,7 @@ export class UIManager {
             </div>
             <div class="syn-meta-row">
               <span>${escapeHtml(syn.description)}</span>
+              ${this.renderFlavorChipsHtml(getFusionFlavors(syn.requires))}
               <span class="syn-status-badge ${statusClass}">${statusText}</span>
             </div>
             ${this.renderSynergyBranchesHtml(syn, activeBranchBySyn.get(syn.id))}
