@@ -2078,7 +2078,7 @@ export class AbilityRunner {
           maxLife: 1.5,
           consumed: false,
           stunDuration: 0.7,
-          healOnTrigger: Math.max(5, Math.round(p.maxHp * 0.06)),
+          healOnTrigger: Math.max(2, Math.round(p.maxHp * 0.02)),
           pullStrength: 85,
         });
         ctx.spawnRingParticle(p.x, p.y, PALETTE.peach, 40, 0.25);
@@ -3617,7 +3617,7 @@ export class AbilityRunner {
             returnToPlayer: true,
             returning: false,
             stunDuration: isBossFork ? 1.0 : 0.5,
-            vampHeal: isBossFork ? Math.max(6, Math.round(p.maxHp * 0.05)) : 2,
+            vampHeal: isBossFork ? Math.max(2, Math.round(p.maxHp * 0.015)) : 1,
             armorShredBonus: isBossFork ? 0.25 : undefined,
             hitCooldowns: new Map(),
           });
@@ -3697,7 +3697,7 @@ export class AbilityRunner {
           maxLife: 1.65,
           consumed: false,
           stunDuration: isBossFork ? 1.1 : 0.9,
-          healOnTrigger: Math.max(8, Math.round(p.maxHp * (isBossFork ? 0.1 : 0.07))),
+          healOnTrigger: Math.max(3, Math.round(p.maxHp * (isBossFork ? 0.025 : 0.018))),
           pullStrength: isBossFork ? 60 : 180,
           bossTrueDamageMult: isBossFork ? 1.5 : 1.0,
         });
@@ -5611,7 +5611,7 @@ export class AbilityRunner {
           });
         }
         if (m.spawnVampOrb) {
-          ctx.spawnVampOrb?.(m.x, m.y, Math.max(4, Math.round(ctx.player.maxHp * 0.04)));
+          ctx.spawnVampOrb?.(m.x, m.y, Math.max(1, Math.round(ctx.player.maxHp * 0.012)));
         }
         if (m.chainOnPop && this.marks.length < 18) {
           const next = ctx.spatialHash.findNearest(
@@ -5734,7 +5734,7 @@ export class AbilityRunner {
           ctx.healAlliesInRadius?.(p.x, p.y, 240, t.healPerTick, false);
         }
         if (t.spawnVampOrb) {
-          ctx.spawnVampOrb?.(e2.x, e2.y, Math.max(3, Math.round(p.maxHp * 0.03)));
+          ctx.spawnVampOrb?.(e2.x, e2.y, Math.max(1, Math.round(p.maxHp * 0.01)));
         }
       }
     }
@@ -6089,7 +6089,7 @@ export class AbilityRunner {
             sourceY: b.y,
             color: b.color,
           });
-          ctx.spawnVampOrb?.(e.x, e.y, Math.max(2, Math.round(p.maxHp * 0.025)));
+          ctx.spawnVampOrb?.(e.x, e.y, Math.max(1, Math.round(p.maxHp * 0.008)));
         }
       }
     }

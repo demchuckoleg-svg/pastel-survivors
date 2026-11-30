@@ -1698,7 +1698,7 @@ export class GameSimulation {
       silent: opts.silent,
     });
 
-    // Mochi Brawler Berry Lifesteal (chance-based close-range sustain with rolling cap + ICD)
+    // Mochi Brawler Berry Lifesteal (chance-based close-range sustain under rolling 1.8% Max HP/s cap + ICD)
     if (
       attacker.alive &&
       !attacker.downed &&
@@ -1709,15 +1709,9 @@ export class GameSimulation {
       attacker.vampHealIcdTimer <= 0 &&
       this.rng.next() < 0.45
     ) {
-      const windowCap = Math.max(10, Math.round(attacker.maxHp * 0.1));
-      const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
-      const applied = Math.min(opts.extraHealOnHit, remainingCap);
+      const applied = this.consumeVampHealBudget(attacker, opts.extraHealOnHit);
       if (applied > 0) {
         attacker.vampHealIcdTimer = 0.28;
-        attacker.vampHealWindowAmount += applied;
-        if (attacker.vampHealWindowTimer <= 0) {
-          attacker.vampHealWindowTimer = 1.0;
-        }
         this.healPlayer(applied, attacker.id, false);
       }
     }
@@ -1784,15 +1778,9 @@ export class GameSimulation {
         attacker.killHealIcdTimer <= 0 &&
         this.rng.next() < 0.5
       ) {
-        attacker.killHealIcdTimer = 0.35;
-        const windowCap = Math.max(12, Math.round(attacker.maxHp * 0.12));
-        const remainingCap = Math.max(0, windowCap - attacker.vampHealWindowAmount);
-        const applied = Math.min(Math.round(extraKillHeal), remainingCap);
+        const applied = this.consumeVampHealBudget(attacker, Math.round(extraKillHeal));
         if (applied > 0) {
-          attacker.vampHealWindowAmount += applied;
-          if (attacker.vampHealWindowTimer <= 0) {
-            attacker.vampHealWindowTimer = 1.0;
-          }
+          attacker.killHealIcdTimer = 0.35;
           this.vampOrbs.push({
             playerId: attacker.id,
             x: enemy.x,
@@ -1849,6 +1837,26 @@ export class GameSimulation {
     }
 
     return tauntedCount;
+  }
+
+  /**
+   * Rolling 1-second sustain cap for vampiric/ability self-healing (1.8% Max HP / sec, min 2 HP/s).
+   * Prevents standing-still face-tanking in dense hordes while preserving steady melee sustain.
+   */
+  private getVampHealCapPerSec(player: PlayerState): number {
+    return Math.max(2, player.maxHp * 0.018);
+  }
+
+  private consumeVampHealBudget(player: PlayerState, rawAmount: number): number {
+    if (rawAmount <= 0 || !player.alive || player.downed || player.hp >= player.maxHp) {
+      return 0;
+    }
+    const cap = this.getVampHealCapPerSec(player);
+    const remaining = Math.max(0, cap - player.vampHealWindowAmount);
+    const allowed = Math.floor(Math.min(rawAmount, remaining));
+    if (allowed <= 0) return 0;
+    player.vampHealWindowAmount = Math.min(cap, player.vampHealWindowAmount + allowed);
+    return allowed;
   }
 
   public healPlayer = (
@@ -2313,11 +2321,11 @@ export class GameSimulation {
       if (p.killHealIcdTimer > 0) {
         p.killHealIcdTimer = Math.max(0, p.killHealIcdTimer - dt);
       }
-      if (p.vampHealWindowTimer > 0) {
-        p.vampHealWindowTimer = Math.max(0, p.vampHealWindowTimer - dt);
-        if (p.vampHealWindowTimer === 0) {
-          p.vampHealWindowAmount = 0;
-        }
+      if (p.vampHealWindowAmount > 0) {
+        p.vampHealWindowAmount = Math.max(
+          0,
+          p.vampHealWindowAmount - this.getVampHealCapPerSec(p) * dt
+        );
       }
 
       // Knight TANK passive: periodic Wafer Aegis shield + knockback shockwave
@@ -3316,24 +3324,33 @@ export class GameSimulation {
         this.damageEnemy(enemy, rawDamage, { ...opts, playerId: player.id }),
       tauntNearbyEnemies: (x, y, radius, durationSec) =>
         this.tauntNearbyEnemies(player.id, x, y, radius, durationSec),
-      healPlayer: (amount) =>
-        this.healPlayer(amount, player.id, player.computedStats.hasOverhealToShield),
-      spawnVampOrb: (fromX, fromY, healAmount) => {
-        if (this.vampOrbs.length < 48) {
-          this.vampOrbs.push({
-            playerId: player.id,
-            x: fromX,
-            y: fromY,
-            heal: Math.max(1, Math.round(healAmount)),
-            age: 0,
-          });
-          this.emit({
-            type: 'VampOrb',
-            playerId: player.id,
-            fromX,
-            fromY,
-          });
+      healPlayer: (amount) => {
+        if (player.heroId === 'mochi_brawler') {
+          const applied = this.consumeVampHealBudget(player, amount);
+          if (applied > 0) {
+            this.healPlayer(applied, player.id, false);
+          }
+          return;
         }
+        this.healPlayer(amount, player.id, player.computedStats.hasOverhealToShield);
+      },
+      spawnVampOrb: (fromX, fromY, healAmount) => {
+        if (this.vampOrbs.length >= 48) return;
+        const applied = this.consumeVampHealBudget(player, Math.max(1, Math.round(healAmount)));
+        if (applied <= 0) return;
+        this.vampOrbs.push({
+          playerId: player.id,
+          x: fromX,
+          y: fromY,
+          heal: applied,
+          age: 0,
+        });
+        this.emit({
+          type: 'VampOrb',
+          playerId: player.id,
+          fromX,
+          fromY,
+        });
       },
       getLowestHpAlly: () => {
         let best: PlayerState | null = null;
