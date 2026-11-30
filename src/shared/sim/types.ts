@@ -598,7 +598,7 @@ export interface BossRuntime {
 // ============================================================================
 
 export interface ActiveProjectile {
-  kind: 'linear' | 'homing' | 'boomerang' | 'ricochet' | 'dash' | 'spiral_boomerang';
+  kind: 'linear' | 'homing' | 'boomerang' | 'ricochet' | 'dash' | 'spiral_boomerang' | 'tornado';
   sourceId: CombatSourceId;
   spriteId?: ProjectileSpriteId;
   color: string;

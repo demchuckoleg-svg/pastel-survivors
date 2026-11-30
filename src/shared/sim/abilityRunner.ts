@@ -595,7 +595,7 @@ export class AbilityRunner {
           const angle =
             count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
           this.projectiles.push({
-            kind: 'boomerang',
+            kind: 'tornado',
             sourceId: 'wind_blade',
             spriteId: 'arcane',
             color: PALETTE.rose,
@@ -615,8 +615,8 @@ export class AbilityRunner {
             scale: 2.1,
             hitIds: new Set(),
             hitCooldowns: new Map(),
-            pullRadius: Math.max(78, area * 2.55),
-            pullStrength: 145,
+            pullRadius: Math.min(95, Math.max(68, area * 1.9)),
+            pullStrength: 115,
           });
         }
         return;
@@ -2827,12 +2827,14 @@ export class AbilityRunner {
       // MAGE SYNERGIES (5)
       // ----------------------------------------------------------------------
       case 'firestorm': {
-        // Blazing fire tornadoes: strong pull_vortex, burn_dot, explosive_finish
+        // Blazing fire tornadoes: launch forward & stop, compact ~1.25x pull radius with very strong drag to end point
         const isSwarmFork = branch.branch !== 'B';
+        const spread = count > 1 ? Math.min(1.3, (count - 1) * 0.28) : 0;
         for (let i = 0; i < count; i++) {
-          const angle = baseAngle + (i * Math.PI * 2) / count;
+          const angle =
+            count === 1 ? baseAngle : baseAngle - spread / 2 + (spread * i) / (count - 1);
           this.projectiles.push({
-            kind: 'spiral_boomerang',
+            kind: 'tornado',
             sourceId: 'firestorm',
             spriteId: 'fireball',
             color: PALETTE.coral,
@@ -2843,7 +2845,7 @@ export class AbilityRunner {
             speed: stats.speed,
             radius: Math.max(36, area * (isSwarmFork ? 0.72 : 0.65)),
             damage,
-            knockback: kb,
+            knockback: 0,
             pierceLeft: Math.max(3, pierce),
             age: 0,
             maxLife: stats.duration,
@@ -2852,8 +2854,8 @@ export class AbilityRunner {
             scale: isSwarmFork ? 3.5 : 3.1,
             hitIds: new Set(),
             hitCooldowns: new Map(),
-            pullRadius: Math.max(155, area * (isSwarmFork ? 2.65 : 2.15)),
-            pullStrength: isSwarmFork ? 340 : 275,
+            pullRadius: Math.min(125, Math.max(98, area * (isSwarmFork ? 1.4 : 1.5))),
+            pullStrength: isSwarmFork ? 620 : 520,
             burnDps: damage * 0.28,
             burnDuration: 2.5,
             burnColor: PALETTE.coral,
@@ -4311,6 +4313,23 @@ export class AbilityRunner {
         if (curSpd > proj.speed * 1.2) {
           proj.vx = (proj.vx / curSpd) * proj.speed * 1.2;
           proj.vy = (proj.vy / curSpd) * proj.speed * 1.2;
+        }
+      } else if (proj.kind === 'tornado') {
+        const t = proj.age / proj.maxLife;
+        if (t < 0.58) {
+          // Surge forward and smoothly decelerate toward end point
+          const drag = Math.max(0.1, 1 - 1.45 * dt);
+          proj.vx *= drag;
+          proj.vy *= drag;
+        } else {
+          // Brake to a complete stop and spin in place at the end point until expiry
+          const brake = Math.max(0, 1 - 8.5 * dt);
+          proj.vx *= brake;
+          proj.vy *= brake;
+          if (proj.vx * proj.vx + proj.vy * proj.vy < 144) {
+            proj.vx = 0;
+            proj.vy = 0;
+          }
         }
       } else if (proj.kind === 'dash' && proj.leaveTrail) {
         proj.trailTimer = (proj.trailTimer ?? 0) - dt;
