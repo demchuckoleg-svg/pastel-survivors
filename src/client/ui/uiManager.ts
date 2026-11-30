@@ -1936,7 +1936,9 @@ export class UIManager {
       const gained = this.lastSpoons >= 0 && spoons > this.lastSpoons;
       this.lastSpoons = spoons;
       this.hudSpoonPill.classList.toggle('hidden', spoons <= 0);
-      this.hudSpoonText.textContent = `×${spoons} · ${formatMult(Math.pow(GOLDEN_SPOON_MULT, spoons))} DMG`;
+      this.hudSpoonText.innerHTML = `×${spoons} · ${formatMult(
+        Math.pow(GOLDEN_SPOON_MULT, spoons)
+      )}<span class="hud-pill-long"> DMG</span>`;
       if (gained) {
         this.hudSpoonPill.classList.remove('is-new');
         void this.hudSpoonPill.offsetWidth;
@@ -1950,7 +1952,9 @@ export class UIManager {
       this.lastStreakPct = streakPct;
       this.hudStreakPill.classList.toggle('hidden', streakPct <= 0);
       this.hudStreakPill.classList.toggle('is-maxed', streakPct >= 60);
-      this.hudStreakPill.textContent = `SWEET STREAK ${formatMult(1 + streakPct / 100)}`;
+      this.hudStreakPill.innerHTML = `<span class="hud-pill-long">SWEET </span>STREAK ${formatMult(
+        1 + streakPct / 100
+      )}`;
     }
 
     // Hero HP & mini portrait

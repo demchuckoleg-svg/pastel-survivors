@@ -331,6 +331,38 @@ canvas.pixel-art {
   color: var(--text-muted);
 }
 
+/* Compact Cake Stack pills on phones: drop the long words, keep the numbers */
+@media (max-width: 640px) {
+  .hud-pill-long {
+    display: none;
+  }
+
+  .hud-spoon-pill,
+  .hud-streak-pill {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+
+  /*
+   * Let the meta pills spread wider than the narrow timer column (one centered row, not a
+   * tower) without widening the grid column: take them out of flow and reserve one row.
+   */
+  .hud-center-col {
+    position: relative;
+    padding-bottom: 26px;
+  }
+
+  .hud-center-col .hud-meta-pills {
+    position: absolute;
+    top: calc(100% - 21px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 12px);
+    gap: 4px;
+  }
+}
+
 /* Cake Stack Golden Spoon counter */
 .hud-spoon-pill {
   display: inline-flex;
@@ -345,9 +377,8 @@ canvas.pixel-art {
 }
 
 .hud-spoon-icon {
-  width: 8px;
-  height: 16px;
-  margin: -2px 0;
+  width: 6px;
+  height: 12px;
   image-rendering: pixelated;
   flex-shrink: 0;
 }
