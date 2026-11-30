@@ -83,9 +83,24 @@ export type SimEvent =
       radius: number;
       amount: number;
       isCrit: boolean;
+      /** Cake Stack crit tier: 0 normal, 1 crit, 2 Double-Dip, 3 Triple-Dip. */
+      critTier?: number;
       shattered: boolean;
       color: string;
       silent?: boolean;
+    }
+  | {
+      type: 'SugarCube';
+      playerId: PlayerId;
+      x: number;
+      y: number;
+      amount: number;
+      totalSugar: number;
+    }
+  | {
+      type: 'GoldenSpoon';
+      spoons: number;
+      mult: number;
     }
   | {
       type: 'EnemyKilled';

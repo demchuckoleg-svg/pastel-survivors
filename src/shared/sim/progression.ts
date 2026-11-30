@@ -7,13 +7,24 @@ import {
   MAX_ACTIVE_ABILITY_SLOTS,
   MAX_FUSION_SLOTS,
 } from '../data/classes';
+import {
+  ABILITY_FLAVORS,
+  FLAVORS,
+  MAX_CRIT_CHANCE,
+  SUGAR_PER_LEVEL,
+  createEmptyFlavorPools,
+  getFusionTierMult,
+  getGoldenSpoonMult,
+  getOverchargeMult,
+} from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
-import { getSynergiesForClass } from '../data/synergies';
+import { getEvolutionBranchDef, getSynergiesForClass, getSynergyDef } from '../data/synergies';
 import type {
   AbilityLevelStep,
   ArtifactDef,
   GlobalStatKey,
   SynergyDef,
+  SynergyId,
 } from '../data/types';
 import type { RngSource } from './rng';
 import type {
@@ -25,12 +36,12 @@ import type {
 } from './types';
 
 // ============================================================================
-// MAGIC-SURVIVAL-STYLE 3-FUSION-SLOT PROGRESSION HELPERS
+// 3-FUSION-SLOT PROGRESSION HELPERS
 // ============================================================================
 
 /**
  * Returns how many Fusion/Synergy slots a player has unlocked at `level`:
- * Slot 1 at Lv 12, Slot 2 at Lv 24, Slot 3 at Lv 36 (hard cap = 3).
+ * one slot per `FUSION_UNLOCK_LEVELS` threshold (Lv 25 / 50 / 75; hard cap = 3).
  */
 export function getUnlockedFusionSlots(level: number): number {
   let unlocked = 0;
@@ -58,7 +69,7 @@ export function getNextFusionUnlockLevel(level: number, activeFusions: number): 
 
 /**
  * Formats the player-facing fusion progress string for HUD & upgrade modals:
- * e.g. `Fusions: 1/3 — Next at Lv 24`, `Fusions: 0/3 — Slot Ready!`, or `Fusions: 3/3 — MAX`.
+ * e.g. `Fusions: 1/3 — Next at Lv 50`, `Fusions: 0/3 — Slot Ready!`, or `Fusions: 3/3 — MAX`.
  */
 export function formatFusionSlotStatus(level: number, activeFusions: number): string {
   const clampedActive = Math.max(0, Math.min(MAX_FUSION_SLOTS, activeFusions));
@@ -105,6 +116,10 @@ export function buildComputedStats(
         | 'compassHasteStacks'
         | 'compassHasteTimer'
         | 'macaronAuraTimer'
+        | 'level'
+        | 'ownedSynergies'
+        | 'sugarBonus'
+        | 'goldenSpoons'
       >
     >
 ): ComputedPlayerStats {
@@ -127,6 +142,8 @@ export function buildComputedStats(
   let pierceBonus = 0;
   let closeRangeCritBonus = 0;
   let closeRangeDamageBonus = 0;
+  let sugarFlatBonus = 0;
+  const flavorPools = createEmptyFlavorPools();
 
   for (let i = 0; i < player.globalPassives.length; i++) {
     const m = player.globalPassives[i].modifiers;
@@ -146,6 +163,12 @@ export function buildComputedStats(
     if (m.knockbackMult) knockbackMultBonus += m.knockbackMult;
     if (m.projectileBonus) projectileBonus += m.projectileBonus;
     if (m.pierceBonus) pierceBonus += m.pierceBonus;
+    if (m.sugarFlat) sugarFlatBonus += m.sugarFlat;
+    if (m.toastyDamage) flavorPools.toasty += m.toastyDamage;
+    if (m.frostyDamage) flavorPools.frosty += m.frostyDamage;
+    if (m.fizzyDamage) flavorPools.fizzy += m.fizzyDamage;
+    if (m.fruityDamage) flavorPools.fruity += m.fruityDamage;
+    if (m.chewyDamage) flavorPools.chewy += m.chewyDamage;
   }
 
   // Per-level scaling for active passive abilities
@@ -219,10 +242,18 @@ export function buildComputedStats(
   // Macaron Resonance Charm: co-op teammates within 300 px gain +8% Attack Speed (non-stacking)
   const macaronAuraBonus = (player.macaronAuraTimer ?? 0) > 0 ? 0.08 : 0;
 
+  // Cake Stack layers 1, 2 & 4
+  const level = Math.max(1, player.level ?? 1);
+  const sugar = Math.max(0, (level - 1) * SUGAR_PER_LEVEL + (player.sugarBonus ?? 0) + sugarFlatBonus);
+  const fusionTiers = player.ownedSynergies?.size ?? 0;
+  const goldenSpoons = Math.max(0, player.goldenSpoons ?? 0);
+  const cakeTierMult = getFusionTierMult(fusionTiers) * getGoldenSpoonMult(goldenSpoons);
+
   const hasMacaronResonanceCharm = player.ownedArtifacts.includes('macaron_resonance_charm');
   const hasCursedLicoriceDice = player.ownedArtifacts.includes('cursed_licorice_dice');
   const classDmgMult = base.baseDamageMult ?? 1.0;
   const classAreaMult = base.baseAreaMult ?? 1.0;
+  const sweetnessMult = Math.max(0.1, 1 + damageMultBonus + retributionBonus) * classDmgMult;
 
   return {
     maxHp: Math.max(40, Math.round((base.maxHp + maxHpFlat) * Math.max(0.4, 1 + maxHpMult))),
@@ -231,18 +262,19 @@ export function buildComputedStats(
     armor: Math.min(0.75, base.armor + armorBonus),
     contactDamageResist: Math.min(0.65, base.contactDamageResist + contactResistBonus),
     flatDamageReduction: base.flatDamageReduction ?? 0,
+    // Uncapped up to 300%: chance past 100% rolls Double-Dip / Triple-Dip crit tiers
     critChance: Math.min(
-      0.95,
+      MAX_CRIT_CHANCE,
       base.critChance + critChanceBonus + hasteCritBonus + starlightCritBonus
     ),
     critMultiplier: base.critMultiplier + critMultBonus,
     hpRegen: base.hpRegen + hpRegenBonus + totemRegenBonus,
-    damageMult: (0.85 + damageMultBonus * 0.8 + retributionBonus) * classDmgMult,
+    damageMult: sweetnessMult * cakeTierMult,
     bossDamageMult: base.bossDamageMult ?? 1.0,
     cooldownMult: Math.max(
       0.42,
-      1.18 -
-        (cooldownReduction * 0.8 +
+      1 -
+        (cooldownReduction +
           hasteCdBonus +
           starlightCdBonus +
           sharedCdBonus +
@@ -275,13 +307,19 @@ export function buildComputedStats(
     hasDoubleScoopSundae: player.ownedArtifacts.includes('double_scoop_sundae'),
     hasMacaronResonanceCharm,
     bonusRerolls: hasCursedLicoriceDice ? 1 : 0,
+    sugar,
+    sweetnessMult,
+    flavorPools,
+    fusionTiers,
+    goldenSpoons,
+    cakeTierMult,
   };
 }
 
 /**
  * Returns all Synergy Evolutions currently ready for a player
  * (both component abilities active at Lv 10, Synergy not yet owned,
- * AND the player has an open Fusion slot unlocked at Lv 12 / 24 / 36, max 3).
+ * AND the player has an open Fusion slot unlocked per `FUSION_UNLOCK_LEVELS` (Lv 25 / 50 / 75), max 3).
  */
 export function getAvailableSynergyEvolutionsForPlayer(player: PlayerState): SynergyDef[] {
   if (!canEvolveMoreFusions(player)) return [];
@@ -306,6 +344,13 @@ export function getAvailableSynergyEvolutionsForPlayer(player: PlayerState): Syn
 export function formatGlobalPassiveShortTag(
   modifiers: Partial<Record<GlobalStatKey, number>>
 ): string {
+  for (const flavor of Object.values(FLAVORS)) {
+    const v = modifiers[flavor.statKey];
+    if (v) return `+${Math.round(v * 100)}% ${flavor.name.toUpperCase()}`;
+  }
+  if (modifiers.sugarFlat) {
+    return `+${Math.round(modifiers.sugarFlat)} SUGAR`;
+  }
   if (modifiers.cooldownReduction) {
     return `ALL -${Math.round(modifiers.cooldownReduction * 100)}% CD`;
   }
@@ -385,15 +430,15 @@ export function formatArtifactShortTag(artifact: ArtifactDef): string {
     case 'lemon_chain_lightning':
       return '15% ARC';
     case 'debuff_amp_and_duration':
-      return '+18% DEBUFF';
+      return 'MELT +15%/STATUS';
     case 'heavy_hit_cushion':
       return '+15% HP · GUARD';
     case 'jam_droplet_spawner':
-      return 'JAM HEAL';
+      return 'JAM · +6 SUGAR';
     case 'xp_haste_stacks':
       return 'XP HASTE';
     case 'boss_elite_crit':
-      return 'BOSS CRIT';
+      return 'BOSS CRIT · +8 SUGAR';
     case 'macaron_resonance_aura':
       return '+25% AURA';
     case 'bonus_reroll':
@@ -625,7 +670,17 @@ export function generateLevelUpChoicesForPlayer(
     if (next) choices.push(next);
   }
 
-  // 3. Endless Mastery fallback cards when all 6 slots are maxed (diminishing returns)
+  // 3. Cake Stack Overcharge: endless ×1.06 per-weapon levels for maxed abilities & fusions
+  if (choices.length < count) {
+    const overcharge = buildOverchargeChoices(player);
+    rng.shuffle(overcharge);
+    while (choices.length < count && overcharge.length > 0) {
+      const next = overcharge.shift();
+      if (next) choices.push(next);
+    }
+  }
+
+  // 4. Endless Mastery fallback cards (only when nothing can be upgraded or overcharged)
   if (choices.length < count) {
     const masteryCards = buildDiminishingMasteryCards(player.masteryCount);
     let mIdx = 0;
@@ -635,6 +690,61 @@ export function generateLevelUpChoicesForPlayer(
   }
 
   return choices;
+}
+
+/**
+ * Builds one Overcharge card per maxed (non-passive) ability slot and per fusion slot.
+ * Overcharge is infinite: each level multiplies that weapon's damage by ×1.06.
+ */
+export function buildOverchargeChoices(
+  player: Pick<PlayerState, 'activeSlots' | 'fusionSlots'>
+): LevelUpChoice[] {
+  const out: LevelUpChoice[] = [];
+  for (const slot of player.activeSlots) {
+    if (slot.kind !== 'ability' || slot.level < MAX_ABILITY_LEVEL) continue;
+    const ab = ABILITIES[slot.id as keyof typeof ABILITIES];
+    if (!ab || ab.behavior === 'passive') continue;
+    const oc = slot.overcharge ?? 0;
+    const flavor = FLAVORS[ABILITY_FLAVORS[ab.id]];
+    out.push({
+      kind: 'overcharge',
+      abilityId: ab.id,
+      tier: 'milestone',
+      iconId: ab.iconId,
+      shortTitle: `${ab.name} ★${oc + 1}`,
+      shortTag: `×${getOverchargeMult(oc + 1).toFixed(2)} DMG`,
+      title: `${ab.name} Overcharge`,
+      subtitle: `OVERCHARGE ★${oc} -> ★${oc + 1} · ${flavor.name}`,
+      description: `This weapon deals ×1.06 more damage (total ×${getOverchargeMult(oc + 1).toFixed(2)}). Overcharge never caps.`,
+      passivePreview: 'Cake Tier: multiplies with Sugar, Sweetness, Flavor, Fusions & Golden Spoons',
+      nextLevel: oc + 1,
+      isNew: false,
+      color: ab.color,
+    });
+  }
+  for (const slot of player.fusionSlots) {
+    if (slot.kind !== 'synergy') continue;
+    const syn = getSynergyDef(slot.id as SynergyId);
+    const branch = getEvolutionBranchDef(slot.branchId ?? syn.id);
+    const oc = slot.overcharge ?? 0;
+    out.push({
+      kind: 'overcharge',
+      synergyId: syn.id,
+      branchId: branch.id,
+      tier: 'milestone',
+      iconId: syn.iconId,
+      shortTitle: `${branch.shortTitle} ★${oc + 1}`,
+      shortTag: `×${getOverchargeMult(oc + 1).toFixed(2)} DMG`,
+      title: `${branch.name} Overcharge`,
+      subtitle: `FUSION OVERCHARGE ★${oc} -> ★${oc + 1}`,
+      description: `This fusion deals ×1.06 more damage (total ×${getOverchargeMult(oc + 1).toFixed(2)}). Overcharge never caps.`,
+      passivePreview: 'Cake Tier: multiplies with Sugar, Sweetness, Flavor, Fusions & Golden Spoons',
+      nextLevel: oc + 1,
+      isNew: false,
+      color: branch.color,
+    });
+  }
+  return out;
 }
 
 /**

@@ -21,6 +21,17 @@ import {
   scaledSpawnRate,
   xpNeeded,
 } from '../data/enemies';
+import {
+  MAX_CRIT_CHANCE,
+  SUGAR_CUBE_COOLDOWN_SEC,
+  SUGAR_CUBE_ELITE_DROP_CHANCE,
+  SUGAR_CUBE_VALUE,
+  SWEET_STREAK_WINDOW_SEC,
+  computeMelt,
+  getGoldenSpoonMult,
+  getSweetStreakBonus,
+  rollCritTier,
+} from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
 import { getEvolutionBranchDef, getSynergyDef } from '../data/synergies';
 import type {
@@ -553,8 +564,13 @@ export class GameSimulation {
         ownedArtifacts: [],
         retributionBuffTimer: 0,
         activeSlots: [],
+        goldenSpoons: this.bossesDefeated,
       }),
       masteryCount: 0,
+      sugarBonus: 0,
+      nextSugarCubeSec: 0,
+      goldenSpoons: this.bossesDefeated,
+      sweetStreakKills: 0,
       pendingLevelUps: 0,
       pendingChoiceQueue: [],
       pendingQueueCount: 0,
@@ -1017,6 +1033,8 @@ export class GameSimulation {
       this.evolveSynergy(choice.synergyId, p.id, choice.branchId);
     } else if (choice.kind === 'ability' && choice.abilityId) {
       this.acquireOrUpgradeAbility(choice.abilityId, p.id);
+    } else if (choice.kind === 'overcharge') {
+      this.applyOvercharge(p, choice);
     } else if (choice.kind === 'mastery' && choice.masteryModifiers) {
       p.masteryCount++;
       const { projectileBonus: _ignoredProj, ...safeMasteryMods } = choice.masteryModifiers;
@@ -1033,6 +1051,15 @@ export class GameSimulation {
         this.healPlayer(choice.masteryHeal, p.id);
       }
     }
+  }
+
+  /** Cake Stack: +1 Overcharge level (×1.06 damage) on a maxed ability or fusion slot. */
+  private applyOvercharge(p: PlayerState, choice: LevelUpChoice): void {
+    const slot = choice.synergyId
+      ? p.fusionSlots.find((s) => s.kind === 'synergy' && s.id === choice.synergyId)
+      : p.activeSlots.find((s) => s.kind === 'ability' && s.id === choice.abilityId);
+    if (!slot) return;
+    slot.overcharge = (slot.overcharge ?? 0) + 1;
   }
 
   private advanceChoiceQueueAfterPick(p: PlayerState, pickedChoice?: LevelUpChoice): void {
@@ -1116,6 +1143,8 @@ export class GameSimulation {
   private triggerSinglePersonalLevelUp(player: PlayerState): void {
     player.level += 1;
     player.xpToNext = xpNeeded(player.level);
+    // Cake Stack: every level adds Sugar (flat per-hit damage)
+    this.recomputeStats(player, false);
 
     // Immediately roll valid upgrade choices and push into this player's personal queue.
     const rolled = this.generateLevelUpChoices(3, player.id);
@@ -1340,12 +1369,15 @@ export class GameSimulation {
     const bossDef = bossId ? BOSSES[bossId] : getBossForEncounter(encounterIndex);
     const minutes = this.getEffectiveMinutes();
     const playerCount = this.getPlayerCount();
-    const soloBossHp = getBossScaledHp(bossDef, minutes, encounterIndex);
+    const partyPlayers = Array.from(this.players.values());
+    const avgPartyLevel =
+      partyPlayers.reduce((sum, p) => sum + p.level, 0) / Math.max(1, partyPlayers.length);
+    const soloBossHp = getBossScaledHp(bossDef, minutes, encounterIndex, avgPartyLevel);
     const maxHp = scaledBossHP(soloBossHp, playerCount);
     const xpValue = Math.max(40, Math.round(scaledEnemyXP(bossDef.baseXp, minutes, playerCount)));
     const contactDamage = bossDef.contactDamage * getBossDamageScale(minutes, encounterIndex);
 
-    // Guarantee room for the boss even if regular waves hit MAX_ENEMIES (350)
+    // Guarantee room for the boss even if regular waves hit MAX_ENEMIES
     if (this.enemies.length >= MAX_ENEMIES) {
       let farIdx = -1;
       let farDistSq = -1;
@@ -1564,18 +1596,26 @@ export class GameSimulation {
     // Sour Candy Core: close-range crit chance & damage bonus within 240 px
     const closeCritBonus = isCloseRange ? attacker.computedStats.closeRangeCritBonus : 0;
 
+    // Cake Stack layer 6: crit chance past 100% rolls Double-Dip (crit²) / Triple-Dip (crit³)
     const critChance = Math.min(
-      0.98,
+      MAX_CRIT_CHANCE,
       attacker.computedStats.critChance +
         (opts.bonusCritChance ?? 0) +
         bossEliteBonusCrit +
         closeCritBonus
     );
-    const isCrit = this.rng.next() < critChance;
+    const critTier = rollCritTier(critChance, this.rng.next());
+    const isCrit = critTier > 0;
     const critMult =
       attacker.computedStats.critMultiplier + (opts.bonusCritMult ?? 0) + bossEliteBonusCritMult;
 
-    let finalDamage = rawDamage * (isCrit ? critMult : 1);
+    let finalDamage = rawDamage * (isCrit ? Math.pow(critMult, critTier) : 1);
+
+    // Cake Stack layer 5: Sweet Streak kill-momentum (+1% per 10 recent kills, max +60%)
+    const streakBonus = getSweetStreakBonus(attacker.sweetStreakKills);
+    if (streakBonus > 0) {
+      finalDamage *= 1 + streakBonus;
+    }
 
     // Sour Candy Core close-range damage amplification
     if (isCloseRange && attacker.computedStats.closeRangeDamageBonus > 0) {
@@ -1600,25 +1640,21 @@ export class GameSimulation {
       finalDamage *= 1.15;
     }
 
-    // Acid Glaze Flask / Caustic Singularity / Boss Branch corrosive armor shred amplifies damage from ALL players
-    if (enemy.armorShredTimer > 0 && enemy.armorShredBonus > 0) {
-      finalDamage *= 1 + enemy.armorShredBonus;
-    }
-
-    // Caramelized Hourglass: enemies afflicted by slow, chill, or poison/burn take +18% damage from all sources
-    if (enemy.slowTimer > 0 || enemy.chilled || enemy.freezeTimer > 0 || enemy.burnTimer > 0) {
-      let hasHourglass = attacker.computedStats.hasCaramelizedHourglass;
-      if (!hasHourglass) {
-        for (const pl of this.players.values()) {
-          if (pl.alive && !pl.downed && pl.computedStats.hasCaramelizedHourglass) {
-            hasHourglass = true;
-            break;
-          }
+    // Cake Stack layer 7: Melt — corrosive armor shred (Acid Glaze, Caustic branches…) plus
+    // +5% per distinct status (chill/slow, freeze, burn, stun; +15% with Caramelized Hourglass)
+    // amplifies damage from ALL players against this enemy.
+    let hasHourglass = attacker.computedStats.hasCaramelizedHourglass;
+    if (!hasHourglass) {
+      for (const pl of this.players.values()) {
+        if (pl.alive && !pl.downed && pl.computedStats.hasCaramelizedHourglass) {
+          hasHourglass = true;
+          break;
         }
       }
-      if (hasHourglass) {
-        finalDamage *= 1.18;
-      }
+    }
+    const melt = computeMelt(enemy, hasHourglass);
+    if (melt > 0) {
+      finalDamage *= 1 + melt;
     }
 
     // Absolute Zero / Plague Glacier shatter bonus against frozen or chilled targets
@@ -1703,6 +1739,7 @@ export class GameSimulation {
       radius: enemy.radius,
       amount: dmg,
       isCrit,
+      critTier,
       shattered,
       color: opts.color ?? PALETTE.cream,
       silent: opts.silent,
@@ -1806,11 +1843,44 @@ export class GameSimulation {
           });
         }
       }
+      // Cake Stack: kill credit feeds the attacker's Sweet Streak; elites may award a Sugar Cube
+      attacker.sweetStreakKills += 1;
+      if (
+        enemy.isElite &&
+        !enemy.isBoss &&
+        this.elapsedRunSec >= attacker.nextSugarCubeSec &&
+        this.rng.next() < SUGAR_CUBE_ELITE_DROP_CHANCE
+      ) {
+        attacker.nextSugarCubeSec = this.elapsedRunSec + SUGAR_CUBE_COOLDOWN_SEC;
+        this.awardSugarCube(attacker, enemy.x, enemy.y);
+      }
       this.handleEnemyDeath(enemy);
       return true;
     }
     return false;
   };
+
+  /** Cake Stack: grants a Sugar Cube (+flat Sugar on every hit) to `player`. */
+  private awardSugarCube(player: PlayerState, x: number, y: number): void {
+    player.sugarBonus += SUGAR_CUBE_VALUE;
+    this.recomputeStats(player, false);
+    this.emit({
+      type: 'SugarCube',
+      playerId: player.id,
+      x,
+      y,
+      amount: SUGAR_CUBE_VALUE,
+      totalSugar: player.computedStats.sugar,
+    });
+    this.emit({
+      type: 'VfxText',
+      x,
+      y: y - 22,
+      text: `+${SUGAR_CUBE_VALUE} SUGAR`,
+      color: PALETTE.butterLight,
+      isCrit: false,
+    });
+  }
 
   /**
    * Taunts nearby non-boss enemies within `radius` to focus `taunterId` (or world point `(x, y)` when `toPoint` is true) for `durationSec`.
@@ -2162,6 +2232,25 @@ export class GameSimulation {
 
       this.bossesDefeated += 1;
 
+      // Cake Stack: every boss kill awards the whole party a permanent Golden Spoon tier
+      for (const p of this.players.values()) {
+        p.goldenSpoons = this.bossesDefeated;
+        this.recomputeStats(p, false);
+      }
+      this.emit({
+        type: 'GoldenSpoon',
+        spoons: this.bossesDefeated,
+        mult: getGoldenSpoonMult(this.bossesDefeated),
+      });
+      this.emit({
+        type: 'VfxText',
+        x: enemy.x,
+        y: enemy.y - enemy.radius - 30,
+        text: `GOLDEN SPOON x${getGoldenSpoonMult(this.bossesDefeated).toFixed(2)}`,
+        color: PALETTE.butter,
+        isCrit: true,
+      });
+
       // Killing any Boss immediately auto-revives all downed players at 50% HP
       for (const p of this.players.values()) {
         if (p.downed || !p.alive) {
@@ -2306,7 +2395,10 @@ export class GameSimulation {
     dt: number,
     inputs: ReadonlyMap<PlayerId, PlayerInput> | Readonly<Record<PlayerId, PlayerInput>>
   ): void {
+    // Cake Stack Sweet Streak: rolling recent-kill count decays over a ~4s window
+    const streakDecay = Math.exp(-dt / SWEET_STREAK_WINDOW_SEC);
     for (const p of this.players.values()) {
+      p.sweetStreakKills = p.sweetStreakKills < 0.05 ? 0 : p.sweetStreakKills * streakDecay;
       const input = this.getInputForPlayer(p.id, inputs);
       const mx = input?.moveX ?? 0;
       const my = input?.moveY ?? 0;

@@ -1,5 +1,16 @@
 import { ABILITIES, getAbilitiesForClass, getAbilityDef } from '@shared/data/abilities';
 import { getArtifactDef } from '@shared/data/artifacts';
+import { formatBig, formatMult } from '@shared/bigNumber';
+import {
+  FLAVOR_LIST,
+  FLAVORS,
+  FUSION_TIER_MULT,
+  GOLDEN_SPOON_MULT,
+  MELT_PER_STATUS,
+  MELT_PER_STATUS_HOURGLASS,
+  MELT_SHRED_CAP,
+  OVERCHARGE_MULT,
+} from '@shared/data/cakeStack';
 import {
   CLASS_LIST,
   CLASSES,
@@ -157,6 +168,8 @@ export class UIManager {
   private hudBossFill!: HTMLDivElement;
   private hudBossHpText!: HTMLDivElement;
   private hudFusionBar!: HTMLDivElement;
+  private hudStreakPill!: HTMLDivElement;
+  private lastStreakPct = -1;
   private hudSlotsStrip!: HTMLDivElement;
   private hudArtifactsStrip!: HTMLDivElement;
 
@@ -1618,15 +1631,25 @@ export class UIManager {
             <ul>
               <li>Carry up to <strong>${MAX_ACTIVE_ABILITY_SLOTS} active abilities</strong>. Every ability levels up to <strong>Lv ${MAX_ABILITY_LEVEL}</strong>.</li>
               <li>Reaching <strong>Lv 5</strong> and <strong>Lv 10</strong> unlocks permanent global passives that last the entire run.</li>
-              <li>Maxing a matching pair (<strong>Lv 10 + Lv 10</strong>) unlocks an evolved <strong>Synergy</strong>, freeing 1 active slot while keeping all passives!</li>
+              <li>Maxing a matching pair (<strong>Lv 10 + Lv 10</strong>) unlocks an evolved <strong>Fusion</strong> (slots open at Lv ${FUSION_UNLOCK_LEVELS.join(' / ')}), moving it to a Fusion slot and freeing 2 active slots while keeping all passives!</li>
+              <li>Maxed abilities and Fusions can be <strong>Overcharged</strong> forever: each ★ adds ×${OVERCHARGE_MULT.toFixed(2)} damage to that weapon.</li>
+            </ul>
+          </div>
+
+          <div class="howto-card">
+            <h3>Cake Stack Damage</h3>
+            <ul>
+              <li>Every hit stacks layers that <strong>multiply</strong>: <strong>Sugar</strong> (flat, +1 per level) → <strong>Sweetness %</strong> → <strong>Flavor %</strong> (Toasty, Frosty, Fizzy, Fruity, Chewy) → <strong>Cake Tiers</strong>.</li>
+              <li>Cake Tiers: each Fusion ×${FUSION_TIER_MULT.toFixed(2)}, each boss's <strong>Golden Spoon</strong> ×${GOLDEN_SPOON_MULT.toFixed(2)} for the whole party, plus Overcharge.</li>
+              <li><strong>Sweet Streak</strong> (kill momentum), <strong>Double-Dip</strong> crits past 100% chance, and enemy <strong>Melt</strong> from debuffs push numbers even higher. Open Pause / Build to see your stack.</li>
             </ul>
           </div>
 
           <div class="howto-card">
             <h3>Bosses & Artifacts</h3>
             <ul>
-              <li>Every <strong>10:00</strong> a Boss arrives (<em>King Mochi</em>, <em>Lady Wisteria</em>, <em>Aegis</em>) with telegraphed attacks.</li>
-              <li>Defeating a Boss drops a <strong>Boss Chest</strong> that heals you and grants a powerful class-specific <strong>Boss Artifact</strong>.</li>
+              <li>Every <strong>10:00</strong> (5:00 in Co-op pace) a Boss arrives — <em>King Mochi</em>, <em>The Twin Macarons</em>, <em>Lady Wisteria</em>, <em>Countess Tiramisu</em>, <em>Aegis</em> — with telegraphed attacks.</li>
+              <li>Defeating a Boss drops a <strong>Boss Chest</strong> with a choice of shared-pool <strong>Artifacts</strong> and awards a party-wide <strong>Golden Spoon</strong>.</li>
               <li>Watch for rare <strong>Pastel Hearts</strong> (healing) and <strong>Magnet Orbs</strong> (pull all XP gems).</li>
             </ul>
           </div>
@@ -1699,6 +1722,7 @@ export class UIManager {
             </div>
             <div class="hud-meta-pills">
               <div class="hud-next-boss" data-hud-next-boss>BOSS IN 10:00</div>
+              <div class="hud-streak-pill hidden" data-hud-streak title="Sweet Streak: +1% damage per 10 recent kills (max +60%)"></div>
               <div class="hud-coop-meta hidden" data-hud-coop-meta></div>
               <div class="hud-reconnect-badge hidden" data-hud-reconnect>RECONNECTING...</div>
             </div>
@@ -1762,6 +1786,7 @@ export class UIManager {
     this.hudBossFill = this.hudLayer.querySelector('[data-hud-boss-fill]')!;
     this.hudBossHpText = this.hudLayer.querySelector('[data-hud-boss-hp-text]')!;
     this.hudFusionBar = this.hudLayer.querySelector('[data-hud-fusion]')!;
+    this.hudStreakPill = this.hudLayer.querySelector('[data-hud-streak]')!;
     this.hudSlotsStrip = this.hudLayer.querySelector('[data-hud-slots]')!;
     this.hudArtifactsStrip = this.hudLayer.querySelector('[data-hud-artifacts]')!;
 
@@ -1886,6 +1911,15 @@ export class UIManager {
       this.hudLevelBadge.textContent = `LV ${level}`;
       this.hudXpFill.style.width = `${xpPctRounded}%`;
       this.hudXpText.textContent = `${Math.floor(xpState.xp)} / ${xpState.xpToNext} XP`;
+    }
+
+    // Cake Stack Sweet Streak momentum pill
+    const streakPct = Math.round(this.game.getCakeStackView().streakBonus * 100);
+    if (force || streakPct !== this.lastStreakPct) {
+      this.lastStreakPct = streakPct;
+      this.hudStreakPill.classList.toggle('hidden', streakPct <= 0);
+      this.hudStreakPill.classList.toggle('is-maxed', streakPct >= 60);
+      this.hudStreakPill.textContent = `SWEET STREAK ${formatMult(1 + streakPct / 100)}`;
     }
 
     // Hero HP & mini portrait
@@ -2059,10 +2093,12 @@ export class UIManager {
       }
     }
 
-    // 3-Slot Dedicated Fusion Bar (Lv 12 / 24 / 36)
+    // 3-Slot Dedicated Fusion Bar (FUSION_UNLOCK_LEVELS)
     const fp = this.game.getFusionProgress();
     const fusionSlots = this.game.getFusionSlots();
-    const fusionIdsKey = fusionSlots.map((s) => `${s.id}:${s.branchId ?? ''}`).join(',');
+    const fusionIdsKey = fusionSlots
+      .map((s) => `${s.id}:${s.branchId ?? ''}:${s.overcharge ?? 0}`)
+      .join(',');
     const fusionKey = `${fp.active}/${fp.unlocked}/${fp.max}:${fp.nextLevel ?? 'max'}|${fusionIdsKey}`;
     if (force || fusionKey !== this.lastFusionKey) {
       this.lastFusionKey = fusionKey;
@@ -2074,9 +2110,11 @@ export class UIManager {
           const branch = getEvolutionBranchDef(fSlot.branchId ?? syn.id);
           const iconUrl = this.game.sprites.iconUrls[syn.iconId];
           fusionSlotHtml.push(`
-            <div class="hud-fusion-slot filled" title="${escapeHtml(branch.name)} (${escapeHtml(branch.role)}) — ${escapeHtml(syn.name)}">
+            <div class="hud-fusion-slot filled" title="${escapeHtml(branch.name)} (${escapeHtml(branch.role)}) — ${escapeHtml(syn.name)}${
+              (fSlot.overcharge ?? 0) > 0 ? ` · Overcharge ★${fSlot.overcharge}` : ''
+            }">
               <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(branch.name)}" />
-              <span class="hud-slot-lv syn">★</span>
+              <span class="hud-slot-lv syn">★${(fSlot.overcharge ?? 0) > 0 ? fSlot.overcharge : ''}</span>
             </div>
           `);
         } else if (i < fp.unlocked) {
@@ -2100,7 +2138,7 @@ export class UIManager {
 
     // 6-slot Ability Strip
     const slots = this.game.getActiveSlots();
-    const slotsKey = slots.map((s) => `${s.kind}:${s.id}:${s.level}`).join('|');
+    const slotsKey = slots.map((s) => `${s.kind}:${s.id}:${s.level}:${s.overcharge ?? 0}`).join('|');
     if (force || slotsKey !== this.lastSlotsKey) {
       this.lastSlotsKey = slotsKey;
       const htmlParts: string[] = [];
@@ -2123,10 +2161,14 @@ export class UIManager {
           const ab = ABILITIES[slot.id as keyof typeof ABILITIES];
           const iconUrl = this.game.sprites.iconUrls[ab.iconId];
           const isMax = slot.level >= MAX_ABILITY_LEVEL;
+          const oc = slot.overcharge ?? 0;
+          const lvText = isMax ? (oc > 0 ? `★${oc}` : 'MAX') : `L${slot.level}`;
           htmlParts.push(`
-            <div class="hud-ability-slot" title="${escapeHtml(ab.name)} (Lv ${slot.level}/${MAX_ABILITY_LEVEL})">
+            <div class="hud-ability-slot" title="${escapeHtml(ab.name)} (Lv ${slot.level}/${MAX_ABILITY_LEVEL}${
+              oc > 0 ? ` · Overcharge ★${oc}` : ''
+            })">
               <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(ab.name)}" />
-              <span class="hud-slot-lv ${isMax ? 'max' : ''}">${isMax ? 'MAX' : `L${slot.level}`}</span>
+              <span class="hud-slot-lv ${isMax ? 'max' : ''}">${lvText}</span>
             </div>
           `);
         }
@@ -2387,6 +2429,12 @@ export class UIManager {
               </div>
             `;
           }
+        } else if (choice.kind === 'overcharge') {
+          // Cake Stack Overcharge: endless ×1.06 per-weapon damage tiers
+          iconUrl = this.game.sprites.iconUrls[choice.iconId];
+          badgeHtml = `<span class="px-pill" style="background:var(--lavender)">★ OVERCHARGE ${escapeHtml(
+            `★${choice.nextLevel ?? 1}`
+          )}</span>`;
         } else {
           // Endless Mastery fallback
           iconUrl = this.game.sprites.iconUrls.ascended_relic;
@@ -2546,6 +2594,87 @@ export class UIManager {
   // 4. PAUSE MENU + SYNERGY REFERENCE PANEL + DEBUG TOOLS
   // ==========================================================================
 
+  /**
+   * Cake Stack damage breakdown: every layer that multiplies into each hit, so late-game
+   * players can see WHY a weapon hits for 40K (Sugar, Sweetness, Flavors, Tiers, Streak, Crit, Melt).
+   */
+  private renderCakeStackHtml(hasHourglass: boolean): string {
+    const cake = this.game.getCakeStackView();
+    const streakMult = 1 + cake.streakBonus;
+    const globalMult = cake.sweetnessMult * cake.cakeTierMult * streakMult;
+    const critPct = Math.round(cake.critChance * 100);
+    const dipPct = Math.max(0, Math.round((cake.critChance - 1) * 100));
+    const critText =
+      cake.critChance >= 2
+        ? `Triple-Dip ${Math.max(0, critPct - 200)}% (×${Math.pow(cake.critMultiplier, 3).toFixed(1)})`
+        : cake.critChance >= 1
+        ? `Double-Dip ${dipPct}% (×${Math.pow(cake.critMultiplier, 2).toFixed(1)})`
+        : `${critPct}% (×${cake.critMultiplier.toFixed(2)})`;
+    const meltPerStatus = Math.round((hasHourglass ? MELT_PER_STATUS_HOURGLASS : MELT_PER_STATUS) * 100);
+
+    const flavorChips = FLAVOR_LIST.map((f) => {
+      const meta = FLAVORS[f];
+      const pct = Math.round((cake.flavorPools[f] ?? 0) * 100);
+      return `<span class="cake-flavor-chip ${pct > 0 ? '' : 'empty'}" style="background:${meta.color}" title="${escapeHtml(
+        meta.name
+      )}: ${escapeHtml(meta.blurb)}">${escapeHtml(meta.name)} +${pct}%</span>`;
+    }).join('');
+
+    const rows: Array<[string, string, string]> = [
+      ['1 · Sugar', `+${formatBig(cake.sugar)}`, 'Flat per hit × each ability\'s Sugar Ratio (+1 per level, Sugar Cubes, artifacts)'],
+      ['2 · Sweetness', formatMult(cake.sweetnessMult), 'Additive "% All Damage" pool (passives, artifacts, class role)'],
+      [
+        '4 · Cake Tiers',
+        formatMult(cake.cakeTierMult),
+        `${cake.fusionTiers} Fusion × ${FUSION_TIER_MULT.toFixed(2)} · ${cake.goldenSpoons} Golden Spoon × ${GOLDEN_SPOON_MULT.toFixed(
+          2
+        )} · Overcharge ×${OVERCHARGE_MULT.toFixed(2)}/★ per weapon`,
+      ],
+      ['5 · Sweet Streak', formatMult(streakMult), '+1% per 10 kills in the last ~4s (max +60%)'],
+      ['6 · Crit Tier', critText, 'Crit chance past 100% rolls Double-Dip (crit²), past 200% Triple-Dip (crit³)'],
+      [
+        '7 · Melt',
+        `+${meltPerStatus}%/status`,
+        `Enemy debuffs amplify ALL party damage: chill, freeze, burn, stun + armor shred up to +${Math.round(
+          MELT_SHRED_CAP * 100
+        )}%`,
+      ],
+    ];
+
+    const renderRows = (list: Array<[string, string, string]>): string =>
+      list
+      .map(
+        ([label, value, hint]) => `
+          <div class="cake-row" title="${escapeHtml(hint)}">
+            <span class="cake-row-label">${escapeHtml(label)}</span>
+            <span class="cake-row-value">${escapeHtml(value)}</span>
+            <span class="cake-row-hint">${escapeHtml(hint)}</span>
+          </div>
+        `
+      )
+      .join('');
+    const flavorRowHtml = `
+      <div class="cake-row cake-row-flavors">
+        <span class="cake-row-label">3 · Flavor</span>
+        <span class="cake-flavor-chips">${flavorChips}</span>
+      </div>
+    `;
+
+    return `
+      <h3 class="pause-section-title" style="margin-top:4px">
+        <span>Cake Stack Damage</span>
+        <span class="px-pill" style="background:var(--butter)" title="Sweetness × Cake Tiers × Sweet Streak">GLOBAL ${escapeHtml(
+          formatMult(globalMult)
+        )}</span>
+      </h3>
+      <div class="cake-stack-list">
+        ${renderRows(rows.slice(0, 2))}
+        ${flavorRowHtml}
+        ${renderRows(rows.slice(2))}
+      </div>
+    `;
+  }
+
   private renderPauseModal(): void {
     const isCoop = this.game.isCoopMode();
     const heroId = this.game.getLocalHeroId();
@@ -2594,6 +2723,8 @@ export class UIManager {
           .join(', ') || 'None',
       ],
     ];
+
+    const cakeStackHtml = this.renderCakeStackHtml(stats.hasCaramelizedHourglass);
 
     const statsHtml = statRows
       .map(
@@ -2756,6 +2887,8 @@ export class UIManager {
             <div class="stats-table">
               ${statsHtml}
             </div>
+
+            ${cakeStackHtml}
 
             <h3 class="pause-section-title" style="margin-top:4px">
               <span>Owned Artifacts</span>

@@ -2,8 +2,8 @@ import { PALETTE } from './palette';
 import type { BossDef, BossId, EnemyArchetypeDef, EnemySpriteId } from './types';
 
 /**
- * Enemy archetypes: 3 standard wave archetypes (Fast Slime, Slow Golem, Ranged Wisp)
- * plus Mini-Slime summoned by King Mochi.
+ * Enemy archetypes: 3 standard wave archetypes (Fast Slime, Slow Golem, Ranged Wisp),
+ * Mini-Slime adds summoned by King Mochi, and periodic Sugar Jellybean hordes.
  */
 export const ENEMIES: Record<EnemySpriteId, EnemyArchetypeDef> = {
   slime: {
@@ -98,7 +98,9 @@ export const STANDARD_ENEMY_ARCHETYPES: readonly EnemyArchetypeDef[] = [
 ];
 
 /**
- * All 3 Bosses spawning at 10:00, 20:00, and 30:00 (cycling every 10 minutes thereafter).
+ * Boss roster. Encounters follow `BOSS_ORDER` every `BOSS_SPAWN_INTERVAL_MIN` (solo) or
+ * `COOP_BOSS_SPAWN_INTERVAL_MIN` (co-op pace) and cycle with +25% HP per full loop.
+ * `spawnMinute` is descriptive metadata only; the sim schedules by encounter index.
  */
 export const BOSSES: Record<BossId, BossDef> = {
   king_mochi: {
@@ -355,8 +357,8 @@ export function getBossDef(id: BossId): BossDef {
 }
 
 /**
- * Returns the BossDef scheduled for a 0-based boss encounter index
- * (0 = King Mochi, 1 = Lady Wisteria, 2 = Aegis, cycling thereafter).
+ * Returns the BossDef scheduled for a 0-based boss encounter index following `BOSS_ORDER`
+ * (King Mochi → Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis, cycling thereafter).
  */
 export function getBossForEncounter(encounterIndex: number): BossDef {
   const idx = Math.max(0, Math.floor(encounterIndex)) % BOSS_ORDER.length;
@@ -381,21 +383,41 @@ export function xpNeeded(level: number): number {
   return Math.floor(base + ex * ex * 10 + Math.pow(ex, 2.55) * 1.5);
 }
 
+/** Minute at which enemy HP switches from the readable linear-ish curve to geometric endless growth. */
+export const ENEMY_HP_GEOMETRIC_START_MIN = 30;
+/** Per-minute enemy HP growth past `ENEMY_HP_GEOMETRIC_START_MIN` (matched to Cake Stack tier compounding). */
+export const ENEMY_HP_GEOMETRIC_RATE = 1.055;
+
 /**
- * Scaled solo enemy HP at elapsed time `t` (in minutes).
- * Gentle through early game (0-10m), then scales steadily past 10m and 22m
- * to match player DPS growth without turning late-game mobs into bullet sponges.
+ * Scaled solo enemy HP multiplier curve at elapsed time `t` (in minutes).
+ * Roughly linear through the first 30 minutes (×4.7 at 10m, ×11 at 20m, ×19 at 30m) so
+ * additive Sugar / Sweetness / Flavor growth keeps pace, then geometric (×1.055/min) in
+ * endless play where multiplicative Cake Tiers (Golden Spoons, Overcharge) take over.
  */
-export function enemyHP(baseHP: number, t: number): number {
+export function enemyHpMultiplier(t: number): number {
   const minutes = Math.max(0, t);
-  let mult = 1 + 0.12 * minutes + 0.015 * minutes * minutes;
-  if (minutes > 10) {
-    mult *= Math.pow(1.065, minutes - 10);
+  let mult = 1 + 0.25 * minutes + 0.012 * minutes * minutes;
+  if (minutes > ENEMY_HP_GEOMETRIC_START_MIN) {
+    mult *= Math.pow(ENEMY_HP_GEOMETRIC_RATE, minutes - ENEMY_HP_GEOMETRIC_START_MIN);
   }
-  if (minutes > 22) {
-    mult *= Math.pow(1.03, minutes - 22);
-  }
-  return baseHP * mult;
+  return mult;
+}
+
+/** Scaled solo enemy HP at elapsed time `t` (in minutes). */
+export function enemyHP(baseHP: number, t: number): number {
+  return baseHP * enemyHpMultiplier(t);
+}
+
+/**
+ * Expected solo hero level at elapsed time `t` (minutes) for a typical run.
+ * Bosses compare the party's average level against this to size their HP
+ * (under-leveled parties face softer bosses, over-leveled parties tougher ones).
+ */
+export function expectedPartyLevel(t: number): number {
+  const minutes = Math.max(0, t);
+  if (minutes <= 10) return 1 + 3.6 * minutes;
+  if (minutes <= 20) return 37 + 2.2 * (minutes - 10);
+  return 59 + 1.0 * (minutes - 20);
 }
 
 /**

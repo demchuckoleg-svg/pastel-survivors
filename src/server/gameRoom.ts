@@ -24,6 +24,7 @@ import {
   type WirePlayerState,
   type WireSnapshot,
 } from '../shared/protocol';
+import { getSweetStreakBonus } from '../shared/data/cakeStack';
 import { MAX_FUSION_SLOTS } from '../shared/data/classes';
 import type { HeroId } from '../shared/data/types';
 import type { SimEvent } from '../shared/sim/events';
@@ -802,6 +803,8 @@ export class GameRoom {
         stateFlags: wireFlags,
         classId: p.heroId,
         revivePct: Math.round(p.revivePct * 100),
+        sugar: Math.round(p.computedStats.sugar),
+        streakPct: Math.round(getSweetStreakBonus(p.sweetStreakKills) * 100),
       });
     }
 
@@ -1028,6 +1031,7 @@ export class GameRoom {
             y: ev.y,
             amount: Math.max(1, Math.round(ev.amount)),
             isCrit: ev.isCrit,
+            doubleDip: (ev.critTier ?? 0) >= 2,
             shattered: ev.shattered,
             silent: Boolean(ev.silent),
           });

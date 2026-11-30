@@ -243,6 +243,8 @@ function testProtocolBinaryRoundTrips(): void {
         stateFlags: WirePlayerFlag.ALIVE | WirePlayerFlag.UPGRADING,
         classId: 'knight',
         revivePct: 0,
+        sugar: 42,
+        streakPct: 17,
       },
       {
         id: 2,
@@ -254,6 +256,8 @@ function testProtocolBinaryRoundTrips(): void {
         stateFlags: WirePlayerFlag.DOWNED | WirePlayerFlag.BEING_REVIVED,
         classId: 'ranger',
         revivePct: 45,
+        sugar: 0,
+        streakPct: 0,
       },
     ],
     enemies: [
@@ -404,6 +408,34 @@ function testProtocolBinaryRoundTrips(): void {
     assert.equal(decodedEvents[0].abilityId, 'firestorm');
     assert.equal(decodedEvents[0].isSynergy, true);
   }
+  assert.equal(decodedEvents[1].type, 'DamageNumber');
+  if (decodedEvents[1].type === 'DamageNumber') {
+    assert.equal(decodedEvents[1].amount, 145);
+    assert.equal(decodedEvents[1].isCrit, true);
+  }
+
+  // Cake Stack big damage numbers survive the compact 16-bit mantissa/exponent encoding
+  const bigHits = decodeBinaryEvents(
+    encodeBinaryEvents([
+      {
+        type: 'DamageNumber',
+        enemyId: 8,
+        x: 0,
+        y: 0,
+        amount: 12_345_678,
+        isCrit: true,
+        doubleDip: true,
+        shattered: false,
+        silent: false,
+      },
+    ])
+  );
+  assert.equal(bigHits[0].type, 'DamageNumber');
+  if (bigHits[0].type === 'DamageNumber') {
+    assert.ok(Math.abs(bigHits[0].amount - 12_345_678) / 12_345_678 < 0.001);
+    assert.equal(bigHits[0].doubleDip, true);
+  }
+
   assert.equal(decodedEvents[3].type, 'BossTelegraph');
   if (decodedEvents[3].type === 'BossTelegraph') {
     assert.equal(decodedEvents[3].attackId, 'wisteria_bloom_beam');

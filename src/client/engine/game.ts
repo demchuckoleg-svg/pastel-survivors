@@ -1,4 +1,6 @@
+import { formatBig, formatMult } from '@shared/bigNumber';
 import { ABILITIES } from '@shared/data/abilities';
+import { getGoldenSpoonMult, getSweetStreakBonus } from '@shared/data/cakeStack';
 import { ARTIFACTS, getArtifactDef } from '@shared/data/artifacts';
 import { CLASSES, MAX_FUSION_SLOTS } from '@shared/data/classes';
 import { BOSSES, ENEMIES, xpNeeded } from '@shared/data/enemies';
@@ -253,6 +255,30 @@ function getEnemyAccentColor(type: WireEnemyTypeName): string {
   return PALETTE.coral;
 }
 
+/** Read-only Cake Stack layer breakdown for the HUD streak pill & pause-menu panel. */
+export interface CakeStackView {
+  sugar: number;
+  sweetnessMult: number;
+  flavorPools: ComputedPlayerStats['flavorPools'];
+  fusionTiers: number;
+  goldenSpoons: number;
+  cakeTierMult: number;
+  streakBonus: number;
+  critChance: number;
+  critMultiplier: number;
+  bossDamageMult: number;
+}
+
+/**
+ * Cake Stack floating-number palette: cream normal hits, butter crits,
+ * pink Double-Dip / Triple-Dip crits, icy blue shatters.
+ */
+function damageNumberColor(isCrit: boolean, critTier: number, shattered: boolean): string {
+  if (shattered) return PALETTE.babyBlueLight;
+  if (critTier >= 2) return PALETTE.rose;
+  return isCrit ? PALETTE.butter : PALETTE.cream;
+}
+
 function createInitialCoopProgression(heroId: HeroId): CoopLocalProgression {
   const cls = CLASSES[heroId];
   const initialSlots: ActiveAbilitySlot[] = [
@@ -341,6 +367,7 @@ export class GameEngine {
   private coopWorld: InterpolatedWorldState | null = null;
   private coopPendingUpgrade: CoopUpgradeState | null = null;
   private coopProgression: CoopLocalProgression = createInitialCoopProgression('mage');
+  private coopCakeCue = { bosses: 0, level: 1, sugar: 0 };
   private coopLastBossEnemyId = -1;
   private coopVisualTimeSec = 0;
   private coopLastAimAngle = 0;
@@ -735,6 +762,52 @@ export class GameEngine {
     return this.player.globalPassives;
   }
 
+  /**
+   * Cake Stack layer values for the local hero. Solo reads the authoritative sim player;
+   * Co-op rebuilds from synced progression + snapshot level / Sugar / Streak / bosses defeated.
+   */
+  public getCakeStackView(): CakeStackView {
+    if (this.sessionMode === 'coop') {
+      const prog = this.coopProgression;
+      const lp = this.getCoopLocalPlayer();
+      const stats = buildComputedStats({
+        heroId: prog.heroId,
+        activeSlots: prog.activeSlots,
+        globalPassives: prog.globalPassives,
+        ownedArtifacts: prog.ownedArtifacts,
+        retributionBuffTimer: 0,
+        level: lp?.level ?? 1,
+        ownedSynergies: prog.ownedSynergies,
+        goldenSpoons: this.coopWorld?.bossesDefeated ?? 0,
+      });
+      return {
+        sugar: lp?.sugar ?? stats.sugar,
+        sweetnessMult: stats.sweetnessMult,
+        flavorPools: stats.flavorPools,
+        fusionTiers: stats.fusionTiers,
+        goldenSpoons: stats.goldenSpoons,
+        cakeTierMult: stats.cakeTierMult,
+        streakBonus: (lp?.streakPct ?? 0) / 100,
+        critChance: stats.critChance,
+        critMultiplier: stats.critMultiplier,
+        bossDamageMult: stats.bossDamageMult,
+      };
+    }
+    const st = this.player.computedStats;
+    return {
+      sugar: st.sugar,
+      sweetnessMult: st.sweetnessMult,
+      flavorPools: st.flavorPools,
+      fusionTiers: st.fusionTiers,
+      goldenSpoons: st.goldenSpoons,
+      cakeTierMult: st.cakeTierMult,
+      streakBonus: getSweetStreakBonus(this.player.sweetStreakKills),
+      critChance: st.critChance,
+      critMultiplier: st.critMultiplier,
+      bossDamageMult: st.bossDamageMult,
+    };
+  }
+
   public getComputedStats(): ComputedPlayerStats {
     if (this.sessionMode === 'coop') {
       return this.coopProgression.computedStats;
@@ -1013,6 +1086,7 @@ export class GameEngine {
     this.coopPendingUpgrade = null;
     this.coopWorld = null;
     this.coopLastBossEnemyId = -1;
+    this.coopCakeCue = { bosses: 0, level: 1, sugar: 0 };
     this.coopVisualTimeSec = 0;
     this.coopVfx.reset();
     this.floatingNumbers.length = 0;
@@ -1189,8 +1263,8 @@ export class GameEngine {
             this.spawnFloatingText(
               ev.x + (Math.random() - 0.5) * 14,
               ev.y - 16,
-              ev.shattered ? `${ev.amount}!` : `${ev.amount}`,
-              ev.shattered ? PALETTE.babyBlueLight : ev.isCrit ? PALETTE.butter : PALETTE.cream,
+              ev.shattered ? `${formatBig(ev.amount)}!` : formatBig(ev.amount),
+              damageNumberColor(ev.isCrit, ev.doubleDip ? 2 : ev.isCrit ? 1 : 0, ev.shattered),
               ev.isCrit || ev.shattered
             );
           }
@@ -1461,6 +1535,17 @@ export class GameEngine {
         this.spawnRingParticle(lp.x, lp.y, art.color, 110, 0.45);
         this.spawnParticles(lp.x, lp.y, art.color, 20, { speedMin: 65, speedMax: 195 });
       }
+    } else if (msg.kind === 'overcharge') {
+      const slot = msg.synergyId
+        ? prog.fusionSlots.find((s) => s.kind === 'synergy' && s.id === msg.synergyId)
+        : prog.activeSlots.find((s) => s.kind === 'ability' && s.id === msg.abilityId);
+      if (slot) {
+        slot.overcharge = msg.nextLevel ?? (slot.overcharge ?? 0) + 1;
+      }
+      if (lp) {
+        this.spawnRingParticle(lp.x, lp.y, PALETTE.lavender, 90, 0.35);
+        this.spawnFloatingText(lp.x, lp.y - 34, `OVERCHARGE ★${slot?.overcharge ?? 1}`, PALETTE.lavender, true);
+      }
     } else if (msg.kind === 'mastery') {
       prog.masteryCount += 1;
       const card = ENDLESS_MASTERY_CARDS.find(
@@ -1484,6 +1569,9 @@ export class GameEngine {
       globalPassives: prog.globalPassives,
       ownedArtifacts: prog.ownedArtifacts,
       retributionBuffTimer: 0,
+      level: lp?.level ?? 1,
+      ownedSynergies: prog.ownedSynergies,
+      goldenSpoons: this.coopWorld?.bossesDefeated ?? 0,
     });
 
     // Clear active strip immediately when no more queued batches remain
@@ -1538,11 +1626,16 @@ export class GameEngine {
         }
 
         case 'DamageDealt': {
+          const critTier = ev.critTier ?? (ev.isCrit ? 1 : 0);
           this.spawnFloatingText(
             ev.x + (Math.random() - 0.5) * 14,
             ev.y - ev.radius - 4,
-            ev.shattered ? `${ev.amount}!` : `${ev.amount}`,
-            ev.shattered ? PALETTE.babyBlueLight : ev.isCrit ? PALETTE.butter : PALETTE.cream,
+            ev.shattered
+              ? `${formatBig(ev.amount)}!`
+              : critTier >= 3
+              ? `${formatBig(ev.amount)}!!`
+              : formatBig(ev.amount),
+            damageNumberColor(ev.isCrit, critTier, ev.shattered),
             ev.isCrit || ev.shattered
           );
           this.spawnHitBurst(ev.x, ev.y, ev.color, ev.isCrit || ev.shattered, true);
@@ -2197,6 +2290,7 @@ export class GameEngine {
       const selfPlayer = this.getCoopLocalPlayer();
       if (selfPlayer) {
         this.updateCameraToward(selfPlayer.x, selfPlayer.y, dt);
+        this.syncCoopCakeStackCues(selfPlayer.x, selfPlayer.y, selfPlayer.level, selfPlayer.sugar);
       }
     }
 
@@ -2204,6 +2298,34 @@ export class GameEngine {
     this.updateGroundDecals(dt);
     this.updateParticles(dt);
     this.updateFloatingNumbers(dt);
+  }
+
+  /**
+   * Co-op Cake Stack feedback: the server does not replicate VfxText, so derive
+   * Golden Spoon (boss kill) and Sugar Cube (Sugar gained beyond level-ups) cues locally.
+   */
+  private syncCoopCakeStackCues(x: number, y: number, level: number, sugar: number): void {
+    if (!this.coopWorld) return;
+    const cue = this.coopCakeCue;
+    const bosses = this.coopWorld.bossesDefeated;
+    if (bosses > cue.bosses) {
+      this.spawnFloatingText(
+        x,
+        y - 46,
+        `GOLDEN SPOON ${formatMult(getGoldenSpoonMult(bosses))}`,
+        PALETTE.butter,
+        true
+      );
+      this.spawnRingParticle(x, y, PALETTE.butter, 120, 0.45);
+    }
+    const levelSugar = Math.max(0, level - cue.level);
+    const cubeSugar = sugar - cue.sugar - levelSugar;
+    if (cue.sugar > 0 && cubeSugar > 0) {
+      this.spawnFloatingText(x, y - 30, `+${cubeSugar} SUGAR`, PALETTE.butterLight, false);
+    }
+    cue.bosses = bosses;
+    cue.level = level;
+    cue.sugar = sugar;
   }
 
   private updateParticles(dt: number): void {

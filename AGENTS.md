@@ -11,27 +11,31 @@
 - **`src/shared/data/`**
   - `abilities.ts` — 80 class-exclusive sweet abilities (16 per class × 5 classes, zero overlap, no shared ability pool; `sprinkle_chakram` is Mochi Brawler exclusive), base stats, level scaling, Lv 5/10 passives (re-exports `src/shared/evolutions.ts`).
   - `synergies.ts` — Re-exports branching synergy evolution definitions from `src/shared/evolutions.ts`.
-  - `classes.ts` — 5 playable heroes (`mage` CC/AOE, `ranger` BURST, `knight` TANK, `alchemist` SUPPORT, `mochi_brawler` VAMP), role stats, starting abilities, `MAX_FUSION_SLOTS = 3`, `FUSION_UNLOCK_LEVELS = [12, 24, 36]`.
-  - `enemies.ts` — Regular enemies (`slime`, `golem`, `wisp`), boss adds (`minislime`), colorful periodic horde enemies (`jellybean`), bosses (`BOSSES`), XP curve (`xpNeeded`), wave/scaling tables.
-  - `artifacts.ts` — Unified 16-Artifact shared pool (`SHARED_ARTIFACTS`, no class/boss restrictions) + `ascended_relic` (Ascended Feast) fallback.
+  - `classes.ts` — 5 playable heroes (`mage` CC/AOE, `ranger` BURST, `knight` TANK, `alchemist` SUPPORT, `mochi_brawler` VAMP), role stats, starting abilities, `MAX_FUSION_SLOTS = 3`, `FUSION_UNLOCK_LEVELS = [25, 50, 75]`.
+  - `cakeStack.ts` — **Cake Stack layered damage scaling**: Flavor tags (`ABILITY_FLAVORS`, 5 flavors), Sugar Ratios (`getSugarRatio`), Sugar Cube / Golden Spoon / Fusion Tier / Overcharge / Sweet Streak / Double-Dip / Melt constants & helpers, `bakeCakeStackIntoStats`.
+  - `enemies.ts` — Regular enemies (`slime`, `golem`, `wisp`), boss adds (`minislime`), colorful periodic horde enemies (`jellybean`), bosses (`BOSSES` + `BOSS_ORDER`), XP curve (`xpNeeded`), enemy HP curve (`enemyHpMultiplier`: ~linear to 30m, then ×1.055/min), `expectedPartyLevel`, wave/co-op scaling tables.
+  - `artifacts.ts` — Unified 16-Artifact shared pool (`SHARED_ARTIFACTS`, no class/boss restrictions) + `ascended_relic` (Ascended Feast) fallback. Some artifacts also grant Sugar / Flavor %; Caramelized Hourglass raises party Melt.
   - `palette.ts`, `types.ts` — Shared pastel palette and core data types.
 - **`src/shared/sim/`**
-  - `simulation.ts` — Core `GameSimulation` loop, waves, periodic tight-knit 10–15 Sugar Jellybean Candy Hordes, XP/level-ups, revives, magnet, damage (contact-damage resist, flat DR, Knight Wafer Aegis shield/shockwave, Mochi Brawler chance-based Berry Lifesteal & zipping kill-heal orbs, Alchemist squad revive boost), `UPGRADE_INVULN_SEC`.
-  - `abilityRunner.ts` — Per-player weapon/ability execution, viewport-capped ranged projectiles (~900 px with long-range falloff), forward-protruding melee arcs, Kaleidoscope Sugar Beam multi-ray sweeps, zones, turrets, projectile replication.
-  - `bossAI.ts` — Boss state machine (`chase`/`telegraph`/`execute`/`recover`), attacks, hazards.
-  - `progression.ts` — Computed stats, 3-fusion-slot gating (`Lv 12 / 24 / 36`), level-up/synergy/artifact choice rolling, endless mastery cards.
+  - `simulation.ts` — Core `GameSimulation` loop, waves, periodic Sugar Jellybean Candy Hordes, XP/level-ups, revives, magnet, `damageEnemy` (Cake Stack layers 5–7: Sweet Streak, crit tiers, Melt; contact-damage resist, flat DR, Knight Wafer Aegis shield/shockwave, Mochi Brawler Berry Lifesteal & kill-heal orbs, Alchemist squad revive boost), Golden Spoons on boss kills, Sugar Cubes on elite kills, Overcharge picks, `UPGRADE_INVULN_SEC`.
+  - `abilityRunner.ts` — Per-player weapon/ability execution (bakes Cake Stack layers 1, 3 & Overcharge into each cast's `stats.damage`), viewport-capped ranged projectiles (~900 px with long-range falloff), forward-protruding melee arcs, Kaleidoscope Sugar Beam multi-ray sweeps, zones, turrets, projectile replication.
+  - `bossAI.ts` — Boss state machine (`chase`/`telegraph`/`execute`/`recover`), attacks, hazards, `getBossScaledHp` (enemy HP curve × `BOSS_HP_CURVE_SCALE` × party-level factor 0.6–1.4 × cycle bonus).
+  - `progression.ts` — `buildComputedStats` (Sugar, Sweetness, Flavor pools, Cake Tiers → `damageMult`), 3-fusion-slot gating (`FUSION_UNLOCK_LEVELS`), level-up/synergy/artifact choice rolling, Overcharge cards (`buildOverchargeChoices`), Endless Mastery fallback.
   - `events.ts`, `types.ts`, `spatialHash.ts`, `math.ts`, `rng.ts` — Typed `SimEvent`s (including `VampOrb`), entity/snapshot types, spatial hash, PRNG.
-- **`src/shared/protocol.ts`** — Binary frame opcodes, `WireSnapshot` & `BinaryCombatEvent` encoders/decoders (including `VampOrb`, `jellybean`, and 200 uint8 ability/synergy/branch codes), JSON lobby/control message types (including fusion slot sync & 5-hero IDs).
+- **`src/shared/protocol.ts`** — Binary frame opcodes, `WireSnapshot` (15-byte player records incl. Cake Stack `sugar` u16 + `streakPct` u8) & `BinaryCombatEvent` encoders/decoders (including `VampOrb`, `jellybean`, 200 uint8 ability/synergy/branch codes, and big-number `DamageNumber` amounts with a `DOUBLE_DIP` flag), JSON lobby/control message types (including fusion slot sync, `overcharge` upgrades & 5-hero IDs).
+- **`src/shared/bigNumber.ts`** — `encodeBigU16`/`decodeBigU16` (12-bit mantissa × 10^4-bit exponent, ≥3 significant digits up to ~4e18) and `formatBig`/`formatMult` (K / M / B / T / aa… suffixes) for late-game damage numbers.
 - **`src/server/`**
   - `gameRoom.ts` — Authoritative 20 Hz room loop, binary snapshot/event serialization, input/upgrade handling, reconnect grace.
   - `roomManager.ts`, `server.ts`, `index.ts` — Room lifecycle, HTTP `/health`, WebSocket server entrypoint.
   - `coopRoom.ts` — Lightweight room wrapper used by headless simulation tests.
+  - `sim-balance.ts` — Headless Solo balance harness (`npm run sim:balance`): bot-driven runs per hero reporting level, kills/min, DPS, avg/max hit, Cake Stack layers, fusion timings & boss kill times.
+  - `test-ws-integration.ts` (`npm run test:ws`) — Binary protocol round-trip + live WebSocket tests. `test-coop.ts` (`npm run test:server`) is currently stale and hangs after its first suite; don't rely on it.
 - **`src/client/`**
   - `engine/game.ts` — `GameEngine`: Solo & Co-op loops, explicit 6-layer Canvas Z-order, particles, zipping Berry Heal Orbs, floating numbers, invuln shield cue.
   - `engine/coopVfx.ts` — Co-op client VFX (`CoopVfxSystem`): teammate ability/projectile rendering (`Full`/`Dimmed`/`Off`), boss hazards/projectiles.
   - `engine/renderer/abilityRenderer.ts` — Solo Canvas renderer for player zones, projectiles/beams, companions, orbitals.
   - `engine/renderer/bossRenderer.ts` — Boss telegraphs, AoE rings, beams, and tether rendering (shared by Solo & Co-op).
-  - `ui/uiManager.ts`, `style.css` — Main menu, 5-hero select, lobby, HUD (including 3-slot fusion progress bar), live co-op upgrade strip, pause/build menu, mobile controls.
+  - `ui/uiManager.ts`, `style.css` — Main menu, 5-hero select, lobby, HUD (3-slot fusion bar, Overcharge ★ badges, Sweet Streak pill), live co-op upgrade strip, pause/build menu (incl. **Cake Stack Damage** breakdown panel), How to Play, mobile controls.
   - `netClient.ts` — WebSocket client, binary decoding, 60 Hz interpolation, input streaming.
   - `art/spriteCache.ts`, `art/heroSprites.ts`, `art/vfxSprites.ts`, `art/sprites.ts` — Offscreen pixel-art sprite cache (`mirrorHorizontal()`, pure-white hit-flash cache, ground shadows), 32x32 4-frame heroes & 3-frame bosses, 16x16 pastel-variant mobs (including 6-color Sugar Jellybeans) & VFX/HUD sprites (tornado, fist orbitals, vamp orbs).
   - `engine/input.ts`, `engine/audio.ts`, `engine/storage.ts` — Keyboard/mouse/pixel touch joystick, Web Audio, `localStorage` settings.
@@ -39,23 +43,33 @@
 
 ## 3. Token-Saving & Scoping Rules for Agents
 - **Never read unrelated directories:**
-  - Balance/stat tweaks → inspect only `src/shared/data/` and `src/shared/sim/`.
+  - Balance/stat tweaks → inspect only `src/shared/data/` and `src/shared/sim/` (plus `src/server/sim-balance.ts` to measure).
   - Rendering/UI tweaks → inspect only `src/client/`.
   - Only touch `src/shared/protocol.ts` and `src/server/` when network state or events change.
 - **Avoid full-file rewrites on large files:** `simulation.ts`, `abilityRunner.ts`, `game.ts`, `uiManager.ts`, `protocol.ts`, and `coopVfx.ts` are multi-thousand-line files — always make targeted, contiguous edits.
-- **No integration test loops:** Verify changes strictly with `npx tsc --noEmit`, `npm run build`, and `npm run build:server`.
+- **Verification:** Verify changes with `npm run typecheck` (root + shared + server tsconfigs), `npm run build`, and `npm run build:server`. Run `npm run test:ws` when touching `protocol.ts` / `src/server/`. Don't build ad-hoc integration test loops.
+- **Balance changes must be measured:** For any change to damage, HP, XP, spawn or boss curves, run `npm run sim:balance` (optionally `-- --heroes … --minutes 60 --mode mortal`) before and after, and compare kills/min, level timings, fusion timings and boss kill times. The bot is weak, so compare relative shifts rather than absolute numbers.
 
 ## 4. Critical Gameplay & Technical Invariants
 - **Solo + Co-op Parity:** Changes in `src/shared/` must keep Solo Offline mode working identically alongside Online Co-op.
 - **Protocol Sync:** Any new packet, event, flag, or field in `src/shared/protocol.ts` must be encoded/decoded symmetrically in both `src/server/` and `src/client/`.
 - **3-Slot Fusion Cap & Per-Hero 16-Ability Pool:**
-  - Each player is capped at **3 active Fusions/Synergies per run**, unlocking at **Level 12 (Slot 1), Level 24 (Slot 2), and Level 36 (Slot 3)**.
-  - Each class has its own **16 class-exclusive sweet abilities** (zero overlap, no shared ability pool; yielding 8 unique fusion paths per hero, each with 2 tactical branches). Remaining maxed weapons/passives after 3 fusions stay active as supporting gear.
+  - Each player is capped at **3 active Fusions/Synergies per run**, unlocking at **Level 25 (Slot 1), Level 50 (Slot 2), and Level 75 (Slot 3)** (`FUSION_UNLOCK_LEVELS`). Fusing moves the pair into a dedicated Fusion slot, freeing 2 ability slots.
+  - Each class has its own **16 class-exclusive sweet abilities** (zero overlap, no shared ability pool; yielding 8 unique fusion paths per hero, each with 2 tactical branches). Remaining maxed weapons/passives after 3 fusions stay active as supporting gear and can be **Overcharged** forever (×1.06 per ★). Endless Mastery cards are only a fallback when nothing can be upgraded or overcharged.
+- **Cake Stack Damage Layering (`src/shared/data/cakeStack.ts`):**
+  - `hit = (Recipe + Sugar × sugarRatio) × (1 + Σ Sweetness%) × (1 + Σ Flavor%) × Π Cake Tiers × Sweet Streak × crit tier × (1 + Melt) × situational`. Bonuses **add within** a layer and layers **multiply**. Never fold a new damage source into the wrong layer: player-chosen stat picks go in additive pools (Sweetness `damageMult` or a Flavor `*Damage` key); only system milestones (fusions, boss kills, Overcharge) are multiplicative Cake Tiers.
+  - Layers 1, 3 & Overcharge are baked into per-cast `stats.damage` in `AbilityRunner.update`. Layers 2 & 4 live in `ComputedPlayerStats.damageMult` (`sweetnessMult × cakeTierMult`). Layers 5–7 resolve per hit in `GameSimulation.damageEnemy`.
+  - Heals, shields and shred strength derived from ability damage must use `stats.recipeDamage ?? stats.damage`, never the Cake-Stack-inflated `stats.damage`.
+  - There are no hidden baseline penalties: `damageMult` starts at 1.0 and `cooldownMult` at 1.0. Crit chance is capped at 300% (`MAX_CRIT_CHANCE`); chance above 100% rolls Double-Dip / Triple-Dip tiers.
+  - Every new ability needs an `ABILITY_FLAVORS` entry (the typed `Record` enforces this). Golden Spoons are party-wide (`PlayerState.goldenSpoons` mirrors bosses defeated). Sugar Cubes are per-player with `SUGAR_CUBE_COOLDOWN_SEC`.
+  - Damage numbers can exceed 65,535: always send them through `encodeBigU16`/`decodeBigU16` and display them with `formatBig`.
 - **Ranged vs. Melee Balance & 5 Class Roles:**
   - Standard ranged projectiles cap at ~900 px travel distance with up to `-20%` long-range damage falloff; Knight features wide arcs, Mochi Brawler features narrower forward-protruding punches and chance-based vampirism/zipping kill-heal orbs, and both frontline classes have baseline contact-damage resistance.
   - Roles: **Knight (`TANK`)**, **Mage (`CC / AOE`)**, **Ranger (`BURST`)**, **Alchemist (`SUPPORT`)**, **Mochi Brawler (`VAMP`)**.
 - **Co-op Mechanics:**
   - Asynchronous personal level-ups (never pause other players in co-op; queue overflow choices).
+  - Bosses arrive every 10:00 in Solo and every 5:00 at Co-op pace (`BOSS_ORDER`: King Mochi → Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis, +25% HP per full cycle). `BossDef.spawnMinute` is descriptive only.
+  - Co-op clients rebuild their own `ComputedPlayerStats` from `UpgradeApplied` messages + snapshot `level` / `sugar` / `streakPct` / `bossesDefeated` (`GameEngine.getCakeStackView`). Keep that path in sync when adding stat sources.
   - `2.0s` post-level-up/evolution invulnerability (`invulnTimer = Math.max(invulnTimer, 2.0)`) in both Solo and Co-op with visible shield/shimmer cue.
   - Finite Magnet radius (~700 px) awarding personal XP in Co-op; full-map magnet in Solo Offline.
   - Full teammate projectile visibility (`Teammate Effects: Full / Dimmed / Off`, default `Full`), teammate damage numbers suppressed on client.
@@ -64,7 +78,7 @@
 ## 5. Build & Deployment
 - **Required checks before commit:**
   ```bash
-  npx tsc --noEmit && npm run build && npm run build:server
+  npm run typecheck && npm run build && npm run build:server
   ```
   Produces `dist/` (single-file static client via Vite) and `dist-server/index.js` (standalone `esbuild` Node 22 bundle).
 - **Auto-Deploy:** Pushing to `main` triggers `.github/workflows/deploy.yml`, which `rsync`s artifacts to `/opt/pastel-survivors/` and restarts the `systemd` service `pastel-game` on port `3000` behind Caddy reverse proxy (automatic TLS).

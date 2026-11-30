@@ -154,11 +154,14 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     name: 'Sour Lemon Battery',
     iconId: 'sour_lemon_battery',
     color: PALETTE.butter,
-    description: '15% chance on hit to arc lightning to 2 nearby enemies for 35% weapon damage.',
+    description:
+      '15% chance on hit to arc lightning to 2 nearby enemies for 35% weapon damage. +15% Fizzy Damage.',
     passive: {
       id: 'artifact_sour_lemon_battery',
-      label: '15% On Hit: Chain Lightning (2 targets, 35% DMG)',
-      modifiers: {},
+      label: '15% On Hit: Chain Lightning (2 targets, 35% DMG), +15% Fizzy Damage',
+      modifiers: {
+        fizzyDamage: 0.15,
+      },
     },
     specialEffect: 'lemon_chain_lightning',
   },
@@ -170,10 +173,10 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     iconId: 'caramelized_hourglass',
     color: PALETTE.peach,
     description:
-      'Enemies afflicted by slow, chill, or poison take +18% damage from all sources and keep debuffs 25% longer.',
+      'Party-wide Melt: every distinct status on an enemy (chill/slow, freeze, burn, stun) amplifies ALL party damage by +15% instead of +5%, and debuffs last 25% longer.',
     passive: {
       id: 'artifact_caramelized_hourglass',
-      label: 'Slow/Chill/Poison: +18% DMG Taken & +25% Duration',
+      label: 'Melt +15% per Status (from +5%) & +25% Debuff Duration',
       modifiers: {},
     },
     specialEffect: 'debuff_amp_and_duration',
@@ -204,11 +207,14 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     iconId: 'strawberry_jam_jar',
     color: PALETTE.coral,
     description:
-      'Damaging bosses or killing elites spawns a Jam Droplet healing 4 HP on pickup (3s cooldown).',
+      'Damaging bosses or killing elites spawns a Jam Droplet healing 4 HP on pickup (3s cooldown). +6 Sugar and +15% Fruity Damage.',
     passive: {
       id: 'artifact_strawberry_jam_jar',
-      label: 'Boss Hit / Elite Kill: Spawn 4 HP Jam Droplet (3s CD)',
-      modifiers: {},
+      label: 'Boss Hit / Elite Kill: 4 HP Jam Droplet (3s CD), +6 Sugar, +15% Fruity Damage',
+      modifiers: {
+        sugarFlat: 6,
+        fruityDamage: 0.15,
+      },
     },
     specialEffect: 'jam_droplet_spawner',
   },
@@ -238,11 +244,14 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     name: 'Double-Scoop Sundae',
     iconId: 'double_scoop_sundae',
     color: PALETTE.peachLight,
-    description: '+12% Crit Chance and +25% Crit Damage specifically against Bosses and Elites.',
+    description:
+      '+12% Crit Chance and +25% Crit Damage specifically against Bosses and Elites. +8 Sugar on every hit.',
     passive: {
       id: 'artifact_double_scoop_sundae',
-      label: '+12% Crit & +25% Crit DMG vs Bosses & Elites',
-      modifiers: {},
+      label: '+12% Crit & +25% Crit DMG vs Bosses & Elites, +8 Sugar',
+      modifiers: {
+        sugarFlat: 8,
+      },
     },
     specialEffect: 'boss_elite_crit',
   },

@@ -130,7 +130,7 @@ export const CLASS_LIST: readonly ClassDef[] = [
 export const MAX_ACTIVE_ABILITY_SLOTS = 6;
 export const MAX_ABILITY_LEVEL = 10;
 
-/** Magic-Survival-style 3-Fusion-Slot cap & level unlock thresholds. */
+/** 3-Fusion-Slot cap & level unlock thresholds. */
 export const MAX_FUSION_SLOTS = 3;
 export const FUSION_UNLOCK_LEVELS = [25, 50, 75] as const;
 

@@ -11,6 +11,7 @@ import type {
   EvolutionBranchId,
   EvolutionBranchKey,
   EvolutionBranchRole,
+  FlavorTag,
   GlobalStatKey,
   HeroId,
   IconId,
@@ -128,6 +129,20 @@ export interface ComputedPlayerStats {
   hasDoubleScoopSundae: boolean;
   hasMacaronResonanceCharm: boolean;
   bonusRerolls: number;
+
+  // --- Cake Stack damage layers (see `src/shared/data/cakeStack.ts`) ---
+  /** Layer 1: flat Sugar added to every hit (scaled per ability by its Sugar Ratio). */
+  sugar: number;
+  /** Layer 2: `(1 + Σ Sweetness%) × class damage modifier`. */
+  sweetnessMult: number;
+  /** Layer 3: additive per-flavor bonus pools (e.g. `frosty: 0.35` = +35% Frosty damage). */
+  flavorPools: Record<FlavorTag, number>;
+  /** Layer 4: number of active fusions (each ×1.30). */
+  fusionTiers: number;
+  /** Layer 4: party-wide Golden Spoons from defeated bosses (each ×1.12). */
+  goldenSpoons: number;
+  /** Layer 4: `fusionTierMult × goldenSpoonMult` (Overcharge is per-ability). */
+  cakeTierMult: number;
 }
 
 export interface ActiveAbilitySlot {
@@ -136,6 +151,8 @@ export interface ActiveAbilitySlot {
   branchId?: EvolutionBranchId;
   level: number;
   cooldownTimer: number;
+  /** Cake Stack Overcharge levels earned past Lv 10 (each ×1.06 damage for this weapon). */
+  overcharge?: number;
 }
 
 export type ChoiceTier = 'standard' | 'milestone' | 'synergy' | 'artifact';
@@ -143,7 +160,7 @@ export type ChoiceTier = 'standard' | 'milestone' | 'synergy' | 'artifact';
 export type PendingChoiceSource = 'levelup' | 'boss_chest';
 
 export interface LevelUpChoice {
-  kind: 'ability' | 'synergy' | 'mastery' | 'artifact';
+  kind: 'ability' | 'synergy' | 'mastery' | 'artifact' | 'overcharge';
   abilityId?: AbilityId;
   synergyId?: SynergyId;
   branchId?: EvolutionBranchId;
@@ -233,6 +250,14 @@ export interface PlayerState {
   globalPassives: GlobalPassiveEntry[];
   computedStats: ComputedPlayerStats;
   masteryCount: number;
+  /** Cake Stack: extra Sugar from elite Sugar Cubes (level Sugar is derived from `level`). */
+  sugarBonus: number;
+  /** Cake Stack: run time (seconds) before this player can receive another Sugar Cube. */
+  nextSugarCubeSec: number;
+  /** Cake Stack: party-wide Golden Spoons (mirrors bosses defeated this run). */
+  goldenSpoons: number;
+  /** Cake Stack: exponentially-decayed rolling kill count driving Sweet Streak. */
+  sweetStreakKills: number;
   pendingLevelUps: number;
   pendingChoiceQueue: PendingChoiceBatch[];
   /** Number of additional choice batches queued behind the active batch (client `+N` badge). */

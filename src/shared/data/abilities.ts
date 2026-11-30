@@ -25,8 +25,9 @@ function step(
 }
 
 /**
- * All 30 class abilities (10 Mage, 10 Ranger, 10 Knight), each with Lv 1–10
- * scaling steps plus permanent Lv 5 and Lv 10 global passives.
+ * All 80 class-exclusive abilities (16 per hero × 5 heroes), each with Lv 1–10
+ * scaling steps plus permanent Lv 5 and Lv 10 global passives. Damage-themed
+ * passives feed Cake Stack Flavor pools (see `cakeStack.ts` / `ABILITY_FLAVORS`).
  */
 export const ABILITIES: Record<AbilityId, AbilityDef> = {
   // ==========================================================================
@@ -62,8 +63,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.12s Cooldown, +10 Damage', { cooldown: -0.12, damage: 10 }),
       step(10, '+14 Damage, +10 Splash Area', { damage: 14, area: 10 }),
     ],
-    lv5Passive: passive('fireball_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('fireball_lv10', '+14% All Damage', { damageMult: 0.14 }),
+    lv5Passive: passive('fireball_lv5', '+12% Toasty Damage', { toastyDamage: 0.12 }),
+    lv10Passive: passive('fireball_lv10', '+21% Toasty Damage', { toastyDamage: 0.21 }),
   },
 
   wind_blade: {
@@ -100,9 +101,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       moveSpeedMult: 0.05,
       areaMult: 0.06,
     }),
-    lv10Passive: passive('wind_blade_lv10', '+9% Move Speed, -6% Cooldowns', {
+    lv10Passive: passive('wind_blade_lv10', '+9% Move Speed, -6% Cooldowns, +12% Fizzy Damage', {
       moveSpeedMult: 0.09,
       cooldownReduction: 0.06,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -137,7 +139,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Sorbet Shard, +8 Damage', { count: 1, damage: 8 }),
     ],
     lv5Passive: passive('ice_shard_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
-    lv10Passive: passive('ice_shard_lv10', '-8% All Cooldowns', { cooldownReduction: 0.08 }),
+    lv10Passive: passive('ice_shard_lv10', '-8% All Cooldowns, +15% Frosty Damage', {
+      cooldownReduction: 0.08,
+      frostyDamage: 0.15,
+    }),
   },
 
   frost_nova: {
@@ -170,7 +175,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+15 Damage, +24 Radius', { damage: 15, area: 24 }),
     ],
     lv5Passive: passive('frost_nova_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('frost_nova_lv10', '+15% All Area', { areaMult: 0.15 }),
+    lv10Passive: passive('frost_nova_lv10', '+15% All Area, +15% Frosty Damage', {
+      areaMult: 0.15,
+      frostyDamage: 0.15,
+    }),
   },
 
   chain_lightning: {
@@ -204,9 +212,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+2 Chain Jumps, +12 Damage', { count: 2, damage: 12 }),
     ],
     lv5Passive: passive('chain_lightning_lv5', '+5% Crit Chance', { critChance: 0.05 }),
-    lv10Passive: passive('chain_lightning_lv10', '+9% Crit Chance, +8% All Damage', {
+    lv10Passive: passive('chain_lightning_lv10', '+9% Crit Chance, +12% Fizzy Damage', {
       critChance: 0.09,
-      damageMult: 0.08,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -239,8 +247,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.18s Cooldown, +0.10s Duration', { cooldown: -0.18, duration: 0.1 }),
       step(10, '+16 Damage, +6 Beam Width', { damage: 16, area: 6 }),
     ],
-    lv5Passive: passive('plasma_beam_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('plasma_beam_lv10', '+14% All Damage', { damageMult: 0.14 }),
+    lv5Passive: passive('plasma_beam_lv5', '+12% Toasty Damage', { toastyDamage: 0.12 }),
+    lv10Passive: passive('plasma_beam_lv10', '+21% Toasty Damage', { toastyDamage: 0.21 }),
   },
 
   arcane_orb: {
@@ -274,9 +282,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Orbiting Orb, +10 Damage', { count: 1, damage: 10 }),
     ],
     lv5Passive: passive('arcane_orb_lv5', '+10% Pickup Radius', { pickupRadiusMult: 0.1 }),
-    lv10Passive: passive('arcane_orb_lv10', '+18% Pickup Radius, +10% XP Gain', {
+    lv10Passive: passive('arcane_orb_lv10', '+18% Pickup Radius, +10% XP Gain, +12% Chewy Damage', {
       pickupRadiusMult: 0.18,
       xpGainMult: 0.1,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -344,9 +353,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+14 Damage, +10 Spike Area', { damage: 14, area: 10 }),
     ],
     lv5Passive: passive('earth_spike_lv5', '+15 Max HP', { maxHpFlat: 15 }),
-    lv10Passive: passive('earth_spike_lv10', '+25 Max HP, +5% Armor', {
+    lv10Passive: passive('earth_spike_lv10', '+25 Max HP, +5% Armor, +12% Chewy Damage', {
       maxHpFlat: 25,
       armor: 0.05,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -422,9 +432,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       cooldownReduction: 0.05,
       critChance: 0.04,
     }),
-    lv10Passive: passive('twin_pistols_lv10', '-8% All Cooldowns, +6% Crit', {
+    lv10Passive: passive('twin_pistols_lv10', '-8% All Cooldowns, +6% Crit, +12% Frosty Damage', {
       cooldownReduction: 0.08,
       critChance: 0.06,
+      frostyDamage: 0.12,
     }),
   },
 
@@ -459,9 +470,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Gummy Seeker, +10 Damage', { count: 1, damage: 10 }),
     ],
     lv5Passive: passive('homing_arrow_lv5', '+10% Pickup Radius', { pickupRadiusMult: 0.1 }),
-    lv10Passive: passive('homing_arrow_lv10', '+15% Pickup Radius, +5% Move Speed', {
+    lv10Passive: passive('homing_arrow_lv10', '+15% Pickup Radius, +5% Move Speed, +12% Chewy Damage', {
       pickupRadiusMult: 0.15,
       moveSpeedMult: 0.05,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -497,9 +509,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+20 Damage, +1 Pierce', { damage: 20, pierce: 1 }),
     ],
     lv5Passive: passive('magic_longbow_lv5', '+7% Crit Chance', { critChance: 0.07 }),
-    lv10Passive: passive('magic_longbow_lv10', '+12% Crit Chance, +0.30x Crit Mult', {
+    lv10Passive: passive('magic_longbow_lv10', '+12% Crit Chance, +0.30x Crit Mult, +12% Frosty Damage', {
       critChance: 0.12,
       critMultiplier: 0.3,
+      frostyDamage: 0.12,
     }),
   },
 
@@ -532,8 +545,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.18s Cooldown, +11 Damage', { cooldown: -0.18, damage: 11 }),
       step(10, '+22 Damage, +4 Rail Width', { damage: 22, area: 4 }),
     ],
-    lv5Passive: passive('piercing_rail_bow_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('piercing_rail_bow_lv10', '+14% All Damage', { damageMult: 0.14 }),
+    lv5Passive: passive('piercing_rail_bow_lv5', '+12% Toasty Damage', { toastyDamage: 0.12 }),
+    lv10Passive: passive('piercing_rail_bow_lv10', '+21% Toasty Damage', { toastyDamage: 0.21 }),
   },
 
   shotgun_blast: {
@@ -566,12 +579,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.12s Cooldown, +4 Damage', { cooldown: -0.12, damage: 4 }),
       step(10, '+2 Pellets, +6 Damage', { count: 2, damage: 6 }),
     ],
-    lv5Passive: passive('shotgun_blast_lv5', '+15% Knockback, +5% All Damage', {
+    lv5Passive: passive('shotgun_blast_lv5', '+15% Knockback, +8% Frosty Damage', {
       knockbackMult: 0.15,
-      damageMult: 0.05,
+      frostyDamage: 0.08,
     }),
-    lv10Passive: passive('shotgun_blast_lv10', '+12% All Damage, +20% Knockback', {
-      damageMult: 0.12,
+    lv10Passive: passive('shotgun_blast_lv10', '+18% Frosty Damage, +20% Knockback', {
+      frostyDamage: 0.18,
       knockbackMult: 0.2,
     }),
   },
@@ -606,13 +619,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.14s Cooldown, +11 Damage', { cooldown: -0.14, damage: 11 }),
       step(10, '+16 Damage, +8 Blast Area', { damage: 16, area: 8 }),
     ],
-    lv5Passive: passive('explosive_crossbow_lv5', '+6% All Area, +5% All Damage', {
+    lv5Passive: passive('explosive_crossbow_lv5', '+6% All Area, +8% Toasty Damage', {
       areaMult: 0.06,
-      damageMult: 0.05,
+      toastyDamage: 0.08,
     }),
-    lv10Passive: passive('explosive_crossbow_lv10', '+10% All Area, +8% All Damage', {
+    lv10Passive: passive('explosive_crossbow_lv10', '+10% All Area, +12% Toasty Damage', {
       areaMult: 0.1,
-      damageMult: 0.08,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -647,9 +660,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Shot, +1 Bounce, +10 Damage', { count: 1, pierce: 1, damage: 10 }),
     ],
     lv5Passive: passive('ricochet_revolver_lv5', '+5% Move Speed', { moveSpeedMult: 0.05 }),
-    lv10Passive: passive('ricochet_revolver_lv10', '+10% Move Speed, +5% Crit Chance', {
+    lv10Passive: passive('ricochet_revolver_lv10', '+10% Move Speed, +5% Crit Chance, +12% Chewy Damage', {
       moveSpeedMult: 0.1,
       critChance: 0.05,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -684,7 +698,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Frost Arrow, +9 Damage', { count: 1, damage: 9 }),
     ],
     lv5Passive: passive('frost_quiver_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
-    lv10Passive: passive('frost_quiver_lv10', '-8% All Cooldowns', { cooldownReduction: 0.08 }),
+    lv10Passive: passive('frost_quiver_lv10', '-8% All Cooldowns, +15% Frosty Damage', {
+      cooldownReduction: 0.08,
+      frostyDamage: 0.15,
+    }),
   },
 
   gatling_turret: {
@@ -718,9 +735,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Max Turret, +7 Damage', { count: 1, damage: 7 }),
     ],
     lv5Passive: passive('gatling_turret_lv5', '+10% XP Gain', { xpGainMult: 0.1 }),
-    lv10Passive: passive('gatling_turret_lv10', '+18% XP Gain, +8% All Damage', {
+    lv10Passive: passive('gatling_turret_lv10', '+18% XP Gain, +12% Chewy Damage', {
       xpGainMult: 0.18,
-      damageMult: 0.08,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -755,7 +772,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+2 Volley Waves, +12 Damage, +14 Area', { count: 2, damage: 12, area: 14 }),
     ],
     lv5Passive: passive('rain_of_arrows_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('rain_of_arrows_lv10', '+15% All Area', { areaMult: 0.15 }),
+    lv10Passive: passive('rain_of_arrows_lv10', '+15% All Area, +15% Fizzy Damage', {
+      areaMult: 0.15,
+      fizzyDamage: 0.15,
+    }),
   },
 
   // ==========================================================================
@@ -790,12 +810,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '+10 Cleave Reach, +10 Damage', { area: 10, damage: 10 }),
       step(10, '+16 Damage, +14 Cleave Reach', { damage: 16, area: 14 }),
     ],
-    lv5Passive: passive('greatsword_cleave_lv5', '+8% All Damage, +3% Armor', {
-      damageMult: 0.08,
+    lv5Passive: passive('greatsword_cleave_lv5', '+12% Chewy Damage, +3% Armor', {
+      chewyDamage: 0.12,
       armor: 0.03,
     }),
-    lv10Passive: passive('greatsword_cleave_lv10', '+14% All Damage, +5% Armor', {
-      damageMult: 0.14,
+    lv10Passive: passive('greatsword_cleave_lv10', '+21% Chewy Damage, +5% Armor', {
+      chewyDamage: 0.21,
       armor: 0.05,
     }),
   },
@@ -830,9 +850,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Orbiting Blade, +10 Damage', { count: 1, damage: 10 }),
     ],
     lv5Passive: passive('orbiting_blades_lv5', '+5% Move Speed', { moveSpeedMult: 0.05 }),
-    lv10Passive: passive('orbiting_blades_lv10', '+9% Move Speed, +10% All Area', {
+    lv10Passive: passive('orbiting_blades_lv10', '+9% Move Speed, +10% All Area, +12% Toasty Damage', {
       moveSpeedMult: 0.09,
       areaMult: 0.1,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -906,7 +927,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +22 Radius', { damage: 16, area: 22 }),
     ],
     lv5Passive: passive('shockwave_stomp_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('shockwave_stomp_lv10', '+15% All Area', { areaMult: 0.15 }),
+    lv10Passive: passive('shockwave_stomp_lv10', '+15% All Area, +12% Chewy Damage', {
+      areaMult: 0.15,
+      chewyDamage: 0.12,
+    }),
   },
 
   spinning_axe: {
@@ -939,8 +963,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.12s Cooldown, +9 Damage', { cooldown: -0.12, damage: 9 }),
       step(10, '+1 Pretzel Axe, +14 Damage', { count: 1, damage: 14 }),
     ],
-    lv5Passive: passive('spinning_axe_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('spinning_axe_lv10', '+14% All Damage', { damageMult: 0.14 }),
+    lv5Passive: passive('spinning_axe_lv5', '+12% Toasty Damage', { toastyDamage: 0.12 }),
+    lv10Passive: passive('spinning_axe_lv10', '+21% Toasty Damage', { toastyDamage: 0.21 }),
   },
 
   chain_flail: {
@@ -973,9 +997,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Flail Head, +14 Damage', { count: 1, damage: 14 }),
     ],
     lv5Passive: passive('chain_flail_lv5', '+5% Crit Chance', { critChance: 0.05 }),
-    lv10Passive: passive('chain_flail_lv10', '+10% Crit Chance, +15% Knockback', {
+    lv10Passive: passive('chain_flail_lv10', '+10% Crit Chance, +15% Knockback, +12% Chewy Damage', {
       critChance: 0.1,
       knockbackMult: 0.15,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1009,9 +1034,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+18 Damage, +14 Slam Area', { damage: 18, area: 14 }),
     ],
     lv5Passive: passive('ground_slam_lv5', '+20 Max HP', { maxHpFlat: 20 }),
-    lv10Passive: passive('ground_slam_lv10', '+35 Max HP, +0.8 HP/s Regen', {
+    lv10Passive: passive('ground_slam_lv10', '+35 Max HP, +0.8 HP/s Regen, +12% Chewy Damage', {
       maxHpFlat: 35,
       hpRegen: 0.8,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1046,9 +1072,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+18 Damage, +12 Impact Area', { damage: 18, area: 12 }),
     ],
     lv5Passive: passive('holy_hammer_lv5', '+0.6 HP/s Regen', { hpRegen: 0.6 }),
-    lv10Passive: passive('holy_hammer_lv10', '+1.2 HP/s Regen, +10% All Damage', {
+    lv10Passive: passive('holy_hammer_lv10', '+1.2 HP/s Regen, +15% Toasty Damage', {
       hpRegen: 1.2,
-      damageMult: 0.1,
+      toastyDamage: 0.15,
     }),
   },
 
@@ -1116,9 +1142,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +10 Slash Width', { damage: 16, area: 10 }),
     ],
     lv5Passive: passive('blade_dash_lv5', '+6% Move Speed', { moveSpeedMult: 0.06 }),
-    lv10Passive: passive('blade_dash_lv10', '+12% Move Speed, +10% Pickup Radius', {
+    lv10Passive: passive('blade_dash_lv10', '+12% Move Speed, +10% Pickup Radius, +12% Toasty Damage', {
       moveSpeedMult: 0.12,
       pickupRadiusMult: 0.1,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -1156,9 +1183,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Heal Pool, +6 Pool Power', { count: 1, damage: 6 }),
     ],
     lv5Passive: passive('healing_mist_lv5', '+0.4 HP/s Regen', { hpRegen: 0.4 }),
-    lv10Passive: passive('healing_mist_lv10', '+0.7 HP/s Regen, +15 Max HP', {
+    lv10Passive: passive('healing_mist_lv10', '+0.7 HP/s Regen, +15 Max HP, +12% Fruity Damage', {
       hpRegen: 0.7,
       maxHpFlat: 15,
+      fruityDamage: 0.12,
     }),
   },
 
@@ -1271,9 +1299,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+10 Ward Damage, +0.35s Duration', { damage: 10, duration: 0.35 }),
     ],
     lv5Passive: passive('protective_ward_lv5', '+3% Armor', { armor: 0.03 }),
-    lv10Passive: passive('protective_ward_lv10', '+5% Armor, +12 Max HP', {
+    lv10Passive: passive('protective_ward_lv10', '+5% Armor, +12 Max HP, +12% Chewy Damage', {
       armor: 0.05,
       maxHpFlat: 12,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1307,7 +1336,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +20 Nova Radius', { damage: 16, area: 20 }),
     ],
     lv5Passive: passive('venom_nova_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('venom_nova_lv10', '+18% All Area', { areaMult: 0.18 }),
+    lv10Passive: passive('venom_nova_lv10', '+18% All Area, +15% Fruity Damage', {
+      areaMult: 0.18,
+      fruityDamage: 0.15,
+    }),
   },
 
   frost_tonic: {
@@ -1342,9 +1374,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +14 Splash Radius', { damage: 16, area: 14 }),
     ],
     lv5Passive: passive('frost_tonic_lv5', '+8% All Area', { areaMult: 0.08 }),
-    lv10Passive: passive('frost_tonic_lv10', '+15% All Area, +8% All Damage', {
+    lv10Passive: passive('frost_tonic_lv10', '+15% All Area, +12% Frosty Damage', {
       areaMult: 0.15,
-      damageMult: 0.08,
+      frostyDamage: 0.12,
     }),
   },
 
@@ -1416,9 +1448,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       pickupRadiusMult: 0.15,
       hpRegen: 0.2,
     }),
-    lv10Passive: passive('revive_totem_lv10', '+25% XP Gain, +0.35 HP/s Regen', {
+    lv10Passive: passive('revive_totem_lv10', '+25% XP Gain, +0.35 HP/s Regen, +12% Toasty Damage', {
       xpGainMult: 0.25,
       hpRegen: 0.35,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -1454,9 +1487,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+12 Pulse Damage, +16 Vortex Radius', { damage: 12, area: 16 }),
     ],
     lv5Passive: passive('gravity_potion_lv5', '+15% Pickup Radius', { pickupRadiusMult: 0.15 }),
-    lv10Passive: passive('gravity_potion_lv10', '+25% Pickup Radius, +10% All Area', {
+    lv10Passive: passive('gravity_potion_lv10', '+25% Pickup Radius, +10% All Area, +12% Chewy Damage', {
       pickupRadiusMult: 0.25,
       areaMult: 0.1,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1492,9 +1526,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+14 Damage, +1 Pierce', { damage: 14, pierce: 1 }),
     ],
     lv5Passive: passive('starlight_elixir_lv5', '+6% Crit Chance', { critChance: 0.06 }),
-    lv10Passive: passive('starlight_elixir_lv10', '+12% Crit Chance, +0.2x Crit Mult', {
+    lv10Passive: passive('starlight_elixir_lv10', '+12% Crit Chance, +0.2x Crit Mult, +12% Fizzy Damage', {
       critChance: 0.12,
       critMultiplier: 0.2,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -1531,12 +1566,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.05s Cooldown, +8 Damage', { cooldown: -0.05, damage: 8 }),
       step(10, '+12 Damage, +10 Reach', { damage: 12, area: 10 }),
     ],
-    lv5Passive: passive('whipped_knuckles_lv5', '+8% All Damage, +5% Move Speed', {
-      damageMult: 0.08,
+    lv5Passive: passive('whipped_knuckles_lv5', '+12% Chewy Damage, +5% Move Speed', {
+      chewyDamage: 0.12,
       moveSpeedMult: 0.05,
     }),
-    lv10Passive: passive('whipped_knuckles_lv10', '+14% All Damage, -6% Cooldowns', {
-      damageMult: 0.14,
+    lv10Passive: passive('whipped_knuckles_lv10', '+21% Chewy Damage, -6% Cooldowns', {
+      chewyDamage: 0.21,
       cooldownReduction: 0.06,
     }),
   },
@@ -1575,9 +1610,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       maxHpFlat: 20,
       critChance: 0.05,
     }),
-    lv10Passive: passive('caramel_uppercut_lv10', '+35 Max HP, +10% Crit Chance', {
+    lv10Passive: passive('caramel_uppercut_lv10', '+35 Max HP, +10% Crit Chance, +12% Chewy Damage', {
       maxHpFlat: 35,
       critChance: 0.1,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1612,9 +1648,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +10 Width', { damage: 16, area: 10 }),
     ],
     lv5Passive: passive('berry_dropkick_lv5', '+6% Move Speed', { moveSpeedMult: 0.06 }),
-    lv10Passive: passive('berry_dropkick_lv10', '+12% Move Speed, +10% All Damage', {
+    lv10Passive: passive('berry_dropkick_lv10', '+12% Move Speed, +15% Fruity Damage', {
       moveSpeedMult: 0.12,
-      damageMult: 0.1,
+      fruityDamage: 0.15,
     }),
   },
 
@@ -1649,9 +1685,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +22 Radius', { damage: 16, area: 22 }),
     ],
     lv5Passive: passive('tapioca_stomp_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('tapioca_stomp_lv10', '+16% All Area, +20 Max HP', {
+    lv10Passive: passive('tapioca_stomp_lv10', '+16% All Area, +20 Max HP, +12% Chewy Damage', {
       areaMult: 0.16,
       maxHpFlat: 20,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1764,9 +1801,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+16 Damage, +6 Blast Width', { damage: 16, area: 6 }),
     ],
     lv5Passive: passive('matcha_palm_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
-    lv10Passive: passive('matcha_palm_lv10', '-8% All Cooldowns, +8% All Damage', {
+    lv10Passive: passive('matcha_palm_lv10', '-8% All Cooldowns, +12% Toasty Damage', {
       cooldownReduction: 0.08,
-      damageMult: 0.08,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -1800,9 +1837,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+18 Damage, +14 Crater Area', { damage: 18, area: 14 }),
     ],
     lv5Passive: passive('red_bean_smash_lv5', '+6% Crit Chance', { critChance: 0.06 }),
-    lv10Passive: passive('red_bean_smash_lv10', '+10% Crit Chance, +0.25x Crit Mult', {
+    lv10Passive: passive('red_bean_smash_lv10', '+10% Crit Chance, +0.25x Crit Mult, +12% Chewy Damage', {
       critChance: 0.1,
       critMultiplier: 0.25,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -1837,9 +1875,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+2 Pellets, +7 Damage', { count: 2, damage: 7 }),
     ],
     lv5Passive: passive('sesame_flurry_lv5', '+10% XP Gain', { xpGainMult: 0.1 }),
-    lv10Passive: passive('sesame_flurry_lv10', '+18% XP Gain, +8% All Damage', {
+    lv10Passive: passive('sesame_flurry_lv10', '+18% XP Gain, +12% Toasty Damage', {
       xpGainMult: 0.18,
-      damageMult: 0.08,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -1946,9 +1984,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1.5% Crit, +2% Close Crit, +3% Close DMG', { damage: 1 }),
     ],
     lv5Passive: passive('sour_candy_core_lv5', '+6% Crit Chance', { critChance: 0.06 }),
-    lv10Passive: passive('sour_candy_core_lv10', '+10% Crit Chance, +0.25x Crit Mult', {
+    lv10Passive: passive('sour_candy_core_lv10', '+10% Crit Chance, +0.25x Crit Mult, +12% Fizzy Damage', {
       critChance: 0.1,
       critMultiplier: 0.25,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -1984,9 +2023,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Dispenser, +10 Damage', { count: 1, damage: 10 }),
     ],
     lv5Passive: passive('marshmallow_turret_lv5', '+8% All Area', { areaMult: 0.08 }),
-    lv10Passive: passive('marshmallow_turret_lv10', '+12% All Area, +8% All Damage', {
+    lv10Passive: passive('marshmallow_turret_lv10', '+12% All Area, +12% Toasty Damage', {
       areaMult: 0.12,
-      damageMult: 0.08,
+      toastyDamage: 0.12,
     }),
   },
 
@@ -2021,9 +2060,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+10 Tick Damage, +16 Radius', { damage: 10, area: 16 }),
     ],
     lv5Passive: passive('cotton_candy_mist_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('cotton_candy_mist_lv10', '+16% All Area, -5% Cooldowns', {
+    lv10Passive: passive('cotton_candy_mist_lv10', '+16% All Area, -5% Cooldowns, +12% Fizzy Damage', {
       areaMult: 0.16,
       cooldownReduction: 0.05,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -2059,9 +2099,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+12 Damage, +2 Bounces', { damage: 12, pierce: 2 }),
     ],
     lv5Passive: passive('licorice_whip_lv5', '+6% Move Speed', { moveSpeedMult: 0.06 }),
-    lv10Passive: passive('licorice_whip_lv10', '+10% Move Speed, +1 Pierce to All', {
+    lv10Passive: passive('licorice_whip_lv10', '+10% Move Speed, +1 Pierce to All, +12% Chewy Damage', {
       moveSpeedMult: 0.1,
       pierceBonus: 1,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -2090,9 +2131,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       areaMult: 0.1,
       pierceBonus: 1,
     }),
-    lv10Passive: passive('rock_candy_prism_lv10', '+16% All Area, +1 Pierce', {
+    lv10Passive: passive('rock_candy_prism_lv10', '+16% All Area, +1 Pierce, +10% Frosty Damage', {
       areaMult: 0.16,
       pierceBonus: 1,
+      frostyDamage: 0.1,
     }),
   },
 
@@ -2158,9 +2200,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+2% Crit Chance, +0.05x Crit Mult', { damage: 1 }),
     ],
     lv5Passive: passive('wafer_scope_lv5', '+6% Crit Chance', { critChance: 0.06 }),
-    lv10Passive: passive('wafer_scope_lv10', '+10% Crit Chance, +0.25x Crit Mult', {
+    lv10Passive: passive('wafer_scope_lv10', '+10% Crit Chance, +0.25x Crit Mult, +10% Toasty Damage', {
       critChance: 0.1,
       critMultiplier: 0.25,
+      toastyDamage: 0.1,
     }),
   },
 
@@ -2195,9 +2238,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.12s Cooldown, +10 Damage', { cooldown: -0.12, damage: 10 }),
       step(10, '+15 Damage, +5 Size', { damage: 15, area: 5 }),
     ],
-    lv5Passive: passive('jawbreaker_sling_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('jawbreaker_sling_lv10', '+14% All Damage, +15% Knockback', {
-      damageMult: 0.14,
+    lv5Passive: passive('jawbreaker_sling_lv5', '+12% Chewy Damage', { chewyDamage: 0.12 }),
+    lv10Passive: passive('jawbreaker_sling_lv10', '+21% Chewy Damage, +15% Knockback', {
+      chewyDamage: 0.21,
       knockbackMult: 0.15,
     }),
   },
@@ -2233,9 +2276,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+12 Burst Damage, +14 Radius', { damage: 12, area: 14 }),
     ],
     lv5Passive: passive('pop_rocks_mine_lv5', '+8% All Area', { areaMult: 0.08 }),
-    lv10Passive: passive('pop_rocks_mine_lv10', '+12% All Area, +8% All Damage', {
+    lv10Passive: passive('pop_rocks_mine_lv10', '+12% All Area, +12% Fizzy Damage', {
       areaMult: 0.12,
-      damageMult: 0.08,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -2270,9 +2313,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+14 Damage, +2 Jumps', { damage: 14, count: 2 }),
     ],
     lv5Passive: passive('taffy_tether_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
-    lv10Passive: passive('taffy_tether_lv10', '-8% All Cooldowns, +8% Move Speed', {
+    lv10Passive: passive('taffy_tether_lv10', '-8% All Cooldowns, +8% Move Speed, +12% Chewy Damage', {
       cooldownReduction: 0.08,
       moveSpeedMult: 0.08,
+      chewyDamage: 0.12,
     }),
   },
 
@@ -2406,9 +2450,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.11s Cooldown, +8 Damage', { cooldown: -0.11, damage: 8 }),
       step(10, '+1 Caramel Javelin, +12 Damage', { count: 1, damage: 12 }),
     ],
-    lv5Passive: passive('caramel_lance_volley_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('caramel_lance_volley_lv10', '+12% All Damage, +1 Projectile to All', {
-      damageMult: 0.12,
+    lv5Passive: passive('caramel_lance_volley_lv5', '+12% Chewy Damage', { chewyDamage: 0.12 }),
+    lv10Passive: passive('caramel_lance_volley_lv10', '+18% Chewy Damage, +1 Projectile to All', {
+      chewyDamage: 0.18,
       projectileBonus: 1,
     }),
   },
@@ -2549,9 +2593,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.16s Cooldown, +0.08s Duration', { cooldown: -0.16, duration: 0.08 }),
       step(10, '+15 Damage, +6 Beam Width', { damage: 15, area: 6 }),
     ],
-    lv5Passive: passive('caramel_beam_lv5', '+7% All Damage', { damageMult: 0.07 }),
-    lv10Passive: passive('caramel_beam_lv10', '+12% All Damage, -5% Cooldowns', {
-      damageMult: 0.12,
+    lv5Passive: passive('caramel_beam_lv5', '+11% Fizzy Damage', { fizzyDamage: 0.11 }),
+    lv10Passive: passive('caramel_beam_lv10', '+18% Fizzy Damage, -5% Cooldowns', {
+      fizzyDamage: 0.18,
       cooldownReduction: 0.05,
     }),
   },
@@ -2578,9 +2622,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+3.5% All Area, -1.2% Cooldowns', { damage: 1 }),
     ],
     lv5Passive: passive('sugar_glass_lens_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('sugar_glass_lens_lv10', '+14% All Area, -7% Cooldowns', {
+    lv10Passive: passive('sugar_glass_lens_lv10', '+14% All Area, -7% Cooldowns, +10% Frosty Damage', {
       areaMult: 0.14,
       cooldownReduction: 0.07,
+      frostyDamage: 0.1,
     }),
   },
 
@@ -2647,9 +2692,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       pickupRadiusMult: 0.15,
       xpGainMult: 0.1,
     }),
-    lv10Passive: passive('vanilla_censer_lv10', '+20% Pickup Radius, +1.5 HP/s Regen', {
+    lv10Passive: passive('vanilla_censer_lv10', '+20% Pickup Radius, +1.5 HP/s Regen, +12% Fruity Damage', {
       pickupRadiusMult: 0.2,
       hpRegen: 1.5,
+      fruityDamage: 0.12,
     }),
   },
 
@@ -2684,9 +2730,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+12 Damage, +2 Soda Jumps', { damage: 12, count: 2 }),
     ],
     lv5Passive: passive('fizzy_soda_arc_lv5', '-5% All Cooldowns', { cooldownReduction: 0.05 }),
-    lv10Passive: passive('fizzy_soda_arc_lv10', '-8% All Cooldowns, +10% All Area', {
+    lv10Passive: passive('fizzy_soda_arc_lv10', '-8% All Cooldowns, +10% All Area, +12% Fizzy Damage', {
       cooldownReduction: 0.08,
       areaMult: 0.1,
+      fizzyDamage: 0.12,
     }),
   },
 
@@ -2722,9 +2769,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Dispenser, +10 Damage', { count: 1, damage: 10 }),
     ],
     lv5Passive: passive('gelatin_dispenser_lv5', '+8% All Area', { areaMult: 0.08 }),
-    lv10Passive: passive('gelatin_dispenser_lv10', '+12% All Area, -6% Cooldowns', {
+    lv10Passive: passive('gelatin_dispenser_lv10', '+12% All Area, -6% Cooldowns, +12% Fruity Damage', {
       areaMult: 0.12,
       cooldownReduction: 0.06,
+      fruityDamage: 0.12,
     }),
   },
 
@@ -2763,9 +2811,10 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+1 Sprinkle Chakram, +13 Damage', { count: 1, damage: 13 }),
     ],
     lv5Passive: passive('sprinkle_chakram_lv5', '+6% Move Speed', { moveSpeedMult: 0.06 }),
-    lv10Passive: passive('sprinkle_chakram_lv10', '+10% Move Speed, +10% All Area', {
+    lv10Passive: passive('sprinkle_chakram_lv10', '+10% Move Speed, +10% All Area, +15% Fizzy Damage', {
       moveSpeedMult: 0.1,
       areaMult: 0.1,
+      fizzyDamage: 0.15,
     }),
   },
 
@@ -2831,9 +2880,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.1s Cooldown, +9 Damage', { cooldown: -0.1, damage: 9 }),
       step(10, '+12 Damage, +2 Bounces', { damage: 12, pierce: 2 }),
     ],
-    lv5Passive: passive('lychee_haymaker_wave_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('lychee_haymaker_wave_lv10', '+12% All Damage, +1 Pierce to All', {
-      damageMult: 0.12,
+    lv5Passive: passive('lychee_haymaker_wave_lv5', '+12% Fruity Damage', { fruityDamage: 0.12 }),
+    lv10Passive: passive('lychee_haymaker_wave_lv10', '+18% Fruity Damage, +1 Pierce to All', {
+      fruityDamage: 0.18,
       pierceBonus: 1,
     }),
   },
@@ -2900,9 +2949,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(10, '+14 Damage, +2 Shock Jumps', { damage: 14, count: 2 }),
     ],
     lv5Passive: passive('taro_seismic_line_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('taro_seismic_line_lv10', '+15% All Area, +10% All Damage', {
+    lv10Passive: passive('taro_seismic_line_lv10', '+15% All Area, +15% Fruity Damage', {
       areaMult: 0.15,
-      damageMult: 0.1,
+      fruityDamage: 0.15,
     }),
   },
 
@@ -2936,9 +2985,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       step(9, '-0.3s Cooldown, +7 Sizzle Damage', { cooldown: -0.3, damage: 7 }),
       step(10, '+11 Sizzle Damage, +16 Radius', { damage: 11, area: 16 }),
     ],
-    lv5Passive: passive('mango_salsa_ring_lv5', '+8% All Damage', { damageMult: 0.08 }),
-    lv10Passive: passive('mango_salsa_ring_lv10', '+14% All Damage, +10% All Area', {
-      damageMult: 0.14,
+    lv5Passive: passive('mango_salsa_ring_lv5', '+12% Fruity Damage', { fruityDamage: 0.12 }),
+    lv10Passive: passive('mango_salsa_ring_lv10', '+21% Fruity Damage, +10% All Area', {
+      fruityDamage: 0.21,
       areaMult: 0.1,
     }),
   },

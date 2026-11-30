@@ -1,6 +1,14 @@
 import { ABILITIES, getAbilityStatsAtLevel } from '../data/abilities';
+import {
+  ABILITY_FLAVORS,
+  bakeCakeStackIntoStats,
+  getFlavorMult,
+  getFusionFlavors,
+  getFusionSugarRatio,
+  getSugarRatio,
+} from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
-import { getEvolutionBranchDef } from '../data/synergies';
+import { SYNERGIES, getEvolutionBranchDef } from '../data/synergies';
 import type {
   AbilityId,
   AbilityStats,
@@ -336,7 +344,14 @@ export class AbilityRunner {
         if (slot.cooldownTimer <= 0) {
           if (slot.kind === 'ability') {
             const def = ABILITIES[slot.id as AbilityId];
-            const stats = getAbilityStatsAtLevel(def, slot.level);
+            // Cake Stack layers 1 & 3 + Overcharge baked into this cast's per-hit damage
+            const stats = bakeCakeStackIntoStats(
+              getAbilityStatsAtLevel(def, slot.level),
+              ctx.stats.sugar,
+              getSugarRatio(def),
+              getFlavorMult(ctx.stats.flavorPools, [ABILITY_FLAVORS[def.id]]),
+              slot.overcharge ?? 0
+            );
             const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
             slot.cooldownTimer = effectiveCd;
             this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
@@ -345,7 +360,14 @@ export class AbilityRunner {
           } else {
             const synId = slot.id as SynergyId;
             const branch = getEvolutionBranchDef(slot.branchId ?? synId);
-            const stats = branch.evolvedSpec.stats;
+            const [partA, partB] = SYNERGIES[synId].requires;
+            const stats = bakeCakeStackIntoStats(
+              branch.evolvedSpec.stats,
+              ctx.stats.sugar,
+              getFusionSugarRatio(ABILITIES[partA], ABILITIES[partB]),
+              getFlavorMult(ctx.stats.flavorPools, getFusionFlavors([partA, partB])),
+              slot.overcharge ?? 0
+            );
             const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
             slot.cooldownTimer = effectiveCd;
             this.castWithMirageBell(ctx, branch.id, true, branch.color, (aimAngle, runCtx) =>
@@ -1491,7 +1513,7 @@ export class AbilityRunner {
             maxLife: stats.duration,
             tickTimer: 0.12,
             tickInterval: 0.72,
-            healPerTick: Math.max(2, Math.round(2 + stats.damage * 0.12)),
+            healPerTick: Math.max(2, Math.round(2 + (stats.recipeDamage ?? stats.damage) * 0.12)),
           });
           ctx.spawnRingParticle(zx, zy, PALETTE.coralLight, zoneRadius * 0.85, 0.35);
         }
@@ -1522,7 +1544,7 @@ export class AbilityRunner {
             maxLife: stats.duration,
             tickTimer: 0.04,
             tickInterval: 0.45,
-            armorShredBonus: 0.25 + Math.min(0.1, (stats.damage - 14) * 0.0025),
+            armorShredBonus: 0.25 + Math.min(0.1, ((stats.recipeDamage ?? stats.damage) - 14) * 0.0025),
             armorShredDuration: 4.0,
           });
           ctx.spawnRingParticle(tx, ty, PALETTE.butter, area, 0.3);
@@ -2302,7 +2324,7 @@ export class AbilityRunner {
             tickInterval: 0.45,
             age: 0,
             maxLife: Math.min(5.0, Math.max(3.2, stats.duration * 0.5)),
-            healPerTick: Math.max(2, Math.round(stats.damage * 0.22)),
+            healPerTick: Math.max(2, Math.round((stats.recipeDamage ?? stats.damage) * 0.22)),
           });
         }
         return;
@@ -2663,7 +2685,7 @@ export class AbilityRunner {
           pulseInterval: 0.75,
           interceptProjectiles: false,
           drBonus: 0.08,
-          shieldAmount: Math.max(6, Math.round(stats.damage * 0.4)),
+          shieldAmount: Math.max(6, Math.round((stats.recipeDamage ?? stats.damage) * 0.4)),
           escortTargetPlayerId: escortTarget.id,
           orbitAngle: 0,
           count: Math.min(5, Math.max(3, count + 1)),
@@ -3906,7 +3928,7 @@ export class AbilityRunner {
             tickInterval: 0.4,
             age: 0,
             maxLife: 4.5,
-            healPerTick: Math.max(4, Math.round(stats.damage * 0.28)),
+            healPerTick: Math.max(4, Math.round((stats.recipeDamage ?? stats.damage) * 0.28)),
             armorShredBonus: isBossFork ? 0.22 : undefined,
           });
         }
@@ -4192,7 +4214,7 @@ export class AbilityRunner {
           pulseInterval: 0.65,
           interceptProjectiles: false,
           drBonus: isTeamFork ? 0.14 : 0.1,
-          shieldAmount: Math.max(10, Math.round(stats.damage * 0.5)),
+          shieldAmount: Math.max(10, Math.round((stats.recipeDamage ?? stats.damage) * 0.5)),
           escortTargetPlayerId: escortTarget.id,
           attackSpeedBoost: isTeamFork,
           orbitAngle: 0,

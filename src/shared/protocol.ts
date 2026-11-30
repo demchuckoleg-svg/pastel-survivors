@@ -1,3 +1,4 @@
+import { decodeBigU16, encodeBigU16 } from './bigNumber';
 import type {
   AbilityId,
   ArtifactId,
@@ -105,6 +106,8 @@ export const DamageNumberFlag = {
   CRIT: 1 << 0,
   SHATTERED: 1 << 1,
   SILENT: 1 << 2,
+  /** Cake Stack Double-Dip / Triple-Dip crit (crit tier ≥ 2). */
+  DOUBLE_DIP: 1 << 3,
   PLAYER_ID_SHIFT: 4,
   PLAYER_ID_MASK: 0xf0,
 } as const;
@@ -126,7 +129,7 @@ const U8_MAX = 255;
 // Byte sizes for fixed-width records
 export const SNAPSHOT_HEADER_BYTES = 26;
 export const SNAPSHOT_BOSS_BYTES = 16;
-export const SNAPSHOT_PLAYER_BYTES = 12;
+export const SNAPSHOT_PLAYER_BYTES = 15;
 export const SNAPSHOT_ENEMY_BYTES = 8;
 export const SNAPSHOT_PICKUP_BYTES = 7;
 export const PERSONAL_XP_PACKET_BYTES = 7;
@@ -524,6 +527,10 @@ export interface WirePlayerState {
   classId: HeroId;
   /** `0..100` revive progress percentage. */
   revivePct: number;
+  /** Cake Stack: total flat Sugar (`0..65535`). */
+  sugar: number;
+  /** Cake Stack: Sweet Streak bonus percentage (`0..60`). */
+  streakPct: number;
 }
 
 export interface WireEnemyState {
@@ -626,8 +633,11 @@ export type BinaryCombatEvent =
       playerId?: number;
       x: number;
       y: number;
+      /** Exact up to 4095; larger values are sent as a 12-bit mantissa × 10^exp (see `bigNumber.ts`). */
       amount: number;
       isCrit: boolean;
+      /** Cake Stack Double-Dip / Triple-Dip crit tier (≥ 2). */
+      doubleDip?: boolean;
       shattered: boolean;
       silent: boolean;
     }
@@ -1044,7 +1054,7 @@ export function encodeSnapshot(
     offset += 2;
   }
 
-  // Players (12 bytes each)
+  // Players (15 bytes each)
   for (let i = 0; i < playerCount; i++) {
     const p = snapshot.players[i];
     view.setUint8(offset, clampU8(p.id));
@@ -1064,6 +1074,10 @@ export function encodeSnapshot(
     view.setUint8(offset, encodeClassId(p.classId));
     offset += 1;
     view.setUint8(offset, clampPct(p.revivePct));
+    offset += 1;
+    view.setUint16(offset, clampU16(p.sugar), true);
+    offset += 2;
+    view.setUint8(offset, clampU8(p.streakPct));
     offset += 1;
   }
 
@@ -1243,6 +1257,10 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
     offset += 1;
     const revivePct = view.getUint8(offset);
     offset += 1;
+    const sugar = view.getUint16(offset, true);
+    offset += 2;
+    const streakPct = view.getUint8(offset);
+    offset += 1;
 
     players[i] = {
       id,
@@ -1254,6 +1272,8 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
       stateFlags,
       classId,
       revivePct,
+      sugar,
+      streakPct,
     };
   }
 
@@ -1436,10 +1456,11 @@ export function encodeBinaryEvents(
         offset += 2;
         view.setInt16(offset, clampI16(ev.y), true);
         offset += 2;
-        view.setUint16(offset, clampU16(ev.amount), true);
+        view.setUint16(offset, encodeBigU16(ev.amount), true);
         offset += 2;
         let flags = 0;
         if (ev.isCrit) flags |= DamageNumberFlag.CRIT;
+        if (ev.doubleDip) flags |= DamageNumberFlag.DOUBLE_DIP;
         if (ev.shattered) flags |= DamageNumberFlag.SHATTERED;
         if (ev.silent) flags |= DamageNumberFlag.SILENT;
         if (ev.playerId) {
@@ -1667,7 +1688,7 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
         offset += 2;
         const y = view.getInt16(offset, true);
         offset += 2;
-        const amount = view.getUint16(offset, true);
+        const amount = decodeBigU16(view.getUint16(offset, true));
         offset += 2;
         const flags = view.getUint8(offset);
         offset += 1;
@@ -1680,6 +1701,7 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
           y,
           amount,
           isCrit: (flags & DamageNumberFlag.CRIT) !== 0,
+          doubleDip: (flags & DamageNumberFlag.DOUBLE_DIP) !== 0,
           shattered: (flags & DamageNumberFlag.SHATTERED) !== 0,
           silent: (flags & DamageNumberFlag.SILENT) !== 0,
         });

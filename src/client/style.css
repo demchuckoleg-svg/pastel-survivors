@@ -331,6 +331,27 @@ canvas.pixel-art {
   color: var(--text-muted);
 }
 
+/* Cake Stack Sweet Streak momentum pill */
+.hud-streak-pill {
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--butter);
+  border: 1.5px solid var(--outline);
+  padding: 1px 7px;
+  color: var(--outline);
+}
+
+.hud-streak-pill.is-maxed {
+  background: var(--coral);
+  animation: hud-streak-pulse 0.6s steps(2) infinite;
+}
+
+@keyframes hud-streak-pulse {
+  50% {
+    background: var(--butter);
+  }
+}
+
 /* Right Action Buttons */
 .hud-right-col {
   display: flex;
@@ -1247,6 +1268,73 @@ canvas.pixel-art {
 
 .passive-tag.mastery {
   background: var(--peach);
+}
+
+/* Cake Stack Damage Breakdown (pause / build menu) */
+.cake-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cake-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  background: var(--cream);
+  border: 1.5px solid var(--outline);
+  padding: 4px 7px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cake-row-label {
+  color: var(--text-muted);
+}
+
+.cake-row-value {
+  text-align: right;
+  font-weight: 900;
+  color: var(--outline);
+}
+
+.cake-row-hint {
+  grid-column: 1 / -1;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.cake-row-flavors {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.cake-flavor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.cake-flavor-chip {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border: 1.5px solid var(--outline);
+  color: var(--outline);
+  white-space: nowrap;
+}
+
+.cake-flavor-chip.empty {
+  opacity: 0.45;
+}
+
+@media (max-width: 640px) {
+  .cake-row-hint {
+    display: none;
+  }
 }
 
 /* Synergy Reference Panel */

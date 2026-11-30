@@ -49,6 +49,10 @@ export interface InterpolatedPlayer {
   stateFlags: number;
   classId: HeroId;
   revivePct: number;
+  /** Cake Stack: authoritative total Sugar. */
+  sugar: number;
+  /** Cake Stack: Sweet Streak bonus percentage (`0..60`). */
+  streakPct: number;
   walkTime: number;
   isMoving: boolean;
   name: string;
@@ -611,6 +615,8 @@ export class NetClient {
         stateFlags: cp.stateFlags,
         classId: cp.classId,
         revivePct: cp.revivePct,
+        sugar: cp.sugar,
+        streakPct: cp.streakPct,
         walkTime,
         isMoving,
         name: lobbyInfo?.name ?? `P${cp.id}`,

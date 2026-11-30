@@ -1,0 +1,217 @@
+/**
+ * Headless Solo balance harness (Cake Stack damage scaling vs. enemy / boss HP curves).
+ *
+ * Drives the real `GameSimulation` with a simple kiting + gem-collecting bot, auto-picks
+ * upgrades (fusion-pair aware), and prints per-hero progression, damage and boss timings.
+ *
+ * Usage:
+ *   npm run sim:balance                                  # all 5 heroes, 40 min, god mode
+ *   npm run sim:balance -- --heroes mage,ranger --minutes 30 --mode mortal --seed 7
+ *
+ * `god` mode refills HP every tick to measure the damage/progression curve in isolation;
+ * `mortal` mode reports when the (dumb) bot dies. Bot skill is far below a human player,
+ * so read absolute numbers as a floor and compare runs before/after a balance change.
+ */
+import { formatBig, formatMult } from '../shared/bigNumber';
+import { getSweetStreakBonus } from '../shared/data/cakeStack';
+import { SYNERGIES } from '../shared/data/synergies';
+import type { HeroId } from '../shared/data/types';
+import type { SimEvent } from '../shared/sim/events';
+import { GameSimulation } from '../shared/sim/simulation';
+import type { LevelUpChoice, PlayerInput } from '../shared/sim/types';
+
+interface Options {
+  heroes: HeroId[];
+  minutes: number;
+  mode: 'god' | 'mortal';
+  seed: number;
+  reportEveryMin: number;
+}
+
+function parseArgs(argv: readonly string[]): Options {
+  const opts: Options = {
+    heroes: ['mage', 'ranger', 'knight', 'alchemist', 'mochi_brawler'],
+    minutes: 40,
+    mode: 'god',
+    seed: 1234,
+    reportEveryMin: 5,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const key = argv[i];
+    const val = argv[i + 1];
+    if (key === '--heroes' && val) opts.heroes = val.split(',') as HeroId[];
+    else if (key === '--minutes' && val) opts.minutes = Number(val);
+    else if (key === '--mode' && (val === 'god' || val === 'mortal')) opts.mode = val;
+    else if (key === '--seed' && val) opts.seed = Number(val);
+    else if (key === '--every' && val) opts.reportEveryMin = Number(val);
+  }
+  return opts;
+}
+
+const PARTNER = new Map<string, string>();
+for (const syn of Object.values(SYNERGIES)) {
+  PARTNER.set(syn.requires[0], syn.requires[1]);
+  PARTNER.set(syn.requires[1], syn.requires[0]);
+}
+
+function runHero(hero: HeroId, opts: Options): string[] {
+  const sim = new GameSimulation(opts.seed);
+  sim.startRun([{ id: 'p1', heroId: hero }], {
+    seed: opts.seed,
+    mode: 'solo',
+    asyncLevelUps: true,
+  });
+  const p = sim.getPlayer('p1')!;
+  const owns = (id: string): boolean => p.activeSlots.some((s) => s.id === id);
+
+  const score = (c: LevelUpChoice): number => {
+    if (c.kind === 'synergy') return 1000 - (c.branchKey === 'A' ? 0 : 1);
+    if (c.kind === 'artifact') return 900;
+    if (c.kind === 'overcharge') return 150 + (c.synergyId ? 20 : 0);
+    if (c.kind === 'mastery') return 1;
+    const partner = c.abilityId ? PARTNER.get(c.abilityId) : undefined;
+    const pairOwned = partner !== undefined && owns(partner);
+    if (!c.isNew) return (pairOwned ? 500 : 300) + (c.nextLevel ?? 0);
+    return pairOwned ? 400 : 200;
+  };
+
+  const dt = 1 / 20;
+  const totalSec = opts.minutes * 60;
+  const log: string[] = [];
+  const bossSeen = new Map<number, { t: number; id: string; hp: number }>();
+  let t = 0;
+  let orbit = 0;
+  let fusions = 0;
+  let windowHits = 0;
+  let windowDamage = 0;
+  let windowMaxHit = 0;
+  let windowKills = 0;
+  let lastKills = 0;
+  let nextReportSec = opts.reportEveryMin * 60;
+
+  const input: PlayerInput = { moveX: 0, moveY: 0, aimMode: 'auto' };
+  const inputs = new Map<string, PlayerInput>([['p1', input]]);
+
+  while (t < totalSec) {
+    const pay = sim.getPersonalUpgradePayload('p1');
+    if (pay && pay.choices.length > 0) {
+      let best = 0;
+      for (let i = 1; i < pay.choices.length; i++) {
+        if (score(pay.choices[i]) > score(pay.choices[best])) best = i;
+      }
+      sim.pickUpgrade('p1', best as 0 | 1 | 2);
+    }
+
+    // Kite away from nearby enemies; collect gems when it's calm; slow orbit otherwise.
+    let ax = 0;
+    let ay = 0;
+    let threats = 0;
+    for (const e of sim.enemies) {
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 260 * 260 && d2 > 1) {
+        ax += dx / d2;
+        ay += dy / d2;
+        threats++;
+      }
+    }
+    orbit += dt * 0.4;
+    let mx = Math.cos(orbit) * 0.5;
+    let my = Math.sin(orbit) * 0.5;
+    if (threats > 0) {
+      const len = Math.hypot(ax, ay) || 1;
+      mx += (ax / len) * 0.8;
+      my += (ay / len) * 0.8;
+    }
+    if (threats < 4) {
+      let best = Infinity;
+      let gx = 0;
+      let gy = 0;
+      for (const g of sim.pickups) {
+        const d2 = (g.x - p.x) ** 2 + (g.y - p.y) ** 2;
+        if (d2 < best) {
+          best = d2;
+          gx = g.x - p.x;
+          gy = g.y - p.y;
+        }
+      }
+      if (best < 600 * 600) {
+        const len = Math.hypot(gx, gy) || 1;
+        mx += (gx / len) * 0.9;
+        my += (gy / len) * 0.9;
+      }
+    }
+    const mlen = Math.hypot(mx, my) || 1;
+    input.moveX = mx / Math.max(1, mlen);
+    input.moveY = my / Math.max(1, mlen);
+
+    const events: SimEvent[] = sim.step(dt, inputs);
+    t += dt;
+
+    for (const ev of events) {
+      if (ev.type === 'DamageDealt' && ev.playerId === 'p1') {
+        windowHits++;
+        windowDamage += ev.amount;
+        if (ev.amount > windowMaxHit) windowMaxHit = ev.amount;
+      }
+    }
+
+    if (opts.mode === 'god') {
+      p.hp = p.maxHp;
+      p.invulnTimer = Math.max(p.invulnTimer, 1);
+    } else if (p.downed || !p.alive || sim.getState() === 'gameover') {
+      log.push(`  DIED at ${(t / 60).toFixed(2)}m (Lv ${p.level})`);
+      break;
+    }
+
+    for (const e of sim.enemies) {
+      if (e.isBoss && !bossSeen.has(e.id)) {
+        bossSeen.set(e.id, { t, id: e.bossId ?? '?', hp: e.maxHp });
+        log.push(`  boss ${e.bossId} spawned ${(t / 60).toFixed(2)}m  HP ${formatBig(e.maxHp)}`);
+      }
+    }
+    for (const [id, info] of bossSeen) {
+      if (info.t >= 0 && !sim.enemies.some((e) => e.id === id)) {
+        log.push(`  boss ${info.id} killed in ${(t - info.t).toFixed(0)}s`);
+        bossSeen.set(id, { ...info, t: -1 });
+      }
+    }
+
+    if (p.ownedSynergies.size !== fusions) {
+      fusions = p.ownedSynergies.size;
+      log.push(`  FUSION ${fusions} at ${(t / 60).toFixed(2)}m (Lv ${p.level})`);
+    }
+
+    if (t >= nextReportSec) {
+      nextReportSec += opts.reportEveryMin * 60;
+      const kills = sim.getKills();
+      windowKills = kills - lastKills;
+      lastKills = kills;
+      const st = p.computedStats;
+      const avgHit = windowHits > 0 ? windowDamage / windowHits : 0;
+      const dps = windowDamage / (opts.reportEveryMin * 60);
+      log.push(
+        `${String(Math.round(t / 60)).padStart(3)}m Lv${String(p.level).padStart(3)}` +
+          ` kills/min ${String(Math.round(windowKills / opts.reportEveryMin)).padStart(4)}` +
+          ` alive ${String(sim.enemies.length).padStart(3)}` +
+          ` | DPS ${formatBig(dps).padStart(6)} avgHit ${formatBig(avgHit).padStart(6)} maxHit ${formatBig(windowMaxHit).padStart(6)}` +
+          ` | Sugar ${Math.round(st.sugar)} Sweet ${formatMult(st.sweetnessMult)} Tiers ${formatMult(st.cakeTierMult)}` +
+          ` Streak ${formatMult(1 + getSweetStreakBonus(p.sweetStreakKills))} Crit ${Math.round(st.critChance * 100)}%`
+      );
+      windowHits = 0;
+      windowDamage = 0;
+      windowMaxHit = 0;
+    }
+  }
+  return log;
+}
+
+const opts = parseArgs(process.argv.slice(2));
+console.log(
+  `Pastel Survivors balance harness — ${opts.minutes} min, ${opts.mode} mode, seed ${opts.seed}`
+);
+for (const hero of opts.heroes) {
+  console.log(`\n== ${hero}`);
+  for (const line of runHero(hero, opts)) console.log(line);
+}

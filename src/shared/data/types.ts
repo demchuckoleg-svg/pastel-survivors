@@ -232,7 +232,21 @@ export type GlobalStatKey =
   | 'contactResist'
   | 'knockbackMult'
   | 'projectileBonus'
-  | 'pierceBonus';
+  | 'pierceBonus'
+  // Cake Stack damage layers (see `src/shared/data/cakeStack.ts`)
+  | 'sugarFlat'
+  | 'toastyDamage'
+  | 'frostyDamage'
+  | 'fizzyDamage'
+  | 'fruityDamage'
+  | 'chewyDamage';
+
+/**
+ * Cake Stack Flavor tags. Every ability carries one primary flavor; fusions inherit
+ * the flavors of both component abilities. Each flavor has its own additive "Flavor %"
+ * pool that multiplies with generic Sweetness %.
+ */
+export type FlavorTag = 'toasty' | 'frosty' | 'fizzy' | 'fruity' | 'chewy';
 
 export interface GlobalPassive {
   id: string;
@@ -328,6 +342,11 @@ export interface AbilityStats {
   speed: number;
   /** Optional knockback impulse in pixels/second. */
   knockback?: number;
+  /**
+   * Cake Stack: original recipe damage before Sugar / Flavor / Overcharge were baked into
+   * `damage`. Heals, shields and shred strength derive from this so they don't explode.
+   */
+  recipeDamage?: number;
 }
 
 export interface AbilityLevelStep {

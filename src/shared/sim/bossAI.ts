@@ -1,4 +1,4 @@
-import { BOSS_ORDER, BOSSES } from '../data/enemies';
+import { BOSS_ORDER, BOSSES, enemyHpMultiplier, expectedPartyLevel } from '../data/enemies';
 import { PALETTE } from '../data/palette';
 import type { BossAttackSpec, BossDef, BossId, EnemySpriteId } from '../data/types';
 import type {
@@ -130,22 +130,33 @@ export function getBossCycle(encounterIndex: number): number {
   return Math.floor(Math.max(0, Math.floor(encounterIndex)) / BOSS_ORDER.length);
 }
 
+/** Boss HP relative to the regular-enemy HP curve (bosses are sized in "enemy HP units"). */
+export const BOSS_HP_CURVE_SCALE = 3.0;
+/** Clamp on how much the party's level (vs expected) can shrink or grow boss HP. */
+export const BOSS_LEVEL_FACTOR_MIN = 0.6;
+export const BOSS_LEVEL_FACTOR_MAX = 1.4;
+
 /**
- * Scales Boss HP with a smooth time curve (ramping past 10m)
- * plus a +25% bonus per full 5-boss cycle.
+ * Scales Boss HP on the same curve as regular enemies, sized by the party's average
+ * level relative to `expectedPartyLevel` (Vampire-Survivors-style "HP follows your level",
+ * clamped to 0.6x–1.4x) plus a +25% bonus per full 5-boss cycle.
  */
 export function getBossScaledHp(
   bossDef: BossDef,
   elapsedMinutes: number,
-  encounterIndex: number
+  encounterIndex: number,
+  avgPartyLevel?: number
 ): number {
   const cycle = getBossCycle(encounterIndex);
   const m = Math.max(0, elapsedMinutes);
-  let timeMult = 1 + 0.22 * m + 0.025 * m * m;
-  if (m > 10) {
-    timeMult *= Math.pow(1.03, m - 10);
-  }
-  const baseScaled = bossDef.baseHp * timeMult;
+  const levelFactor =
+    avgPartyLevel !== undefined && avgPartyLevel > 0
+      ? Math.min(
+          BOSS_LEVEL_FACTOR_MAX,
+          Math.max(BOSS_LEVEL_FACTOR_MIN, avgPartyLevel / Math.max(1, expectedPartyLevel(m)))
+        )
+      : 1;
+  const baseScaled = bossDef.baseHp * enemyHpMultiplier(m) * BOSS_HP_CURVE_SCALE * levelFactor;
   return Math.round(baseScaled * (1 + cycle * 0.25));
 }
 
