@@ -1621,12 +1621,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   tapioca_stomp: {
     id: 'tapioca_stomp',
     classId: 'mochi_brawler',
-    name: 'Tapioca Stomp',
+    name: 'Mochi Wrecking Ball',
     iconId: 'tapioca_stomp',
     color: PALETTE.lavenderDark,
-    behavior: 'nova',
+    behavior: 'rolling_boulder',
     description:
-      'Slams the ground to unleash a bruising shockwave that stuns nearby mobs in melee range.',
+      'Launches a heavy elastic mochi ball that slams forward, rebounds back to the Brawler, and crushes foes twice.',
     baseStats: {
       damage: 26,
       cooldown: 2.35,
@@ -1736,12 +1736,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   matcha_palm: {
     id: 'matcha_palm',
     classId: 'mochi_brawler',
-    name: 'Matcha Palm',
+    name: 'Pressure-Point Mark',
     iconId: 'matcha_palm',
     color: PALETTE.mint,
-    behavior: 'beam',
+    behavior: 'detonation_mark',
     description:
-      'Releases a concentrated mid-range matcha shockwave palm blast through lines of enemies.',
+      'Strikes nearby foes with a delayed matcha chi-mark that pops 1.2s later for heavy bleed and a Berry Heal Orb.',
     baseStats: {
       damage: 27,
       cooldown: 1.55,
@@ -1846,12 +1846,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   syrup_counter: {
     id: 'syrup_counter',
     classId: 'mochi_brawler',
-    name: 'Syrup Dojo Ring',
+    name: 'Mochi Guard Counter',
     iconId: 'syrup_counter',
     color: PALETTE.peach,
-    behavior: 'zone',
+    behavior: 'counter_stance',
     description:
-      'Spills a sticky sweet fighting ring around the Brawler that slows enemies and chips them in melee.',
+      'Enters a glowing elastic guard; taking damage or expiring unleashes a massive vampiric counter-haymaker.',
     baseStats: {
       damage: 14,
       cooldown: 3.1,
@@ -1889,13 +1889,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   boba_volley: {
     id: 'boba_volley',
     classId: 'mage',
-    name: 'Boba Volley',
+    name: 'Mirage Macaron',
     iconId: 'boba_volley',
     projectileSprite: 'arcane',
     color: PALETTE.lavenderDark,
-    behavior: 'projectile',
+    behavior: 'tripwire_trap',
     description:
-      'Launches bursts of chewy tapioca boba pearls that pop in sweet splash bursts on impact.',
+      'Spawns a pastel decoy macaron that taunts nearby mobs before shattering into an explosive boba nova.',
     baseStats: {
       damage: 16,
       cooldown: 1.25,
@@ -1955,13 +1955,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   marshmallow_turret: {
     id: 'marshmallow_turret',
     classId: 'mage',
-    name: 'Marshmallow Dispenser',
+    name: 'Sugar-Glass Prism',
     iconId: 'marshmallow_turret',
     projectileSprite: 'fireball',
     color: PALETTE.cream,
-    behavior: 'turret',
+    behavior: 'prism_relay',
     description:
-      'Deploys a fluffy pastel marshmallow turret that lobs toasted puff-shots at nearby crowds.',
+      'Deploys refractive crystal prisms that automatically fire slicing pastel laser links between each other.',
     baseStats: {
       damage: 14,
       cooldown: 6.5,
@@ -1993,12 +1993,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   cotton_candy_mist: {
     id: 'cotton_candy_mist',
     classId: 'mage',
-    name: 'Cotton Candy Cloud',
+    name: 'Pop-Rock Hex',
     iconId: 'cotton_candy_mist',
     color: PALETTE.rose,
-    behavior: 'zone',
+    behavior: 'detonation_mark',
     description:
-      'Spins a lingering spun-sugar cloud that slows crowds and deals steady sugary damage over time.',
+      'Stamps crackling delayed-detonation sugar marks onto clusters that explode after 1.6s or instantly on kill.',
     baseStats: {
       damage: 11,
       cooldown: 3.4,
@@ -2030,13 +2030,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   licorice_whip: {
     id: 'licorice_whip',
     classId: 'mage',
-    name: 'Licorice Snap',
+    name: 'Taffy Singularity Link',
     iconId: 'licorice_whip',
     projectileSprite: 'shadow',
     color: PALETTE.lavender,
-    behavior: 'ricochet',
+    behavior: 'tether_link',
     description:
-      'Snaps a springy licorice ribbon that ricochets briskly between nearby sweet-tooth foes.',
+      'Tethers nearby enemies together with elastic taffy beams, pulling them inward and sharing damage taken.',
     baseStats: {
       damage: 19,
       cooldown: 1.45,
@@ -2102,12 +2102,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   frosting_nova: {
     id: 'frosting_nova',
     classId: 'ranger',
-    name: 'Frosting Nova',
+    name: 'Target-Lock Flare',
     iconId: 'frosting_nova',
     color: PALETTE.rose,
-    behavior: 'nova',
+    behavior: 'detonation_mark',
     description:
-      'Bursts a whipped pastel frosting ring that damages, slows, and pushes back approaching crowds.',
+      'Paints the highest-HP enemy with a laser reticle; after 1.2s a high-crit orbital sugar-strike drops on it.',
     baseStats: {
       damage: 21,
       cooldown: 2.55,
@@ -2167,13 +2167,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   jawbreaker_sling: {
     id: 'jawbreaker_sling',
     classId: 'ranger',
-    name: 'Jawbreaker Sling',
+    name: 'Pinball Jawbreaker',
     iconId: 'jawbreaker_sling',
     projectileSprite: 'bullet',
     color: PALETTE.coral,
-    behavior: 'boomerang',
+    behavior: 'rolling_boulder',
     description:
-      'Slings heavy striped jawbreakers that punch straight through lines and boomerang back.',
+      'Launches a heavy high-speed candy sphere that rebounds off viewport edges and foes, gaining +15% damage per bounce.',
     baseStats: {
       damage: 24,
       cooldown: 1.65,
@@ -2205,12 +2205,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   pop_rocks_mine: {
     id: 'pop_rocks_mine',
     classId: 'ranger',
-    name: 'Pop-Rocks Mine',
+    name: 'Peppermint Tripwire',
     iconId: 'pop_rocks_mine',
     color: PALETTE.peach,
-    behavior: 'zone',
+    behavior: 'tripwire_trap',
     description:
-      'Drops crackling pop-rocks candy patches that fizz and burst rapidly under stepping foes.',
+      'Fires two candy-cane stakes linked by a taut laser wire; any foe crossing snaps it for high burst damage.',
     baseStats: {
       damage: 16,
       cooldown: 2.8,
@@ -2242,12 +2242,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   taffy_tether: {
     id: 'taffy_tether',
     classId: 'ranger',
-    name: 'Taffy Snare Bolt',
+    name: 'Bola Snare',
     iconId: 'taffy_tether',
     color: PALETTE.mint,
-    behavior: 'chain',
+    behavior: 'tether_link',
     description:
-      'Fires a stretchy mint-taffy line that snaps across nearby enemies, dealing burst damage and slowing them.',
+      'Hurls a spinning double-weighted taffy bola that roots a target and yanks nearby mobs into the knot.',
     baseStats: {
       damage: 20,
       cooldown: 1.7,
@@ -2341,12 +2341,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   waffle_bulwark: {
     id: 'waffle_bulwark',
     classId: 'knight',
-    name: 'Waffle Bulwark',
+    name: 'Nougat Barricade',
     iconId: 'waffle_bulwark',
     color: PALETTE.peachDark,
-    behavior: 'zone',
+    behavior: 'tripwire_trap',
     description:
-      'Plants a crisp toasted waffle zone that gently restores ally HP inside while crisping nearby enemies.',
+      'Slams down a physical curved candy-wall shield ahead of the Knight that blocks and bounces enemies back.',
     baseStats: {
       damage: 12,
       cooldown: 4.5,
@@ -2378,13 +2378,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   caramel_lance_volley: {
     id: 'caramel_lance_volley',
     classId: 'knight',
-    name: 'Caramel Javelins',
+    name: 'Rolling Jawbreaker',
     iconId: 'caramel_lance_volley',
     projectileSprite: 'spear',
     color: PALETTE.butterDark,
-    behavior: 'homing',
+    behavior: 'rolling_boulder',
     description:
-      'Launches seeking sugar-glazed javelins that curve into distant threats with firm knockback.',
+      'Bowls a gigantic caramel-coated boulder forward that crushes mobs, knocking them aside and growing per hit.',
     baseStats: {
       damage: 18,
       cooldown: 1.55,
@@ -2444,13 +2444,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   gingerbread_sentry: {
     id: 'gingerbread_sentry',
     classId: 'knight',
-    name: 'Gingerbread Sentry',
+    name: 'Waffle Rally Banner',
     iconId: 'gingerbread_sentry',
     projectileSprite: 'hammer',
     color: PALETTE.peachDark,
-    behavior: 'turret',
+    behavior: 'rally_banner',
     description:
-      'Deploys a sturdy frosted gingerbread sentry that tosses crunchy cookie discs at encroaching mobs.',
+      'Plants a royal pastry banner that intercepts enemy projectiles and grants nearby allies +15% damage reduction.',
     baseStats: {
       damage: 16,
       cooldown: 6.8,
@@ -2482,12 +2482,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   choco_bell_chime: {
     id: 'choco_bell_chime',
     classId: 'knight',
-    name: 'Choco-Bell Chime',
+    name: 'Riposte Parry',
     iconId: 'choco_bell_chime',
     color: PALETTE.butter,
-    behavior: 'chain',
+    behavior: 'counter_stance',
     description:
-      'Rings a cocoa-bronze bell whose golden chime arcs between nearby foes, rattling and taunting them.',
+      'Arms a golden wafer parry-stance; absorbing any hit or expiring triggers a 360° golden counter-slash with stun.',
     baseStats: {
       damage: 19,
       cooldown: 1.9,
@@ -2522,12 +2522,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   caramel_beam: {
     id: 'caramel_beam',
     classId: 'alchemist',
-    name: 'Caramel Beam',
+    name: 'Catalyst Pop',
     iconId: 'caramel_beam',
     color: PALETTE.peachDark,
-    behavior: 'beam',
+    behavior: 'detonation_mark',
     description:
-      'Projects a golden-caramel sugar ray that toasts enemies in a crisp line across the viewport.',
+      'Marks enemies with volatile glaze that detonates active slow, acid, and poison debuffs for burst AoE damage.',
     baseStats: {
       damage: 26,
       cooldown: 2.15,
@@ -2587,13 +2587,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   honeycomb_drones: {
     id: 'honeycomb_drones',
     classId: 'alchemist',
-    name: 'Honeycomb Seekers',
+    name: 'Honeybee Escort',
     iconId: 'honeycomb_drones',
     projectileSprite: 'vial',
     color: PALETTE.butter,
-    behavior: 'homing',
+    behavior: 'rally_banner',
     description:
-      'Releases buzzing golden honey-drops that home into foes and splash gentle nectar healing nearby.',
+      'Summons golden pastel bees that orbit the lowest-HP ally, intercepting close mobs and pulsing protective shields.',
     baseStats: {
       damage: 14,
       cooldown: 1.5,
@@ -2656,12 +2656,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   fizzy_soda_arc: {
     id: 'fizzy_soda_arc',
     classId: 'alchemist',
-    name: 'Fizzy Soda Arc',
+    name: 'Fizzy Chain-Flask',
     iconId: 'fizzy_soda_arc',
     color: PALETTE.mint,
-    behavior: 'chain',
+    behavior: 'rolling_boulder',
     description:
-      'Zaps nearby mobs with sparkling citrus-soda arcs that jump rapidly and fizzle enemy defenses.',
+      'Throws a pressurized soda flask that splits into 3 bouncing mini-vials on impact, each popping in a fresh burst.',
     baseStats: {
       damage: 16,
       cooldown: 1.65,
@@ -2693,13 +2693,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   gelatin_dispenser: {
     id: 'gelatin_dispenser',
     classId: 'alchemist',
-    name: 'Gelatin Dispenser',
+    name: 'Alchemical Syphon',
     iconId: 'gelatin_dispenser',
     projectileSprite: 'vial',
     color: PALETTE.mintLight,
-    behavior: 'turret',
+    behavior: 'tether_link',
     description:
-      'Deploys a bouncy pastel jelly dispenser that lobs sticky fruit-gelatin blobs to slow packs.',
+      'Links the Alchemist to the nearest elite or boss, draining enemy HP to continuously pulse-heal nearby teammates.',
     baseStats: {
       damage: 13,
       cooldown: 6.4,
@@ -2803,13 +2803,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   lychee_haymaker_wave: {
     id: 'lychee_haymaker_wave',
     classId: 'mochi_brawler',
-    name: 'Lychee Bounce Orb',
+    name: 'Phantom Afterimage',
     iconId: 'lychee_haymaker_wave',
     projectileSprite: 'arcane',
     color: PALETTE.rose,
-    behavior: 'ricochet',
+    behavior: 'prism_relay',
     description:
-      'Punches a bouncy lychee jelly sphere that ricochets sharply between brawling enemies.',
+      'Leaves a glowing mochi afterimage behind the Brawler that mimics the next melee punch 0.4s later for double combos.',
     baseStats: {
       damage: 20,
       cooldown: 1.4,
@@ -2872,12 +2872,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   taro_seismic_line: {
     id: 'taro_seismic_line',
     classId: 'mochi_brawler',
-    name: 'Taro Shock-Snap',
+    name: 'Taro Leech Bats',
     iconId: 'taro_seismic_line',
     color: PALETTE.lavender,
-    behavior: 'chain',
+    behavior: 'rally_banner',
     description:
-      'Cracks the floor with a sweet taro-cream shockwave that chains briskly between brawling packs.',
+      'Unleashes a swirling swarm of pastel taro-berry bats that bite nearby enemies and fly back as healing orbs.',
     baseStats: {
       damage: 21,
       cooldown: 1.75,
@@ -2909,12 +2909,12 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   mango_salsa_ring: {
     id: 'mango_salsa_ring',
     classId: 'mochi_brawler',
-    name: 'Mango Chili Ring',
+    name: 'Blood-Berry Tether',
     iconId: 'mango_salsa_ring',
     color: PALETTE.coral,
-    behavior: 'zone',
+    behavior: 'tether_link',
     description:
-      'Drops a zesty mango-chili sparring ring that sizzles enemies inside and keeps mobs slowed.',
+      'Latches a crimson berry-jam tether onto the nearest Boss or Elite, draining HP and spawning Berry Heal Orbs.',
     baseStats: {
       damage: 14,
       cooldown: 3.6,

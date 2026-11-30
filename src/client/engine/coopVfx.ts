@@ -954,6 +954,156 @@ export class CoopVfxSystem {
         });
         break;
       }
+
+      case 'prism_relay': {
+        const px = originX + Math.cos(aimAngle) * 76;
+        const py = originY + Math.sin(aimAngle) * 76;
+        this.strikes.push({
+          ownerSlotId,
+          visualKind: 'earth_spike',
+          x: px,
+          y: py,
+          radius: 34,
+          color,
+          delay: 0.35,
+          elapsed: 0,
+          lingerTime: 0.4,
+          areaScale: 1,
+        });
+        const nearest = this.findNearestEnemies(px, py, enemies, 1, 360)[0];
+        if (nearest) {
+          this.chains.push({
+            ownerSlotId,
+            points: [
+              { x: px, y: py },
+              { x: nearest.x, y: nearest.y },
+            ],
+            color,
+            age: 0,
+            maxLife: 0.3,
+            lineWidth: 3.4,
+          });
+        }
+        break;
+      }
+
+      case 'detonation_mark': {
+        const target = this.findNearestEnemies(originX, originY, enemies, 1, 440)[0];
+        const mx = target ? target.x : originX + Math.cos(aimAngle) * 140;
+        const my = target ? target.y : originY + Math.sin(aimAngle) * 140;
+        this.strikes.push({
+          ownerSlotId,
+          visualKind: 'meteor',
+          x: mx,
+          y: my,
+          radius: Math.max(54, Math.min(115, stats?.area ?? 68)),
+          color,
+          delay: 1.15,
+          elapsed: 0,
+          lingerTime: 0.28,
+          areaScale: 1,
+        });
+        break;
+      }
+
+      case 'tether_link': {
+        const nearest = this.findNearestEnemies(originX, originY, enemies, 1, 420)[0];
+        if (nearest) {
+          this.chains.push({
+            ownerSlotId,
+            points: [
+              { x: originX, y: originY },
+              { x: nearest.x, y: nearest.y },
+            ],
+            color,
+            age: 0,
+            maxLife: 0.55,
+            lineWidth: 3.8,
+          });
+          this.novas.push({
+            ownerSlotId,
+            x: nearest.x,
+            y: nearest.y,
+            maxRadius: 46,
+            color,
+            ringColor: PALETTE.cream,
+            age: 0,
+            maxLife: 0.35,
+            followOwner: false,
+          });
+        }
+        break;
+      }
+
+      case 'tripwire_trap': {
+        const perp = aimAngle + Math.PI / 2;
+        const cx = originX + Math.cos(aimAngle) * 86;
+        const cy = originY + Math.sin(aimAngle) * 86;
+        const halfSpan = Math.max(52, Math.min(90, stats?.area ?? 62));
+        this.chains.push({
+          ownerSlotId,
+          points: [
+            { x: cx - Math.cos(perp) * halfSpan, y: cy - Math.sin(perp) * halfSpan },
+            { x: cx + Math.cos(perp) * halfSpan, y: cy + Math.sin(perp) * halfSpan },
+          ],
+          color,
+          age: 0,
+          maxLife: 1.6,
+          lineWidth: 4.2,
+        });
+        break;
+      }
+
+      case 'rolling_boulder': {
+        const speed = Math.max(240, Math.min(420, stats?.speed ?? 310));
+        this.projectiles.push({
+          ownerSlotId,
+          sourceId: ev.abilityId,
+          color,
+          x: originX,
+          y: originY,
+          vx: Math.cos(aimAngle) * speed,
+          vy: Math.sin(aimAngle) * speed,
+          radius: Math.max(18, Math.min(42, (stats?.area ?? 26) * 0.65)),
+          scale: 2.3,
+          rotation: aimAngle,
+          spinSpeed: 8,
+          age: 0,
+          maxLife: 1.4,
+        });
+        break;
+      }
+
+      case 'rally_banner': {
+        this.zones.push({
+          ownerSlotId,
+          sourceId: ev.abilityId,
+          x: originX + Math.cos(aimAngle) * 28,
+          y: originY + Math.sin(aimAngle) * 28,
+          radius: Math.max(92, Math.min(175, (stats?.area ?? 70) * 1.6)),
+          color,
+          ringColor: PALETTE.butter,
+          isVortex: false,
+          age: 0,
+          maxLife: 3.8,
+        });
+        break;
+      }
+
+      case 'counter_stance': {
+        this.novas.push({
+          ownerSlotId,
+          x: originX,
+          y: originY,
+          maxRadius: Math.max(46, Math.min(110, (stats?.area ?? 80) * 0.7)),
+          color,
+          ringColor: PALETTE.white,
+          age: 0,
+          maxLife: 0.42,
+          followOwner: true,
+        });
+        break;
+      }
     }
   }
 

@@ -303,7 +303,14 @@ export type AbilityBehaviorType =
   | 'chain'
   | 'zone'
   | 'totem'
-  | 'passive';
+  | 'passive'
+  | 'prism_relay'
+  | 'detonation_mark'
+  | 'tether_link'
+  | 'tripwire_trap'
+  | 'rolling_boulder'
+  | 'rally_banner'
+  | 'counter_stance';
 
 export interface AbilityStats {
   damage: number;

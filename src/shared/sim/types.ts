@@ -892,6 +892,160 @@ export interface ActiveTotem {
   soloReviveRate: number;
 }
 
+export interface ActivePrismRelay {
+  sourceId: CombatSourceId;
+  variant: 'prism' | 'afterimage';
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  damage: number;
+  knockback: number;
+  age: number;
+  maxLife: number;
+  pulseTimer: number;
+  pulseInterval: number;
+  focusBoss?: boolean;
+  /** For Mochi Phantom Afterimage: mimics a melee punch after delay. */
+  mimicAngle?: number;
+  mimicCritBonus?: number;
+}
+
+export interface ActiveDetonationMark {
+  sourceId: CombatSourceId;
+  variant: 'hex' | 'orbital_flare' | 'catalyst' | 'pressure_point';
+  enemyId: number;
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  damage: number;
+  knockback: number;
+  age: number;
+  fuseDuration: number;
+  detonated: boolean;
+  lingerAge: number;
+  bonusCritChance?: number;
+  bonusCritMult?: number;
+  bossDamageMult?: number;
+  chillDuration?: number;
+  spawnVampOrb?: boolean;
+  chainOnPop?: boolean;
+  consumeDebuffs?: boolean;
+}
+
+export interface ActiveTetherLink {
+  sourceId: CombatSourceId;
+  variant: 'enemy_link' | 'bola_snare' | 'alch_syphon' | 'vamp_drain';
+  /** Anchor mode: player-to-enemy or enemy-to-enemy. */
+  fromPlayer: boolean;
+  fromEnemyId?: number;
+  toEnemyId: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  damagePerTick: number;
+  tickTimer: number;
+  tickInterval: number;
+  age: number;
+  maxLife: number;
+  pullStrength?: number;
+  healPerTick?: number;
+  armorShredBonus?: number;
+  spawnVampOrb?: boolean;
+  rootEnemy?: boolean;
+}
+
+export interface ActiveTripwireTrap {
+  sourceId: CombatSourceId;
+  variant: 'tripwire' | 'barricade' | 'decoy';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  radius: number;
+  color: string;
+  damage: number;
+  knockback: number;
+  age: number;
+  maxLife: number;
+  triggered: boolean;
+  hp?: number;
+  maxHp?: number;
+  reflectDamage?: boolean;
+  shrapnelCone?: boolean;
+  fireVolleyTimer?: number;
+  hitCooldowns: Map<number, number>;
+}
+
+export interface ActiveRollingBoulder {
+  sourceId: CombatSourceId;
+  variant: 'boulder' | 'pinball' | 'splitting_flask' | 'wrecking_ball';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  speed: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  damage: number;
+  knockback: number;
+  age: number;
+  maxLife: number;
+  rotation: number;
+  bouncesLeft: number;
+  bounceDamageBonus: number;
+  splitCount: number;
+  returnToPlayer?: boolean;
+  returning?: boolean;
+  armorShredBonus?: number;
+  stunDuration?: number;
+  vampHeal?: number;
+  hitCooldowns: Map<number, number>;
+}
+
+export interface ActiveRallyBanner {
+  sourceId: CombatSourceId;
+  variant: 'banner' | 'honeybee_escort' | 'leech_bats';
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  damage: number;
+  knockback: number;
+  age: number;
+  maxLife: number;
+  pulseTimer: number;
+  pulseInterval: number;
+  interceptProjectiles: boolean;
+  drBonus: number;
+  tauntPulse?: boolean;
+  shieldAmount?: number;
+  escortTargetPlayerId?: PlayerId;
+  attackSpeedBoost?: boolean;
+  orbitAngle: number;
+  count: number;
+}
+
+export interface ActiveCounterStance {
+  sourceId: CombatSourceId;
+  variant: 'riposte' | 'mochi_guard';
+  color: string;
+  radius: number;
+  damage: number;
+  knockback: number;
+  age: number;
+  maxLife: number;
+  consumed: boolean;
+  stunDuration: number;
+  healOnTrigger: number;
+  pullStrength?: number;
+  bossTrueDamageMult?: number;
+}
+
 export interface AbilityRenderState {
   readonly projectiles: readonly ActiveProjectile[];
   readonly beams: readonly ActiveBeam[];
@@ -904,4 +1058,11 @@ export interface AbilityRenderState {
   readonly trails: readonly ActiveGroundTrail[];
   readonly zones: readonly ActiveZone[];
   readonly totems: readonly ActiveTotem[];
+  readonly prisms: readonly ActivePrismRelay[];
+  readonly marks: readonly ActiveDetonationMark[];
+  readonly tethers: readonly ActiveTetherLink[];
+  readonly tripwires: readonly ActiveTripwireTrap[];
+  readonly boulders: readonly ActiveRollingBoulder[];
+  readonly banners: readonly ActiveRallyBanner[];
+  readonly counterStances: readonly ActiveCounterStance[];
 }

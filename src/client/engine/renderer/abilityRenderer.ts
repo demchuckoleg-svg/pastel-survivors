@@ -125,6 +125,55 @@ export class AbilityRenderer {
         drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pos.x, pos.y, s.radius, PALETTE.outline, lingerAlpha * 0.88);
       }
     }
+
+    // 6. Rally Banner Auras (Knight Waffle Rally Banner)
+    for (let i = 0; i < state.banners.length; i++) {
+      const b = state.banners[i];
+      if (b.variant !== 'banner') continue;
+      const pos = worldToScreen(b.x, b.y);
+      const pulse = 1 + Math.sin(b.age * 4.2) * 0.04;
+      drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, b.radius * pulse, b.color, 0.16);
+      drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, pos.x, pos.y, b.radius * pulse, PALETTE.butter, 0.85, b.age * 0.5);
+      drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 10, 1.8, 0.7);
+      drawPixelSprite(ctx2d, getTintedSprite(vfx.orbitalWard, b.color), pos.x, pos.y - 6, 2.1);
+    }
+
+    // 7. Laser Tripwires, Candy Barricades, and Mirage Macaron Decoys
+    for (let i = 0; i < state.tripwires.length; i++) {
+      const tr = state.tripwires[i];
+      const p1 = worldToScreen(tr.x1, tr.y1);
+      const p2 = worldToScreen(tr.x2, tr.y2);
+      if (tr.variant === 'decoy') {
+        const pulse = 1 + Math.sin(tr.age * 9) * 0.08;
+        drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, p1.x, p1.y, tr.radius * 0.55 * pulse, tr.color, 0.72, tr.age * 2);
+        drawPixelSprite(ctx2d, getTintedSprite(vfx.projOrbGeneric, tr.color), p1.x, p1.y, 2.2 * pulse);
+      } else if (tr.variant === 'tripwire') {
+        drawPixelSegment(ctx2d, vfx.chainLink, p1.x, p1.y, p2.x, p2.y, 6, tr.color, 0.92, 12);
+        drawPixelSprite(ctx2d, getTintedSprite(vfx.projOrbGeneric, PALETTE.white), p1.x, p1.y, 1.1);
+        drawPixelSprite(ctx2d, getTintedSprite(vfx.projOrbGeneric, PALETTE.white), p2.x, p2.y, 1.1);
+      } else {
+        // Candy Barricade wall
+        drawPixelSegment(ctx2d, vfx.chainLink, p1.x, p1.y, p2.x, p2.y, 16, tr.color, 0.95, 14);
+        drawPixelSprite(ctx2d, getTintedSprite(vfx.orbitalWard, PALETTE.butter), p1.x, p1.y, 1.4);
+        drawPixelSprite(ctx2d, getTintedSprite(vfx.orbitalWard, PALETTE.butter), p2.x, p2.y, 1.4);
+      }
+    }
+
+    // 8. Delayed Detonation Marks & Orbital Target-Lock Reticles
+    for (let i = 0; i < state.marks.length; i++) {
+      const m = state.marks[i];
+      const pos = worldToScreen(m.x, m.y);
+      if (!m.detonated) {
+        const progress = Math.min(1, m.age / Math.max(0.05, m.fuseDuration));
+        const shrinkR = Math.max(12, m.radius * (1 - progress * 0.65));
+        drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, pos.x, pos.y, shrinkR, m.color, 0.9, m.age * 3.5);
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, m.radius * progress, m.color, 0.18 + progress * 0.2);
+      } else {
+        const alpha = Math.max(0, 1 - m.lingerAge / 0.24);
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, m.radius, m.color, alpha * 0.5);
+        drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pos.x, pos.y, m.radius, PALETTE.white, alpha * 0.9);
+      }
+    }
   }
 
   /**
@@ -433,6 +482,46 @@ export class AbilityRenderer {
         );
       }
     }
+
+    // 5. Refractive Sugar-Glass Prisms & Mochi Phantom Afterimages
+    for (let i = 0; i < state.prisms.length; i++) {
+      const pr = state.prisms[i];
+      const pos = worldToScreen(pr.x, pr.y);
+      const pulse = 1 + Math.sin(pr.age * 7) * 0.08;
+      if (pr.variant === 'prism') {
+        drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pos.x, pos.y, 18 * pulse, pr.color, 0.78, pr.age * 1.5);
+        drawRotatedPixelSprite(ctx2d, getTintedSprite(vfx.orbitalSingularity, pr.color), pos.x, pos.y, pr.age * 2.4, 1.85);
+      } else {
+        // Phantom Afterimage echo-clone
+        const alpha = Math.max(0.25, 1 - pr.age / pr.maxLife);
+        drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, 26 * pulse, pr.color, alpha * 0.4);
+        drawRotatedPixelSprite(ctx2d, vfx.orbitalFist, pos.x, pos.y, pr.mimicAngle ?? 0, 2.0);
+      }
+    }
+
+    // 6. Active Elastic Tethers (Enemy Links, Bola Snares, Alchemical Syphon, Blood-Berry Tether)
+    for (let i = 0; i < state.tethers.length; i++) {
+      const t = state.tethers[i];
+      const p1 = worldToScreen(t.x1, t.y1);
+      const p2 = worldToScreen(t.x2, t.y2);
+      if (t.variant === 'bola_snare') {
+        drawTintedPixelRing(ctx2d, vfx.zoneVortex, p2.x, p2.y, 34, t.color, 0.88, t.age * 6);
+        drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, p2.x, p2.y, 52, t.color, 0.55, -t.age * 3);
+      } else {
+        drawPixelSegment(ctx2d, vfx.chainLink, p1.x, p1.y, p2.x, p2.y, 9, t.color, 0.9, 12);
+        drawPixelSprite(ctx2d, getTintedSprite(vfx.projOrbGeneric, t.color), p2.x, p2.y, 1.35);
+      }
+    }
+
+    // 7. Rolling Boulders, Pinball Jawbreakers, Splitting Flasks, and Mochi Wrecking Balls
+    for (let i = 0; i < state.boulders.length; i++) {
+      const b = state.boulders[i];
+      const pos = worldToScreen(b.x, b.y);
+      const scale = Math.min(3.4, Math.max(1.25, b.radius / 12));
+      drawPixelShadow(ctx2d, b.radius >= 30 ? 'large' : 'medium', pos.x, pos.y + b.radius * 0.65, scale * 0.85, 0.7);
+      drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, b.radius * 1.05, b.color, 0.25);
+      drawRotatedPixelSprite(ctx2d, getTintedSprite(vfx.projOrbGeneric, b.color), pos.x, pos.y, b.rotation, scale);
+    }
   }
 
   /**
@@ -519,6 +608,35 @@ export class AbilityRenderer {
             );
           }
         }
+      }
+    }
+
+    // Counter Stances (Knight Riposte Parry / Mochi Guard Counter)
+    for (let i = 0; i < state.counterStances.length; i++) {
+      const c = state.counterStances[i];
+      const pulse = 1 + Math.sin(c.age * 14) * 0.08;
+      drawTintedPixelRing(ctx2d, vfx.zoneFill, pScreen.x, pScreen.y, 34 * pulse, c.color, 0.26);
+      drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pScreen.x, pScreen.y, 36 * pulse, c.color, 0.92, c.age * 4);
+    }
+
+    // Orbiting Honeybee Escorts & Taro Leech Bats
+    for (let i = 0; i < state.banners.length; i++) {
+      const b = state.banners[i];
+      if (b.variant !== 'honeybee_escort' && b.variant !== 'leech_bats') continue;
+      const orbitR = b.variant === 'honeybee_escort' ? 54 : 88;
+      for (let k = 0; k < b.count; k++) {
+        const a = b.orbitAngle + (k * Math.PI * 2) / Math.max(1, b.count);
+        const ix = b.x + Math.cos(a) * orbitR;
+        const iy = b.y + Math.sin(a) * orbitR;
+        const pos = worldToScreen(ix, iy);
+        drawRotatedPixelSprite(
+          ctx2d,
+          getTintedSprite(b.variant === 'honeybee_escort' ? vfx.orbitalWard : vfx.orbitalBlade, b.color),
+          pos.x,
+          pos.y,
+          a + Math.PI / 2,
+          1.45
+        );
       }
     }
   }

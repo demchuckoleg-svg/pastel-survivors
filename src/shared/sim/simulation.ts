@@ -1936,10 +1936,25 @@ export class GameSimulation {
     const p = this.resolvePlayer(playerId);
     if (!p.alive || p.downed || p.invulnTimer > 0 || this.state !== 'playing') return;
 
+    // Counter Stance (Knight Riposte Parry / Mochi Guard Counter) negates the hit and triggers a perfect counter-burst
+    const ownRunner = this.abilityRunners.get(p.id);
+    if (ownRunner?.tryTriggerCounterStance(this.createCombatContext(p))) {
+      p.invulnTimer = 0.45;
+      this.syncPlayerStateFlags(p);
+      return;
+    }
+
+    // Rally Banner / Honeybee Escort aura damage reduction (applies to self & nearby teammates)
+    let bannerDr = 0;
+    for (const runner of this.abilityRunners.values()) {
+      const bonus = runner.getBannerDrBonusAt(p.x, p.y);
+      if (bonus > bannerDr) bannerDr = bonus;
+    }
+
     const contactMult = opts?.isContact ? 1 - p.computedStats.contactDamageResist : 1;
     let mitigated = Math.max(
       1,
-      Math.round(rawDamage * (1 - p.computedStats.armor) * contactMult) -
+      Math.round(rawDamage * (1 - p.computedStats.armor) * (1 - bannerDr) * contactMult) -
         p.computedStats.flatDamageReduction
     );
     if (mitigated < 1) mitigated = 1;
@@ -2970,6 +2985,26 @@ export class GameSimulation {
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
 
+      let intercepted = false;
+      for (const runner of this.abilityRunners.values()) {
+        if (runner.tryInterceptEnemyProjectile(proj.x, proj.y, proj.radius)) {
+          intercepted = true;
+          break;
+        }
+      }
+      if (intercepted) {
+        this.emit({
+          type: 'VfxRing',
+          x: proj.x,
+          y: proj.y,
+          color: PALETTE.butterLight,
+          maxRadius: 24,
+          duration: 0.2,
+        });
+        this.enemyProjectiles.splice(i, 1);
+        continue;
+      }
+
       let hit = false;
       for (let pi = 0; pi < alivePlayers.length; pi++) {
         const pl = alivePlayers[pi];
@@ -3278,6 +3313,40 @@ export class GameSimulation {
         this.tauntNearbyEnemies(player.id, x, y, radius, durationSec),
       healPlayer: (amount) =>
         this.healPlayer(amount, player.id, player.computedStats.hasOverhealToShield),
+      spawnVampOrb: (fromX, fromY, healAmount) => {
+        if (this.vampOrbs.length < 48) {
+          this.vampOrbs.push({
+            playerId: player.id,
+            x: fromX,
+            y: fromY,
+            heal: Math.max(1, Math.round(healAmount)),
+            age: 0,
+          });
+          this.emit({
+            type: 'VampOrb',
+            playerId: player.id,
+            fromX,
+            fromY,
+          });
+        }
+      },
+      getLowestHpAlly: () => {
+        let best: PlayerState | null = null;
+        let bestPct = Infinity;
+        for (const ally of this.players.values()) {
+          if (!ally.alive || ally.downed) continue;
+          const pct = ally.hp / Math.max(1, ally.maxHp);
+          if (pct < bestPct) {
+            bestPct = pct;
+            best = ally;
+          }
+        }
+        return best ? { id: best.id, x: best.x, y: best.y } : { id: player.id, x: player.x, y: player.y };
+      },
+      getAllyPosition: (id) => {
+        const ally = this.players.get(id);
+        return ally && ally.alive && !ally.downed ? { x: ally.x, y: ally.y } : null;
+      },
       healAlliesInRadius: (x, y, radius, amount, allowOverhealShield = false) => {
         const rSq = radius * radius;
         let count = 0;
