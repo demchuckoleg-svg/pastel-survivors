@@ -383,20 +383,17 @@ export function xpNeeded(level: number): number {
 
 /**
  * Scaled solo enemy HP at elapsed time `t` (in minutes).
- * Gentle through early game (0-10m), then steepens sharply past Boss 1 (10m)
- * and accelerates exponentially past minutes 18 and 25.
+ * Gentle through early game (0-10m), then scales steadily past 10m and 22m
+ * to match player DPS growth without turning late-game mobs into bullet sponges.
  */
 export function enemyHP(baseHP: number, t: number): number {
   const minutes = Math.max(0, t);
   let mult = 1 + 0.12 * minutes + 0.015 * minutes * minutes;
   if (minutes > 10) {
-    mult *= Math.pow(1.16, minutes - 10);
+    mult *= Math.pow(1.065, minutes - 10);
   }
-  if (minutes > 18) {
-    mult *= Math.pow(1.05, minutes - 18);
-  }
-  if (minutes > 25) {
-    mult *= Math.pow(1.05, minutes - 25);
+  if (minutes > 22) {
+    mult *= Math.pow(1.03, minutes - 22);
   }
   return baseHP * mult;
 }

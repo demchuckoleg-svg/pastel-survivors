@@ -131,8 +131,8 @@ export function getBossCycle(encounterIndex: number): number {
 }
 
 /**
- * Scales Boss HP with a dedicated steeper time curve (accelerating past 10m)
- * plus a +35% bonus per full 5-boss cycle.
+ * Scales Boss HP with a smooth time curve (ramping past 10m)
+ * plus a +25% bonus per full 5-boss cycle.
  */
 export function getBossScaledHp(
   bossDef: BossDef,
@@ -141,12 +141,12 @@ export function getBossScaledHp(
 ): number {
   const cycle = getBossCycle(encounterIndex);
   const m = Math.max(0, elapsedMinutes);
-  let timeMult = 1 + 0.22 * m + 0.035 * m * m;
+  let timeMult = 1 + 0.22 * m + 0.025 * m * m;
   if (m > 10) {
-    timeMult *= Math.pow(1.06, m - 10);
+    timeMult *= Math.pow(1.03, m - 10);
   }
   const baseScaled = bossDef.baseHp * timeMult;
-  return Math.round(baseScaled * (1 + cycle * 0.35));
+  return Math.round(baseScaled * (1 + cycle * 0.25));
 }
 
 /**
