@@ -2853,12 +2853,12 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Exploding Swiss Roll',
       shortTag: 'BOSS · COUNTER',
       color: PALETTE.peachDark,
-      description: 'A near-permanent substitution stance whose log blast hits bosses for massive armor-shredding damage.',
+      description: 'A substitution stance that rearms every 6s; its log blast hits bosses for massive armor-shredding damage.',
       evolvedSpec: {
         behavior: 'counter_stance',
-        summary: 'Fast-rearming substitution stance with a huge counter-blast.',
+        summary: 'Substitution stance (6s) with a huge counter-blast.',
         specialMechanics: ['counter_trigger', 'armor_shred_25'],
-        stats: { damage: 190, cooldown: 1.8, count: 1, area: 140, pierce: 999, duration: 2.6, speed: 0, knockback: 180 },
+        stats: { damage: 300, cooldown: 6.0, count: 1, area: 140, pierce: 999, duration: 2.6, speed: 0, knockback: 180 },
       },
       bonusPassive: {
         id: 'synergy_vanishing_act_b',
