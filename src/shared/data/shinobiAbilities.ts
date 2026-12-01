@@ -252,10 +252,10 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
     color: PALETTE.peachDark,
     behavior: 'counter_stance',
     description:
-      'Substitution stance: once every 10s, the next hit is swapped onto a toasted swiss-roll log that bursts around you. A perfect Flick dodge also drops a free log.',
+      'Substitution stance: once every 30s, the next hit is swapped onto a toasted swiss-roll log that bursts around you. A perfect Flick dodge also drops a free log.',
     baseStats: {
-      damage: 30,
-      cooldown: 10,
+      damage: 60,
+      cooldown: 30,
       count: 1,
       area: 96,
       pierce: 999,
@@ -265,13 +265,13 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
     },
     levels: [
       step(2, '+5 Damage, +8 Radius', { damage: 5, area: 8 }),
-      step(3, '-0.5s Cooldown, +0.3s Stance', { cooldown: -0.5, duration: 0.3 }),
+      step(3, '-1.5s Cooldown, +0.3s Stance', { cooldown: -1.5, duration: 0.3 }),
       step(4, '+6 Damage, +8 Radius', { damage: 6, area: 8 }),
-      step(5, '-0.5s Cooldown, +6 Damage', { cooldown: -0.5, damage: 6 }),
+      step(5, '-1.5s Cooldown, +6 Damage', { cooldown: -1.5, damage: 6 }),
       step(6, '+0.3s Stance, +8 Radius', { duration: 0.3, area: 8 }),
-      step(7, '+8 Damage, -0.5s Cooldown', { damage: 8, cooldown: -0.5 }),
+      step(7, '+8 Damage, -0.5s Cooldown', { damage: 8, cooldown: -1.5 }),
       step(8, '+10 Radius, +0.3s Stance', { area: 10, duration: 0.3 }),
-      step(9, '+9 Damage, -0.5s Cooldown', { damage: 9, cooldown: -0.5 }),
+      step(9, '+9 Damage, -0.5s Cooldown', { damage: 9, cooldown: -1.5 }),
       step(10, '+14 Damage, +12 Radius', { damage: 14, area: 12 }),
     ],
     lv5Passive: passive('kawarimi_log_lv5', '+15 Max HP, +8% Toasty Damage', {
