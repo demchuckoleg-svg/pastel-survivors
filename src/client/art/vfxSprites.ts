@@ -99,6 +99,13 @@ export interface VfxSpriteAtlas {
   rangerWrappedCandy: HTMLCanvasElement;
   rangerPopsicle: HTMLCanvasElement;
   rangerBrittle: HTMLCanvasElement;
+
+  // High-graphics Knight ability polish
+  knightWaffle: HTMLCanvasElement;
+  knightChurro: HTMLCanvasElement;
+  knightShield: HTMLCanvasElement;
+  knightShortbread: HTMLCanvasElement;
+  knightFlag: HTMLCanvasElement;
 }
 
 // ============================================================================
@@ -1473,6 +1480,65 @@ const RANGER_BRITTLE = [
   '....kkkk...',
 ];
 
+// ============================================================================
+// HIGH-GRAPHICS KNIGHT POLISH
+// ============================================================================
+
+/** Waffle block: butter squares with darker grid lines. */
+const KNIGHT_WAFFLE = Array.from({ length: 12 }, (_, y) => {
+  if (y === 0 || y === 11) return 'kkkkkkkkkkkk';
+  let row = 'k';
+  for (let x = 1; x <= 10; x++) row += x % 3 === 0 || y % 3 === 0 ? 'Y' : y < 3 ? 'z' : 'y';
+  return row + 'k';
+});
+
+/** Churro: ridged golden stick dusted with cinnamon sugar. */
+const KNIGHT_CHURRO = [
+  '.kkkkkkkkkkkkkk.',
+  'kphpphpphpphpphk',
+  'kPpPpPpPwPpPpPpk',
+  'kpPpPwPpPpPpPwPk',
+  'kPPPPPPPPPPPPPPk',
+  '.kkkkkkkkkkkkkk.',
+];
+
+/** Kite shield made of wafer, with a butter rim. */
+const KNIGHT_SHIELD = [
+  'kkkkkkkkkkkk',
+  'kyyyyyyyyyyk',
+  'kyhPhhPhhPyk',
+  'kyPPPPPPPPyk',
+  'kyhPhhPhhPyk',
+  'kyhPhhPhhPyk',
+  'kyPPPPPPPPyk',
+  '.kyhPhhPhyk.',
+  '.kyhPhhPhyk.',
+  '..kyPPPPyk..',
+  '...kyhhyk...',
+  '....kyyk....',
+  '.....kk.....',
+];
+
+const KNIGHT_SHORTBREAD = discMatrix(11, (dx, dy, r) => {
+  if (r > 3.6) return Math.abs(dx) + Math.abs(dy) < 6 && (Math.round(dx + dy) % 2 === 0) ? 'Y' : 'y';
+  return (Math.round(dx) === 0 || Math.round(dy) === 0) && r > 1 ? 'Y' : 'z';
+});
+
+/** Banner cloth: one strip, waved at draw time by slicing it into columns. */
+const KNIGHT_FLAG = [
+  'kkkkkkkkkkkkkkkk',
+  'kwwwwwwwwwwwwwwk',
+  'kwwwyywwwwyywwwk',
+  'kwwyyyywwyyyywwk',
+  'kwwwyywwwwyywwwk',
+  'kwwwwwwwwwwwwwwk',
+  'kwwwwwwwwwwwwwwk',
+  'kwwwwwwwwwwwwwwk',
+  'kwwkwwwwwwwkwwwk',
+  'kkk.kkkkkkk.kkkk',
+];
+
+
 
 export function bakeVfxSprites(): VfxSpriteAtlas {
   return {
@@ -1563,5 +1629,11 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     rangerWrappedCandy: bakeMatrix(RANGER_WRAPPED_CANDY),
     rangerPopsicle: bakeMatrix(RANGER_POPSICLE),
     rangerBrittle: bakeMatrix(RANGER_BRITTLE),
+
+    knightWaffle: bakeMatrix(KNIGHT_WAFFLE),
+    knightChurro: bakeMatrix(KNIGHT_CHURRO),
+    knightShield: bakeMatrix(KNIGHT_SHIELD),
+    knightShortbread: bakeMatrix(KNIGHT_SHORTBREAD),
+    knightFlag: bakeMatrix(KNIGHT_FLAG),
   };
 }

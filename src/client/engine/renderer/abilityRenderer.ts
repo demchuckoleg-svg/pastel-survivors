@@ -14,23 +14,26 @@ import {
 import type { GraphicsQuality } from '../storage';
 import {
   decorateMageHexMark,
-  decorateMageNova,
   drawMageChain,
   drawMageDecoy,
-  drawMageOrbitItem,
   drawMagePrism,
   drawMageTether,
   mageOrbitRadius,
 } from './mageVfx';
 import {
+  decorateHeroNova,
   decorateHeroStrikeGround,
+  drawHeroBanner,
   drawHeroBeam,
+  drawHeroBoulder,
+  drawHeroCounterStance,
+  drawHeroMeleeArc,
+  drawHeroOrbitItem,
   drawHeroProjectile,
   drawHeroStrike,
-  drawRangerBoulder,
+  drawHeroTripwire,
   drawRangerMark,
   drawRangerTether,
-  drawRangerTripwire,
   drawRangerTurret,
 } from './heroVfx';
 
@@ -112,7 +115,7 @@ export class AbilityRenderer {
       drawTintedPixelRing(ctx2d, vfx.novaRing, pos.x, pos.y, n.currentRadius + 2, PALETTE.outline, alpha * 0.72);
       drawTintedPixelRing(ctx2d, vfx.novaRing, pos.x, pos.y, n.currentRadius, n.ringColor, alpha * 0.92);
       if (this.hiFi) {
-        decorateMageNova(ctx2d, sprites, n.sourceId, pos.x, pos.y, n.currentRadius, n.age, n.maxLife);
+        decorateHeroNova(ctx2d, sprites, n.sourceId, pos.x, pos.y, n.currentRadius, n.age, n.maxLife);
       }
     }
 
@@ -166,6 +169,9 @@ export class AbilityRenderer {
       const b = state.banners[i];
       if (b.variant !== 'banner') continue;
       const pos = worldToScreen(b.x, b.y);
+      if (this.hiFi && drawHeroBanner(ctx2d, sprites, { ...b, x: pos.x, y: pos.y })) {
+        continue;
+      }
       const pulse = 1 + Math.sin(b.age * 4.2) * 0.04;
       drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, b.radius * pulse, b.color, 0.16);
       drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, pos.x, pos.y, b.radius * pulse, PALETTE.butter, 0.85, b.age * 0.5);
@@ -178,7 +184,7 @@ export class AbilityRenderer {
       const tr = state.tripwires[i];
       const p1 = worldToScreen(tr.x1, tr.y1);
       const p2 = worldToScreen(tr.x2, tr.y2);
-      if (this.hiFi && drawRangerTripwire(ctx2d, sprites, { ...tr, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y })) {
+      if (this.hiFi && drawHeroTripwire(ctx2d, sprites, { ...tr, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y })) {
         continue;
       }
       if (
@@ -358,6 +364,9 @@ export class AbilityRenderer {
       const fwd = brawlerMetrics ? brawlerMetrics.forwardOffset : arc.forwardOffset ?? 0;
       const drawX = pScreen.x + Math.cos(arc.angle) * fwd;
       const drawY = pScreen.y + Math.sin(arc.angle) * fwd;
+      if (this.hiFi && drawHeroMeleeArc(ctx2d, sprites, { ...arc, x: drawX, y: drawY })) {
+        continue;
+      }
       const slashScale = brawlerMetrics
         ? brawlerMetrics.slashScale
         : Math.min(3.4, Math.max(1.8, (arc.radius * 1.05) / 16));
@@ -508,7 +517,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.projectiles.length; i++) {
       const proj = state.projectiles[i];
       const pos = worldToScreen(proj.x, proj.y);
-      if (this.hiFi && drawHeroProjectile(ctx2d, sprites, { ...proj, x: pos.x, y: pos.y, seed: i })) {
+      if (this.hiFi && drawHeroProjectile(ctx2d, sprites, { ...proj, x: pos.x, y: pos.y, seed: i, ownerX: pScreen.x, ownerY: pScreen.y })) {
         continue;
       }
 
@@ -623,7 +632,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.boulders.length; i++) {
       const b = state.boulders[i];
       const pos = worldToScreen(b.x, b.y);
-      if (this.hiFi && drawRangerBoulder(ctx2d, sprites, b.sourceId, pos.x, pos.y, b.vx, b.vy, b.radius, b.rotation, b.age)) {
+      if (this.hiFi && drawHeroBoulder(ctx2d, sprites, b.sourceId, pos.x, pos.y, b.vx, b.vy, b.radius, b.rotation, b.age)) {
         continue;
       }
       const scale = Math.min(3.4, Math.max(1.25, b.radius / 12));
@@ -656,7 +665,7 @@ export class AbilityRenderer {
         const ix = playerX + Math.cos(a) * orbitR;
         const iy = playerY + Math.sin(a) * orbitR;
         const pos = worldToScreen(ix, iy);
-        if (this.hiFi && drawMageOrbitItem(ctx2d, sprites, orb.sourceId, pos.x, pos.y, orb.itemRadius, orb.age, k)) {
+        if (this.hiFi && drawHeroOrbitItem(ctx2d, sprites, orb.sourceId, pos.x, pos.y, orb.itemRadius, orb.age, k, a, pScreen.x, pScreen.y)) {
           continue;
         }
 
@@ -727,6 +736,9 @@ export class AbilityRenderer {
     // Counter Stances (Knight Riposte Parry / Mochi Guard Counter)
     for (let i = 0; i < state.counterStances.length; i++) {
       const c = state.counterStances[i];
+      if (this.hiFi && drawHeroCounterStance(ctx2d, sprites, c.sourceId, pScreen.x, pScreen.y, c.color, c.age, c.maxLife)) {
+        continue;
+      }
       const pulse = 1 + Math.sin(c.age * 14) * 0.08;
       drawTintedPixelRing(ctx2d, vfx.zoneFill, pScreen.x, pScreen.y, 34 * pulse, c.color, 0.26);
       drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pScreen.x, pScreen.y, 36 * pulse, c.color, 0.92, c.age * 4);
