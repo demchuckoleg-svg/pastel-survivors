@@ -32,7 +32,12 @@ import {
   drawHeroProjectile,
   drawHeroStrike,
   drawHeroTripwire,
-  drawRangerMark,
+  drawHeroEscortItem,
+  drawHeroLinkTether,
+  drawHeroMark,
+  drawHeroTotemAura,
+  drawHeroTotemBody,
+  drawHeroZone,
   drawRangerTether,
   drawRangerTurret,
 } from './heroVfx';
@@ -69,6 +74,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.zones.length; i++) {
       const z = state.zones[i];
       const pos = worldToScreen(z.x, z.y);
+      if (this.hiFi && drawHeroZone(ctx2d, sprites, { ...z, x: pos.x, y: pos.y })) continue;
       const fadeIn = Math.min(1, z.age / 0.2);
       const fadeOut = Math.min(1, (z.maxLife - z.age) / 0.35);
       const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
@@ -97,6 +103,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.totems.length; i++) {
       const t = state.totems[i];
       const pos = worldToScreen(t.x, t.y);
+      if (this.hiFi && drawHeroTotemAura(ctx2d, sprites, { ...t, x: pos.x, y: pos.y })) continue;
       const pulse = 1 + Math.sin(t.age * 4.5) * 0.04;
       const fillColor = t.isAegisLantern ? PALETTE.butter : PALETTE.mintLight;
       const ringColor = t.isAegisLantern ? PALETTE.butter : PALETTE.mint;
@@ -214,7 +221,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.marks.length; i++) {
       const m = state.marks[i];
       const pos = worldToScreen(m.x, m.y);
-      if (this.hiFi && drawRangerMark(ctx2d, sprites, { ...m, x: pos.x, y: pos.y })) {
+      if (this.hiFi && drawHeroMark(ctx2d, sprites, { ...m, x: pos.x, y: pos.y })) {
         continue;
       }
       if (!m.detonated) {
@@ -287,6 +294,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.totems.length; i++) {
       const t = state.totems[i];
       const pos = worldToScreen(t.x, t.y);
+      if (this.hiFi && drawHeroTotemBody(ctx2d, sprites, { ...t, x: pos.x, y: pos.y })) continue;
       const bob = Math.round(Math.sin(t.age * 4.5 + i) * 1.5);
 
       drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 12, 1.75, 0.7);
@@ -616,6 +624,9 @@ export class AbilityRenderer {
       if (this.hiFi && drawMageTether(ctx2d, sprites, t.sourceId, p1.x, p1.y, p2.x, p2.y, t.color, t.age, t.maxLife)) {
         continue;
       }
+      if (this.hiFi && drawHeroLinkTether(ctx2d, sprites, t.sourceId, p1.x, p1.y, p2.x, p2.y, t.color, t.age, t.maxLife)) {
+        continue;
+      }
       if (this.hiFi && drawRangerTether(ctx2d, sprites, t.sourceId, t.variant, p2.x, p2.y, t.color, t.age, t.maxLife)) {
         continue;
       }
@@ -754,6 +765,7 @@ export class AbilityRenderer {
         const ix = b.x + Math.cos(a) * orbitR;
         const iy = b.y + Math.sin(a) * orbitR;
         const pos = worldToScreen(ix, iy);
+        if (this.hiFi && drawHeroEscortItem(ctx2d, sprites, b.sourceId, pos.x, pos.y, a, b.age, k)) continue;
         drawRotatedPixelSprite(
           ctx2d,
           getTintedSprite(b.variant === 'honeybee_escort' ? vfx.orbitalWard : vfx.orbitalBlade, b.color),

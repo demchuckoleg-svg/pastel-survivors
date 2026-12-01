@@ -932,6 +932,8 @@ export interface ActiveTotem {
   pulseTimer: number;
   fireTimer: number;
   isAegisLantern: boolean;
+  /** Render-only: which fusion branch placed this lantern (lanterns keep the bare synergy id). */
+  visualBranch?: 'A' | 'B';
   reviveBoostMult: number;
   soloReviveRate: number;
 }

@@ -38,7 +38,23 @@ import {
   getRangerHitSignature,
   isRangerVfxSource,
   type TripwireView,
+  drawRangerMark,
+  type MarkView,
 } from './rangerVfx';
+import {
+  decorateAlchemistNova,
+  drawAlchemistBoulder,
+  drawAlchemistEscortItem,
+  drawAlchemistMark,
+  drawAlchemistOrbitItem,
+  drawAlchemistProjectile,
+  drawAlchemistTether,
+  drawAlchemistTotemAura,
+  drawAlchemistTotemBody,
+  drawAlchemistZone,
+  getAlchemistHitSignature,
+  isAlchemistVfxSource,
+} from './alchemistVfx';
 
 /**
  * One entry point per render category for the High-graphics hero polish, so the Solo and
@@ -50,6 +66,7 @@ export function drawHeroProjectile(ctx: Ctx, sprites: SpriteAtlas, p: KnightProj
   if (isMageVfxSource(p.sourceId)) return drawMageProjectile(ctx, sprites, p);
   if (isRangerVfxSource(p.sourceId)) return drawRangerProjectile(ctx, sprites, p);
   if (isKnightVfxSource(p.sourceId)) return drawKnightProjectile(ctx, sprites, p);
+  if (isAlchemistVfxSource(p.sourceId)) return drawAlchemistProjectile(ctx, sprites, p);
   return false;
 }
 
@@ -87,12 +104,13 @@ export function drawHeroStrike(ctx: Ctx, sprites: SpriteAtlas, s: MageStrikeView
 }
 
 export function getHeroHitSignature(sourceId: string | undefined): HitSignature | undefined {
-  return getMageHitSignature(sourceId) ?? getRangerHitSignature(sourceId) ?? getKnightHitSignature(sourceId);
+  return getMageHitSignature(sourceId) ?? getRangerHitSignature(sourceId) ?? getKnightHitSignature(sourceId) ?? getAlchemistHitSignature(sourceId);
 }
 
 export function decorateHeroNova(ctx: Ctx, sprites: SpriteAtlas, sourceId: string, x: number, y: number, radius: number, age: number, maxLife: number): void {
   decorateMageNova(ctx, sprites, sourceId, x, y, radius, age, maxLife);
   decorateKnightNova(ctx, sprites, sourceId, x, y, radius, age, maxLife);
+  decorateAlchemistNova(ctx, sprites, sourceId, x, y, radius, age, maxLife);
 }
 
 export function drawHeroOrbitItem(
@@ -110,7 +128,8 @@ export function drawHeroOrbitItem(
 ): boolean {
   return (
     drawMageOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index) ||
-    drawKnightOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index, angle, cx, cy)
+    drawKnightOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index, angle, cx, cy) ||
+    drawAlchemistOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index)
   );
 }
 
@@ -132,9 +151,22 @@ export function drawHeroBoulder(
 ): boolean {
   return (
     drawRangerBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, rotation, age) ||
-    drawKnightBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, rotation, age)
+    drawKnightBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, rotation, age) ||
+    drawAlchemistBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, age)
   );
 }
 
 export { drawKnightBanner as drawHeroBanner, drawKnightCounterStance as drawHeroCounterStance, drawKnightMeleeArc as drawHeroMeleeArc };
-export { drawRangerMark, drawRangerTether, drawRangerTurret } from './rangerVfx';
+export { drawRangerTether, drawRangerTurret } from './rangerVfx';
+
+export function drawHeroMark(ctx: Ctx, sprites: SpriteAtlas, m: MarkView): boolean {
+  return drawRangerMark(ctx, sprites, m) || drawAlchemistMark(ctx, sprites, m);
+}
+
+export {
+  drawAlchemistZone as drawHeroZone,
+  drawAlchemistTotemAura as drawHeroTotemAura,
+  drawAlchemistTotemBody as drawHeroTotemBody,
+  drawAlchemistEscortItem as drawHeroEscortItem,
+  drawAlchemistTether as drawHeroLinkTether,
+};

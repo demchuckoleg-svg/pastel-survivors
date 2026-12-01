@@ -106,6 +106,11 @@ export interface VfxSpriteAtlas {
   knightShield: HTMLCanvasElement;
   knightShortbread: HTMLCanvasElement;
   knightFlag: HTMLCanvasElement;
+
+  // High-graphics Alchemist ability polish
+  alchemistBee: [HTMLCanvasElement, HTMLCanvasElement];
+  alchemistBubble: HTMLCanvasElement;
+  alchemistPlus: HTMLCanvasElement;
 }
 
 // ============================================================================
@@ -1538,6 +1543,36 @@ const KNIGHT_FLAG = [
   'kkk.kkkkkkk.kkkk',
 ];
 
+// ============================================================================
+// HIGH-GRAPHICS ALCHEMIST POLISH
+// ============================================================================
+
+const ALCHEMIST_BEE_0 = [
+  '...ww.ww.',
+  '...wwkww.',
+  '.kkkkkkk.',
+  'kyktyktyk',
+  'kyktyktyk',
+  '.kkkkkkk.',
+  '.........',
+];
+
+const ALCHEMIST_BEE_1 = [
+  '.........',
+  '.........',
+  '.kkkkkkk.',
+  'kyktyktyk',
+  'kyktyktyk',
+  '.kkwkwkk.',
+  '...ww.ww.',
+];
+
+/** Soda bubble: a thin ring with a highlight. */
+const ALCHEMIST_BUBBLE = discMatrix(8, (dx, dy, r) => (dx < -0.5 && dy < -0.5 && r > 1.4 && r < 2.6 ? 'w' : '.'));
+
+const ALCHEMIST_PLUS = ['..kkk..', '..kwk..', 'kkkwkkk', 'kwwwwwk', 'kkkwkkk', '..kwk..', '..kkk..'];
+
+
 
 
 export function bakeVfxSprites(): VfxSpriteAtlas {
@@ -1635,5 +1670,9 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     knightShield: bakeMatrix(KNIGHT_SHIELD),
     knightShortbread: bakeMatrix(KNIGHT_SHORTBREAD),
     knightFlag: bakeMatrix(KNIGHT_FLAG),
+
+    alchemistBee: [bakeMatrix(ALCHEMIST_BEE_0), bakeMatrix(ALCHEMIST_BEE_1)],
+    alchemistBubble: bakeMatrix(ALCHEMIST_BUBBLE),
+    alchemistPlus: bakeMatrix(ALCHEMIST_PLUS),
   };
 }

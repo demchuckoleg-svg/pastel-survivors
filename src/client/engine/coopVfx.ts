@@ -47,6 +47,9 @@ import {
   drawHeroOrbitItem,
   drawHeroProjectile,
   drawHeroStrike,
+  drawHeroTotemAura,
+  drawHeroTotemBody,
+  drawHeroZone,
   drawRangerTurret,
 } from './renderer/heroVfx';
 
@@ -213,6 +216,7 @@ interface VisualZone {
 
 interface VisualTotem {
   ownerSlotId: number;
+  sourceId: CombatSourceId;
   x: number;
   y: number;
   radius: number;
@@ -984,6 +988,7 @@ export class CoopVfxSystem {
         }
         this.totems.push({
           ownerSlotId,
+          sourceId: ev.abilityId,
           x: originX + Math.cos(aimAngle) * 32,
           y: originY + Math.sin(aimAngle) * 32,
           radius: Math.max(105, Math.min(185, stats?.area ?? 135)),
@@ -1354,6 +1359,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(z.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(z.x, z.y);
+      if (this.hiFi(op) && drawHeroZone(ctx, getSprites(), { ...z, visualKind: z.isVortex ? 'gravity_vortex' : '', x: pos.x, y: pos.y })) continue;
       const fadeIn = Math.min(1, z.age / 0.2);
       const fadeOut = Math.min(1, (z.maxLife - z.age) / 0.35);
       const alpha = Math.max(0, Math.min(fadeIn, fadeOut)) * op;
@@ -1372,6 +1378,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(t.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(t.x, t.y);
+      if (this.hiFi(op) && drawHeroTotemAura(ctx, getSprites(), { ...t, x: pos.x, y: pos.y })) continue;
       const fillColor = t.isAegisLantern ? PALETTE.butter : PALETTE.mintLight;
       const ringColor = t.isAegisLantern ? PALETTE.butter : PALETTE.mint;
 
@@ -1742,6 +1749,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(t.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(t.x, t.y);
+      if (this.hiFi(op) && drawHeroTotemBody(ctx, getSprites(), { ...t, x: pos.x, y: pos.y })) continue;
       const bob = Math.round(Math.sin(t.age * 4.5 + i) * 1.5);
 
       ctx.save();
