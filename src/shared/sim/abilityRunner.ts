@@ -1,4 +1,4 @@
-import { ABILITIES, getAbilityStatsAtLevel, meteorAreaMult } from '../data/abilities';
+import { ABILITIES, getAbilityStatsAtLevel, bigAoeAreaMult } from '../data/abilities';
 import {
   ABILITY_FLAVORS,
   bakeCakeStackIntoStats,
@@ -700,7 +700,7 @@ export class AbilityRunner {
           sourceId: 'frost_nova',
           x: p.x,
           y: p.y,
-          maxRadius: area,
+          maxRadius: stats.area * bigAoeAreaMult(ctx.stats.areaMult),
           currentRadius: 12,
           color: PALETTE.babyBlueLight,
           ringColor: PALETTE.babyBlue,
@@ -875,7 +875,7 @@ export class AbilityRunner {
             spriteId: 'fireball',
             x: tx,
             y: ty,
-            radius: stats.area * meteorAreaMult(ctx.stats.areaMult),
+            radius: stats.area * bigAoeAreaMult(ctx.stats.areaMult),
             color: PALETTE.peachDark,
             damage,
             knockback: kb,
@@ -884,7 +884,7 @@ export class AbilityRunner {
             impacted: false,
             lingerTime: stats.duration,
             screenShake: 3.4,
-            areaScale: meteorAreaMult(ctx.stats.areaMult),
+            areaScale: bigAoeAreaMult(ctx.stats.areaMult),
           });
         }
         return;
@@ -2961,7 +2961,7 @@ export class AbilityRunner {
           sourceId: 'absolute_zero',
           x: p.x,
           y: p.y,
-          maxRadius: area,
+          maxRadius: stats.area * bigAoeAreaMult(ctx.stats.areaMult),
           currentRadius: 16,
           color: PALETTE.babyBlueLight,
           ringColor: PALETTE.babyBlue,
@@ -3095,7 +3095,7 @@ export class AbilityRunner {
             spriteId: 'fireball',
             x: mx,
             y: my,
-            radius: stats.area * meteorAreaMult(ctx.stats.areaMult),
+            radius: stats.area * bigAoeAreaMult(ctx.stats.areaMult),
             color: PALETTE.peachDark,
             damage,
             knockback: kb,
@@ -3105,7 +3105,7 @@ export class AbilityRunner {
             lingerTime: stats.duration,
             radialEarthSpikes: true,
             screenShake: 6.2,
-            areaScale: meteorAreaMult(ctx.stats.areaMult),
+            areaScale: bigAoeAreaMult(ctx.stats.areaMult),
           });
         }
         return;

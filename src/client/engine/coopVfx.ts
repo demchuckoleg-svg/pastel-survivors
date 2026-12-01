@@ -1,4 +1,4 @@
-import { ABILITIES, meteorAreaMult } from '@shared/data/abilities';
+import { ABILITIES, bigAoeAreaMult } from '@shared/data/abilities';
 import { BOSSES } from '@shared/data/enemies';
 import { PALETTE } from '@shared/data/palette';
 import {
@@ -818,7 +818,7 @@ export class CoopVfxSystem {
             ? target.y
             : originY + Math.sin(aimAngle + (i - 0.5) * 0.5) * (95 + i * 35);
           const isMeteorKind = visualKind === 'meteor' || visualKind === 'cataclysm_meteor';
-          const areaScale = isMeteorKind ? Math.max(0.5, meteorAreaMult(ownerAreaMult)) : 1;
+          const areaScale = isMeteorKind ? Math.max(0.5, bigAoeAreaMult(ownerAreaMult)) : 1;
           this.strikes.push({
             ownerSlotId,
             visualKind,

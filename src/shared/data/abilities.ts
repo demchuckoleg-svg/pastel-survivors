@@ -157,22 +157,22 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       damage: 22,
       cooldown: 2.55,
       count: 1,
-      area: 92,
+      area: 78,
       pierce: 999,
       duration: 0.6,
       speed: 0,
       knockback: 95,
     },
     levels: [
-      step(2, '+6 Damage, +12 Radius', { damage: 6, area: 12 }),
+      step(2, '+6 Damage, +6 Radius', { damage: 6, area: 6 }),
       step(3, '-0.20s Cooldown', { cooldown: -0.2 }),
-      step(4, '+7 Damage, +14 Radius', { damage: 7, area: 14 }),
+      step(4, '+7 Damage, +8 Radius', { damage: 7, area: 8 }),
       step(5, '-0.20s Cooldown, +8 Damage', { cooldown: -0.2, damage: 8 }),
-      step(6, '+16 Radius, +0.15s Duration', { area: 16, duration: 0.15 }),
+      step(6, '+8 Radius, +0.15s Duration', { area: 8, duration: 0.15 }),
       step(7, '+10 Damage, -0.18s Cooldown', { damage: 10, cooldown: -0.18 }),
-      step(8, '+18 Radius, +8 Damage', { area: 18, damage: 8 }),
+      step(8, '+10 Radius, +8 Damage', { area: 10, damage: 8 }),
       step(9, '-0.20s Cooldown, +10 Damage', { cooldown: -0.2, damage: 10 }),
-      step(10, '+15 Damage, +24 Radius', { damage: 15, area: 24 }),
+      step(10, '+15 Damage, +12 Radius', { damage: 15, area: 12 }),
     ],
     lv5Passive: passive('frost_nova_lv5', '+10% All Area', { areaMult: 0.1 }),
     lv10Passive: passive('frost_nova_lv10', '+15% All Area, +15% Frosty Damage', {
@@ -373,22 +373,22 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       damage: 36,
       cooldown: 3.1,
       count: 2,
-      area: 54,
+      area: 48,
       pierce: 999,
       duration: 0.65,
       speed: 0,
       knockback: 120,
     },
     levels: [
-      step(2, '+8 Damage, +6 Crater Area', { damage: 8, area: 6 }),
+      step(2, '+8 Damage, +4 Crater Area', { damage: 8, area: 4 }),
       step(3, '+1 Meteor', { count: 1 }),
       step(4, '-0.22s Cooldown, +8 Damage', { cooldown: -0.22, damage: 8 }),
-      step(5, '+10 Damage, +8 Crater Area', { damage: 10, area: 8 }),
+      step(5, '+10 Damage, +6 Crater Area', { damage: 10, area: 6 }),
       step(6, '+1 Meteor', { count: 1 }),
       step(7, '-0.22s Cooldown, +10 Damage', { cooldown: -0.22, damage: 10 }),
-      step(8, '+10 Crater Area, +10 Damage', { area: 10, damage: 10 }),
+      step(8, '+6 Crater Area, +10 Damage', { area: 6, damage: 10 }),
       step(9, '+1 Meteor, -0.22s Cooldown', { count: 1, cooldown: -0.22 }),
-      step(10, '+18 Damage, +14 Crater Area', { damage: 18, area: 14 }),
+      step(10, '+18 Damage, +8 Crater Area', { damage: 18, area: 8 }),
     ],
     lv5Passive: passive('meteor_rain_lv5', '+10% All Area', { areaMult: 0.1 }),
     lv10Passive: passive('meteor_rain_lv10', '+15% All Area', { areaMult: 0.15 }),
@@ -2994,18 +2994,18 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
 };
 
 /**
- * Meteor craters (Caramel Meteor, Cataclysm) are already wide by design, so the
- * party "% Area" stat has diminishing returns on them: full value up to ×1.25,
- * 40% of the excess beyond that, hard-capped at ×1.6. Without this, stacked area
- * passives produced ~450px screen-filling craters by minute 12.
+ * Screen-sized blasts (Caramel Meteor, Brain-Freeze Blizzard and their fusions Cataclysm /
+ * Snow Cone Shatter) are already huge by design, so the party "% Area" stat has diminishing
+ * returns on them: full value up to ×1.15, 35% of the excess beyond that, hard-capped at ×1.4.
+ * 1 world px = 1 CSS px, so on a 390px phone an uncapped nova covered the whole screen.
  */
-export const METEOR_AREA_SOFTCAP_START = 1.25;
-export const METEOR_AREA_SOFTCAP_MAX = 1.6;
-export function meteorAreaMult(areaMult: number): number {
-  if (areaMult <= METEOR_AREA_SOFTCAP_START) return areaMult;
+export const BIG_AOE_AREA_SOFTCAP_START = 1.15;
+export const BIG_AOE_AREA_SOFTCAP_MAX = 1.4;
+export function bigAoeAreaMult(areaMult: number): number {
+  if (areaMult <= BIG_AOE_AREA_SOFTCAP_START) return areaMult;
   return Math.min(
-    METEOR_AREA_SOFTCAP_MAX,
-    METEOR_AREA_SOFTCAP_START + (areaMult - METEOR_AREA_SOFTCAP_START) * 0.4
+    BIG_AOE_AREA_SOFTCAP_MAX,
+    BIG_AOE_AREA_SOFTCAP_START + (areaMult - BIG_AOE_AREA_SOFTCAP_START) * 0.35
   );
 }
 
