@@ -32,7 +32,7 @@ hit = (Recipe + Sugar × sugarRatio)      // 1. ability-level damage + flat Suga
 | **Crit tiers** | Crit chance is uncapped up to 300%. Chance above 100% rolls pink Double-Dip / Triple-Dip crits. |
 | **Melt** | Each enemy status (chill/slow, freeze, burn, stun) adds +5%, or +15% with Caramelized Hourglass. Armor shred adds up to +60%. Melt amplifies damage from **all** players. |
 
-Enemy HP grows quadratically through 30 minutes (×5.5 at 10m, ×14 at 20m, ×26.5 at 30m). After that it grows geometrically (×1.055/min) to race the compounding Cake Tiers in endless play. Bosses use the same curve, sized by the party's average level against the expected level (clamped to 0.6×–1.4×). The Pause / Build menu shows a stat sheet with every damage layer, amplifier and your total damage multiplier.
+Hordes are dense on purpose (lots of low-XP bodies for AoE builds to clear), and they get denser again once the first boss falls. Enemy HP grows quadratically through 30 minutes (×5.5 at 10m, ×14 at 20m, ×26.5 at 30m). After that it grows geometrically (×1.055/min) to race the compounding Cake Tiers in endless play. Bosses use the same curve, sized by the party's average level against the expected level (clamped to 0.6×–1.4×). The Pause / Build menu shows a stat sheet with every damage layer, amplifier and your total damage multiplier.
 
 ## Development
 

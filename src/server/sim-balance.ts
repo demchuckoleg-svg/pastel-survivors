@@ -124,7 +124,10 @@ function runHero(hero: HeroId, opts: Options): string[] {
       mx += (ax / len) * 0.8;
       my += (ay / len) * 0.8;
     }
-    if (threats < 4) {
+    // Always drift toward gems like a human weaving through the horde: strongly when it's
+    // calm, more gently (and only for close gems) while kiting a crowd.
+    {
+      const calm = threats < 4;
       let best = Infinity;
       let gx = 0;
       let gy = 0;
@@ -136,10 +139,12 @@ function runHero(hero: HeroId, opts: Options): string[] {
           gy = g.y - p.y;
         }
       }
-      if (best < 600 * 600) {
+      const reach = calm ? 600 : 320;
+      if (best < reach * reach) {
         const len = Math.hypot(gx, gy) || 1;
-        mx += (gx / len) * 0.9;
-        my += (gy / len) * 0.9;
+        const pull = calm ? 0.9 : 0.6;
+        mx += (gx / len) * pull;
+        my += (gy / len) * pull;
       }
     }
     const mlen = Math.hypot(mx, my) || 1;

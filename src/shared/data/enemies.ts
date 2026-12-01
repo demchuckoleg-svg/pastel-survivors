@@ -384,12 +384,35 @@ export function xpNeeded(level: number): number {
 }
 
 /**
- * Post-first-boss horde surge: once the party has defeated its first boss, regular enemy
- * spawns jump ×2.5 while each regular enemy's XP drops to ×0.4 (= 1/2.5), keeping XP/min
- * roughly flat for a party that keeps up while making the screen far busier.
+ * Base horde density: every regular spawn source (continuous waves, swarm packs, candy
+ * hordes) spawns more bodies, ramping from ×1.5 at the start to ×2.5 by minute 8 so a fresh
+ * Lv 1 hero isn't buried. Each regular enemy's XP is scaled by `BASE_XP_DENSITY_EFFICIENCY /
+ * density` (a bit below 1/density, since AoE clears dense packs more efficiently), so leveling
+ * pace stays about the same while the screen is far busier.
  */
-export const POST_FIRST_BOSS_SPAWN_MULT = 2.5;
-export const POST_FIRST_BOSS_XP_MULT = 0.4;
+export const BASE_SPAWN_DENSITY_START = 1.5;
+export const BASE_SPAWN_DENSITY_MULT = 2.5;
+export const BASE_SPAWN_DENSITY_RAMP_MIN = 8;
+export const BASE_XP_DENSITY_EFFICIENCY = 0.9;
+
+/** Horde density multiplier at elapsed time `t` (in minutes). */
+export function spawnDensityMult(t: number): number {
+  const ramp = Math.min(1, Math.max(0, t) / BASE_SPAWN_DENSITY_RAMP_MIN);
+  return BASE_SPAWN_DENSITY_START + (BASE_SPAWN_DENSITY_MULT - BASE_SPAWN_DENSITY_START) * ramp;
+}
+
+/** XP multiplier per regular enemy that offsets `spawnDensityMult(t)`. */
+export function densityXpMult(t: number): number {
+  return BASE_XP_DENSITY_EFFICIENCY / spawnDensityMult(t);
+}
+
+/**
+ * Post-first-boss horde surge (on top of the base density): once the party has defeated its
+ * first boss, regular spawns jump ×1.6 while each regular enemy's XP drops to ×1/1.6,
+ * keeping XP/min roughly flat for a party that keeps up. Combined: ×4 the pre-density base.
+ */
+export const POST_FIRST_BOSS_SPAWN_MULT = 1.6;
+export const POST_FIRST_BOSS_XP_MULT = 1 / POST_FIRST_BOSS_SPAWN_MULT;
 
 /** Minute at which enemy HP switches from the readable linear-ish curve to geometric endless growth. */
 export const ENEMY_HP_GEOMETRIC_START_MIN = 30;
@@ -457,7 +480,7 @@ export function enemyXP(baseXP: number, t: number): number {
  */
 export function enemySpawnRate(t: number): number {
   const minutes = Math.max(0, t);
-  return Math.min(18.0, 1.3 + minutes * 0.42 + Math.pow(minutes, 1.25) * 0.12);
+  return Math.min(18.0, 1.3 + minutes * 0.42 + Math.pow(minutes, 1.25) * 0.12) * spawnDensityMult(minutes);
 }
 
 // ============================================================================

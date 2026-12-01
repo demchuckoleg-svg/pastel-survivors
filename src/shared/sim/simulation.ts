@@ -21,6 +21,8 @@ import {
   scaledSpawnRate,
   POST_FIRST_BOSS_SPAWN_MULT,
   POST_FIRST_BOSS_XP_MULT,
+  spawnDensityMult,
+  densityXpMult,
   xpNeeded,
 } from '../data/enemies';
 import {
@@ -1301,15 +1303,12 @@ export class GameSimulation {
 
     const scaledHp = scaledEnemyHP(def.baseHp, minutes, playerCount) * overflow.hpMult * eliteHpMult;
     const maxHp = Math.round(hpOverride ?? scaledHp);
-    const xpValue = Math.max(
-      1,
-      Math.round(
-        scaledEnemyXP(def.baseXp, minutes, playerCount) *
-          overflow.xpMult *
-          eliteXpMult *
-          (this.bossesDefeated >= 1 ? POST_FIRST_BOSS_XP_MULT : 1)
-      )
-    );
+    // Regular enemies share XP across the denser hordes; stochastic rounding keeps the
+    // expected value exact for low-XP mobs (a 0.6 XP slime is worth 1 XP 60% of the time).
+    const hordeXpMult =
+      densityXpMult(minutes) * (this.bossesDefeated >= 1 ? POST_FIRST_BOSS_XP_MULT : 1);
+    const rawXp = scaledEnemyXP(def.baseXp, minutes, playerCount) * overflow.xpMult * eliteXpMult * hordeXpMult;
+    const xpValue = Math.max(1, Math.floor(rawXp + this.rng.next()));
     const nearest = this.findNearestAlivePlayer(x, y);
 
     const enemy: EnemyEntity = {
@@ -2735,7 +2734,10 @@ export class GameSimulation {
     if (!bossActive && this.elapsedRunSec >= this.nextSwarmWaveSec) {
       this.nextSwarmWaveSec += 50;
       const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-      const packSize = Math.min(48, Math.round((7 + Math.floor(minutes * 2.4)) * (1 + 0.35 * (playerCount - 1))));
+      const packSize = Math.min(
+        120,
+        Math.round((7 + Math.floor(minutes * 2.4)) * (1 + 0.35 * (playerCount - 1)) * spawnDensityMult(minutes))
+      );
       const baseAngle = this.rng.next() * Math.PI * 2;
       const arcSpan = Math.min(Math.PI * 1.2, 0.7 + minutes * 0.06);
 
@@ -2766,7 +2768,7 @@ export class GameSimulation {
       const baseHordeAngle = this.rng.next() * Math.PI * 2;
       for (let pack = 0; pack < packCount; pack++) {
         const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-        const hordeCount = 16 + Math.floor(this.rng.next() * 9); // 16..24
+        const hordeCount = Math.round((16 + Math.floor(this.rng.next() * 9)) * spawnDensityMult(minutes)); // ×1.5..×2.5 density
         const hordeAngle =
           baseHordeAngle + (pack * Math.PI * 2) / packCount + (this.rng.next() - 0.5) * 0.45;
         const hordeDist = spawnRadius + 40 + this.rng.next() * 35;
