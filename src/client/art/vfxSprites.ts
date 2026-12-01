@@ -111,6 +111,13 @@ export interface VfxSpriteAtlas {
   alchemistBee: [HTMLCanvasElement, HTMLCanvasElement];
   alchemistBubble: HTMLCanvasElement;
   alchemistPlus: HTMLCanvasElement;
+
+  // High-graphics Mochi Brawler ability polish
+  mochiBat: [HTMLCanvasElement, HTMLCanvasElement];
+  mochiBall: HTMLCanvasElement;
+  mochiPearl: HTMLCanvasElement;
+  mochiBean: HTMLCanvasElement;
+  mochiStar: HTMLCanvasElement;
 }
 
 // ============================================================================
@@ -1572,6 +1579,65 @@ const ALCHEMIST_BUBBLE = discMatrix(8, (dx, dy, r) => (dx < -0.5 && dy < -0.5 &&
 
 const ALCHEMIST_PLUS = ['..kkk..', '..kwk..', 'kkkwkkk', 'kwwwwwk', 'kkkwkkk', '..kwk..', '..kkk..'];
 
+// ============================================================================
+// HIGH-GRAPHICS MOCHI BRAWLER POLISH
+// ============================================================================
+
+/** Taro leech bat, wings up / wings down. */
+const MOCHI_BAT_0 = [
+  'kk.........kk',
+  'kvk.......kvk',
+  'kvvk.k.k.kvvk',
+  'kvvvkkkkkvvvk',
+  '.kvvklwlkvvk.',
+  '..kkklllkkk..',
+  '....kkokk....',
+  '.............',
+];
+
+const MOCHI_BAT_1 = [
+  '.............',
+  '.............',
+  '.....k.k.....',
+  '....kkkkk....',
+  '.kkkklwlkkkk.',
+  'kvvvklllkvvvk',
+  'kvvk.kokk.vvk',
+  'kk.........kk',
+];
+
+/** Soft mochi ball: cream dough with a pink blush and a shine. */
+const MOCHI_BALL = discMatrix(14, (dx, dy, r) => {
+  if (dx < -1.5 && dy < -1.5 && r > 2.2 && r < 4) return 'w';
+  if (dy > 2.5 && r > 3) return 'O';
+  if (r > 4.6 && dx > 0) return 'C';
+  return 'c';
+});
+
+/** Glossy tapioca pearl. */
+const MOCHI_PEARL = discMatrix(10, (dx, dy, r) => {
+  if (dx < -0.5 && dy < -0.5 && r > 1 && r < 2.6) return 'w';
+  if (r > 3.2) return 't';
+  return 'S';
+});
+
+const MOCHI_BEAN = ['.kkkk.', 'kxxwxk', 'kxxxxk', 'kxxxxk', '.kkkk.'];
+
+/** Four-point impact star. */
+const MOCHI_STAR = [
+  '.....k.....',
+  '....kyk....',
+  '....kyk....',
+  '...kywyk...',
+  'kkkkywykkkk',
+  'kyyywwwyyyk',
+  'kkkkywykkkk',
+  '...kywyk...',
+  '....kyk....',
+  '....kyk....',
+  '.....k.....',
+];
+
 
 
 
@@ -1674,5 +1740,11 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     alchemistBee: [bakeMatrix(ALCHEMIST_BEE_0), bakeMatrix(ALCHEMIST_BEE_1)],
     alchemistBubble: bakeMatrix(ALCHEMIST_BUBBLE),
     alchemistPlus: bakeMatrix(ALCHEMIST_PLUS),
+
+    mochiBat: [bakeMatrix(MOCHI_BAT_0), bakeMatrix(MOCHI_BAT_1)],
+    mochiBall: bakeMatrix(MOCHI_BALL),
+    mochiPearl: bakeMatrix(MOCHI_PEARL),
+    mochiBean: bakeMatrix(MOCHI_BEAN),
+    mochiStar: bakeMatrix(MOCHI_STAR),
   };
 }

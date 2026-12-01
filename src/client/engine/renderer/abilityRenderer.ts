@@ -32,6 +32,7 @@ import {
   drawHeroProjectile,
   drawHeroStrike,
   drawHeroTripwire,
+  drawHeroAfterimage,
   drawHeroEscortItem,
   drawHeroLinkTether,
   drawHeroMark,
@@ -603,6 +604,9 @@ export class AbilityRenderer {
       const pos = worldToScreen(pr.x, pr.y);
       const pulse = 1 + Math.sin(pr.age * 7) * 0.08;
       if (pr.variant === 'prism' && this.hiFi && drawMagePrism(ctx2d, sprites, pr.sourceId, pos.x, pos.y, pr.color, pr.age, pr.maxLife)) {
+        continue;
+      }
+      if (pr.variant === 'afterimage' && this.hiFi && drawHeroAfterimage(ctx2d, sprites, { ...pr, x: pos.x, y: pos.y })) {
         continue;
       }
       if (pr.variant === 'prism') {
