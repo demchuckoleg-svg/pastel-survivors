@@ -215,8 +215,13 @@ export interface GameEngineCallbacks {
 
 const MAX_DT = 0.05;
 const PIXEL_SCALE = 3;
-/** Integer 2x scale for 32x32 playable heroes (64px crisp pixel-art frame). */
-const HERO_SCALE = 2;
+/** Hero size relative to the original 2x (64px) frame: smaller hero = more dynamic, readable arena. */
+const HERO_SIZE = 0.8;
+/** Scale for 32x32 playable heroes (~51px pixel-art frame). */
+const HERO_SCALE = 2 * HERO_SIZE;
+/** Hero ground-shadow / ring offsets below the sprite center, scaled with the hero. */
+const HERO_SHADOW_Y = Math.round(21 * HERO_SIZE);
+const HERO_RING_Y = Math.round(19 * HERO_SIZE);
 const TILE_PX = 16 * PIXEL_SCALE;
 const CAMERA_SMOOTHNESS = 8.5;
 const MAX_PARTICLES = 450;
@@ -3005,15 +3010,15 @@ export class GameEngine {
       const classColor = CLASSES[p.classId].accentColor;
 
       // Pixel-art ground shadow
-      drawPixelShadow(ctx, 'medium', screen.x, screen.y + 21, 2.2, 0.85);
+      drawPixelShadow(ctx, 'medium', screen.x, screen.y + HERO_SHADOW_Y, 2.2 * HERO_SIZE, 0.85);
 
       // Subtle class-colored pixel ring beneath teammates (and crisp ring under self)
       drawTintedPixelRing(
         ctx,
         vfx.zoneRingSolid,
         screen.x,
-        screen.y + 19,
-        16,
+        screen.y + HERO_RING_Y,
+        Math.round(16 * HERO_SIZE),
         p.isLocal ? PALETTE.cream : classColor,
         p.isLocal ? 0.55 : 0.42
       );
@@ -3840,7 +3845,7 @@ export class GameEngine {
     }
 
     // Pixel-art ground shadow
-    drawPixelShadow(ctx, 'medium', screen.x, screen.y + 21, 2.2, 0.85);
+    drawPixelShadow(ctx, 'medium', screen.x, screen.y + HERO_SHADOW_Y, 2.2 * HERO_SIZE, 0.85);
 
     ctx.save();
     if (p.invulnTimer > 0) {
@@ -3878,7 +3883,7 @@ export class GameEngine {
     const expiringSoon = remainingSec !== undefined && remainingSec < 0.6;
     const pulse = 0.5 + 0.5 * Math.sin(timeSec * (expiringSoon ? 24 : 10));
     const fade = remainingSec !== undefined ? Math.min(1, remainingSec / 0.25) : 1;
-    const radius = 26 + pulse * 2.5;
+    const radius = 26 * HERO_SIZE + pulse * 2.5;
 
     drawTintedPixelRing(ctx, vfx.zoneFill, sx, sy, radius, PALETTE.babyBlueLight, (0.14 + pulse * 0.1) * fade);
 

@@ -18,6 +18,7 @@ import {
   getOverchargeMult,
 } from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
+import { PLAYER_SPEED_MULT } from '../data/tempo';
 import { getEvolutionBranchDef, getSynergiesForClass, getSynergyDef } from '../data/synergies';
 import type {
   AbilityLevelStep,
@@ -257,7 +258,8 @@ export function buildComputedStats(
 
   return {
     maxHp: Math.max(40, Math.round((base.maxHp + maxHpFlat) * Math.max(0.4, 1 + maxHpMult))),
-    moveSpeed: base.moveSpeed * (1 + moveSpeedMult + hasteMoveBonus + compassHasteBonus),
+    moveSpeed:
+      base.moveSpeed * (1 + moveSpeedMult + hasteMoveBonus + compassHasteBonus) * PLAYER_SPEED_MULT,
     pickupRadius: base.pickupRadius * (1 + pickupRadiusMult),
     armor: Math.min(0.75, base.armor + armorBonus),
     contactDamageResist: Math.min(0.65, base.contactDamageResist + contactResistBonus),

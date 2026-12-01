@@ -37,6 +37,7 @@ import {
   rollCritTier,
 } from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
+import { ENEMY_PROJECTILE_SPEED_MULT, ENEMY_SPEED_MULT, PICKUP_SPEED_MULT, PLAYER_RADIUS, PLAYER_SPEED_MULT } from '../data/tempo';
 import { getEvolutionBranchDef, getSynergyDef } from '../data/synergies';
 import type {
   AbilityId,
@@ -552,8 +553,8 @@ export class GameSimulation {
       y: 0,
       vx: 0,
       vy: 0,
-      speed: base.moveSpeed,
-      radius: 14,
+      speed: base.moveSpeed * PLAYER_SPEED_MULT,
+      radius: PLAYER_RADIUS,
       hp: base.maxHp,
       maxHp: base.maxHp,
       xp: 0,
@@ -1358,7 +1359,7 @@ export class GameSimulation {
       radius: isElite ? Math.round(def.radius * 1.2) : def.radius,
       hp: maxHp,
       maxHp,
-      speed: def.speed,
+      speed: def.speed * ENEMY_SPEED_MULT,
       damage: enemyDamage(def.damage, minutes) * eliteDmgMult,
       xpValue,
       knockbackResist: isElite
@@ -1465,7 +1466,7 @@ export class GameSimulation {
       radius: bossDef.radius,
       hp: perBossHp,
       maxHp: perBossHp,
-      speed: bossDef.speed,
+      speed: bossDef.speed * ENEMY_SPEED_MULT,
       damage: contactDamage,
       xpValue,
       knockbackResist: 0.92,
@@ -1522,7 +1523,7 @@ export class GameSimulation {
         radius: roseDef.radius,
         hp: perBossHp,
         maxHp: perBossHp,
-        speed: roseDef.speed,
+        speed: roseDef.speed * ENEMY_SPEED_MULT,
         damage: roseContactDmg,
         xpValue,
         knockbackResist: 0.92,
@@ -2990,7 +2991,7 @@ export class GameSimulation {
             if ((e.aiTimer ?? 0) <= 0) {
               e.aiState = 'normal';
               e.rangedCooldown = (def.rangedCooldown ?? 2.6) * (0.9 + this.rng.next() * 0.2);
-              const projSpd = def.projectileSpeed ?? 185;
+              const projSpd = (def.projectileSpeed ?? 185) * ENEMY_PROJECTILE_SPEED_MULT;
               this.enemyProjectiles.push({
                 x: e.x,
                 y: e.y,
@@ -3304,7 +3305,7 @@ export class GameSimulation {
 
       if (item.magnetized && dSq > 0.01) {
         const d = Math.sqrt(dSq);
-        const pullSpd = Math.min(720, 320 + item.age * 240);
+        const pullSpd = Math.min(720, 320 + item.age * 240) * PICKUP_SPEED_MULT;
         item.vx = (dx / d) * pullSpd;
         item.vy = (dy / d) * pullSpd;
         item.x += item.vx * dt;
