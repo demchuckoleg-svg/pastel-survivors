@@ -839,6 +839,8 @@ export interface ActiveStrikeOrRain {
 }
 
 export interface ActiveChainArc {
+  /** Render-only: which ability spawned the arc (client VFX styling). */
+  sourceId?: string;
   points: Array<{ x: number; y: number }>;
   color: string;
   age: number;

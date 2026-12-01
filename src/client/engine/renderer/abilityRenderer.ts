@@ -11,12 +11,35 @@ import {
   getTintedSprite,
   type SpriteAtlas,
 } from '../../art/sprites';
+import type { GraphicsQuality } from '../storage';
+import {
+  decorateMageHexMark,
+  decorateMageNova,
+  decorateMageStrikeGround,
+  drawMageBeam,
+  drawMageChain,
+  drawMageDecoy,
+  drawMageOrbitItem,
+  drawMagePrism,
+  drawMageProjectile,
+  drawMageStrike,
+  drawMageTether,
+  isMageVfxSource,
+  mageOrbitRadius,
+} from './mageVfx';
 
 /**
  * Client-only Canvas 2D pixel-art renderer for AbilityRunner combat effects
  * (ground layer + foreground layer). Zero vector arcs/paths/strokes.
  */
 export class AbilityRenderer {
+  /** Synced from the engine each frame; High unlocks per-ability signature animations. */
+  public graphicsQuality: GraphicsQuality = 'medium';
+
+  private get hiFi(): boolean {
+    return this.graphicsQuality === 'high';
+  }
+
   // ==========================================================================
   // RENDERING (EXPLICIT Z-LAYERS: GROUND ZONES, PROJECTILES, COMPANIONS, BARS)
   // ==========================================================================
@@ -82,6 +105,9 @@ export class AbilityRenderer {
       drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, n.currentRadius, n.color, alpha * 0.32);
       drawTintedPixelRing(ctx2d, vfx.novaRing, pos.x, pos.y, n.currentRadius + 2, PALETTE.outline, alpha * 0.72);
       drawTintedPixelRing(ctx2d, vfx.novaRing, pos.x, pos.y, n.currentRadius, n.ringColor, alpha * 0.92);
+      if (this.hiFi) {
+        decorateMageNova(ctx2d, sprites, n.sourceId, pos.x, pos.y, n.currentRadius, n.age, n.maxLife);
+      }
     }
 
     // 4. Ground Trails & Afterimages
@@ -114,6 +140,9 @@ export class AbilityRenderer {
     for (let i = 0; i < state.strikes.length; i++) {
       const s = state.strikes[i];
       const pos = worldToScreen(s.x, s.y);
+      if (this.hiFi && isMageVfxSource(s.sourceId)) {
+        decorateMageStrikeGround(ctx2d, sprites, { ...s, x: pos.x, y: pos.y });
+      }
 
       if (!s.impacted) {
         const progress = Math.min(1, s.elapsed / Math.max(0.01, s.delay));
@@ -143,6 +172,13 @@ export class AbilityRenderer {
       const tr = state.tripwires[i];
       const p1 = worldToScreen(tr.x1, tr.y1);
       const p2 = worldToScreen(tr.x2, tr.y2);
+      if (
+        tr.variant === 'decoy' &&
+        this.hiFi &&
+        drawMageDecoy(ctx2d, sprites, tr.sourceId, p1.x, p1.y, tr.radius, tr.color, tr.age, tr.maxLife)
+      ) {
+        continue;
+      }
       if (tr.variant === 'decoy') {
         const pulse = 1 + Math.sin(tr.age * 9) * 0.08;
         drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, p1.x, p1.y, tr.radius * 0.55 * pulse, tr.color, 0.72, tr.age * 2);
@@ -172,6 +208,21 @@ export class AbilityRenderer {
         const alpha = Math.max(0, 1 - m.lingerAge / 0.24);
         drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, m.radius, m.color, alpha * 0.5);
         drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pos.x, pos.y, m.radius, PALETTE.white, alpha * 0.9);
+      }
+      if (this.hiFi) {
+        decorateMageHexMark(
+          ctx2d,
+          sprites,
+          m.sourceId,
+          pos.x,
+          pos.y,
+          m.radius,
+          m.color,
+          m.age,
+          m.fuseDuration,
+          m.detonated,
+          m.lingerAge
+        );
       }
     }
   }
@@ -327,6 +378,12 @@ export class AbilityRenderer {
         b.x + Math.cos(b.angle) * b.length,
         b.y + Math.sin(b.angle) * b.length
       );
+      if (
+        this.hiFi &&
+        drawMageBeam(ctx2d, sprites, b.sourceId, s1.x, s1.y, s2.x, s2.y, b.width, b.color, b.age, b.maxLife)
+      ) {
+        continue;
+      }
       const pulseW = Math.max(6, Math.min(36, b.width * (0.8 + 0.25 * Math.sin(b.age * 40))));
 
       drawPixelSegment(ctx2d, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW + 4, PALETTE.outline, alpha * 0.65);
@@ -345,6 +402,14 @@ export class AbilityRenderer {
     // 3. Chain Lightning Arcs
     for (let i = 0; i < state.chains.length; i++) {
       const arc = state.chains[i];
+      if (this.hiFi) {
+        const pts = arc.points.map((p) => worldToScreen(p.x, p.y));
+        if (
+          drawMageChain(ctx2d, sprites, arc.sourceId, pts, arc.color, arc.lineWidth, arc.age, arc.maxLife, performance.now() / 1000)
+        ) {
+          continue;
+        }
+      }
       const alpha = Math.max(0, 1 - arc.age / arc.maxLife);
       const thickness = Math.max(8, Math.min(16, arc.lineWidth * 2.6));
 
@@ -360,6 +425,9 @@ export class AbilityRenderer {
     for (let i = 0; i < state.strikes.length; i++) {
       const s = state.strikes[i];
       const pos = worldToScreen(s.x, s.y);
+      if (this.hiFi && isMageVfxSource(s.sourceId) && drawMageStrike(ctx2d, sprites, { ...s, x: pos.x, y: pos.y })) {
+        continue;
+      }
 
       if (!s.impacted) {
         const progress = Math.min(1, s.elapsed / Math.max(0.01, s.delay));
@@ -425,6 +493,9 @@ export class AbilityRenderer {
     for (let i = 0; i < state.projectiles.length; i++) {
       const proj = state.projectiles[i];
       const pos = worldToScreen(proj.x, proj.y);
+      if (this.hiFi && isMageVfxSource(proj.sourceId) && drawMageProjectile(ctx2d, sprites, { ...proj, x: pos.x, y: pos.y })) {
+        continue;
+      }
 
       // Reaper's Pendulum pixel chain tether
       if (proj.tetherToPlayer) {
@@ -499,6 +570,9 @@ export class AbilityRenderer {
       const pr = state.prisms[i];
       const pos = worldToScreen(pr.x, pr.y);
       const pulse = 1 + Math.sin(pr.age * 7) * 0.08;
+      if (pr.variant === 'prism' && this.hiFi && drawMagePrism(ctx2d, sprites, pr.sourceId, pos.x, pos.y, pr.color, pr.age, pr.maxLife)) {
+        continue;
+      }
       if (pr.variant === 'prism') {
         drawTintedPixelRing(ctx2d, vfx.zoneRingSolid, pos.x, pos.y, 18 * pulse, pr.color, 0.78, pr.age * 1.5);
         drawRotatedPixelSprite(ctx2d, getTintedSprite(vfx.orbitalSingularity, pr.color), pos.x, pos.y, pr.age * 2.4, 1.85);
@@ -515,6 +589,9 @@ export class AbilityRenderer {
       const t = state.tethers[i];
       const p1 = worldToScreen(t.x1, t.y1);
       const p2 = worldToScreen(t.x2, t.y2);
+      if (this.hiFi && drawMageTether(ctx2d, sprites, t.sourceId, p1.x, p1.y, p2.x, p2.y, t.color, t.age, t.maxLife)) {
+        continue;
+      }
       if (t.variant === 'bola_snare') {
         drawTintedPixelRing(ctx2d, vfx.zoneVortex, p2.x, p2.y, 34, t.color, 0.88, t.age * 6);
         drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, p2.x, p2.y, 52, t.color, 0.55, -t.age * 3);
@@ -554,9 +631,13 @@ export class AbilityRenderer {
       const orb = state.orbiters[i];
       for (let k = 0; k < orb.count; k++) {
         const a = orb.baseAngle + (k * Math.PI * 2) / orb.count;
-        const ix = playerX + Math.cos(a) * orb.orbitRadius;
-        const iy = playerY + Math.sin(a) * orb.orbitRadius;
+        const orbitR = this.hiFi ? mageOrbitRadius(orb.sourceId, orb.orbitRadius, orb.age, k) : orb.orbitRadius;
+        const ix = playerX + Math.cos(a) * orbitR;
+        const iy = playerY + Math.sin(a) * orbitR;
         const pos = worldToScreen(ix, iy);
+        if (this.hiFi && drawMageOrbitItem(ctx2d, sprites, orb.sourceId, pos.x, pos.y, orb.itemRadius, orb.age, k)) {
+          continue;
+        }
 
         if (orb.visualKind === 'flail') {
           drawPixelSegment(ctx2d, vfx.chainLink, pScreen.x, pScreen.y, pos.x, pos.y, 10, undefined, 0.9, 14);

@@ -333,7 +333,7 @@ export class AbilityRunner {
     lineWidth = 3.5
   ): void {
     if (points.length < 2) return;
-    this.chainArcs.push({ points, color, age: 0, maxLife, lineWidth });
+    this.chainArcs.push({ sourceId: this.currentSourceId, points, color, age: 0, maxLife, lineWidth });
   }
 
   /**
@@ -5352,6 +5352,7 @@ export class AbilityRunner {
 
     if (points.length >= 2) {
       this.chainArcs.push({
+        sourceId: this.currentSourceId,
         points,
         color,
         age: 0,
@@ -5725,6 +5726,7 @@ export class AbilityRunner {
           }
         }
         this.chainArcs.push({
+          sourceId: pr.sourceId,
           points: [
             { x: pr.x, y: pr.y },
             { x: targetX, y: targetY },

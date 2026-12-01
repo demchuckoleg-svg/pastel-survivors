@@ -1,0 +1,51 @@
+<title>Mage Ability Animations</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for reviewing game art
+   IDEA a cabinet of looping test reels, like an animator's pencil-test wall
+   PICTURE fourteen live canvases drawn by the game's real renderer
+   COLOUR night-plum cabinet, cream ink, butter for active controls, the game's own grass in the reels
+   TYPE Pixelify Sans display + Inter text
+   LAYOUT title and controls across the top, then a wrapping grid of reels; one column on phones */
+:root{color-scheme:dark;--bg:#211b30;--panel:#2d2542;--edge:#4a3f66;--ink:#f7f2ff;--soft:#c9bfe0;--on:#ffd98a;--onInk:#2a2140}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.wrap{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:end;justify-content:space-between;margin-bottom:28px}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Pixelify Sans",system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 10px}
+.lede{margin:0;color:var(--soft);max-width:60ch}
+.controls{display:flex;flex-wrap:wrap;gap:14px 20px}
+.group{display:flex;align-items:center;gap:8px}
+.group span{color:var(--soft);font-size:14px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:3px}
+.seg button{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:7px;padding:10px 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+.seg button:hover{background:#3a3054}
+.seg button:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--onInk)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:22px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:10px 10px 16px}
+.stage{border-radius:8px;overflow:hidden;border:2px solid #15111f;aspect-ratio:360/225;background:#a9d39a}
+.stage canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.card h2{font:700 20px/1.2 "Pixelify Sans",system-ui,sans-serif;margin:14px 6px 4px}
+.card p{margin:0 6px;color:var(--soft);font-size:15px}
+.foot{color:var(--soft);font-size:14px;margin-top:28px}
+</style>
+<div class="band">
+  <header class="wrap">
+    <div>
+      <h1>Mage ability animations</h1>
+      <p class="lede">Every Mage ability on a loop, drawn by the game's own renderer. High is the new polish; switch to Medium to see how it looks today.</p>
+    </div>
+    <div class="controls">
+      <div class="group"><span>Graphics</span><div class="seg"><button data-q="medium" aria-pressed="false">Medium (today)</button><button data-q="high" aria-pressed="true">High (new)</button></div></div>
+      <div class="group"><span>Speed</span><div class="seg"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.25" aria-pressed="false">¼×</button></div></div>
+      <div class="group"><span>Zoom</span><div class="seg"><button data-z="1" aria-pressed="false">1×</button><button data-z="1.3" aria-pressed="true">1.3×</button></div></div>
+    </div>
+  </header>
+  <main class="wrap" id="grid"></main>
+  <p class="wrap foot">Hit effects (marshmallow puffs, ice chips, gumball confetti) spawn from real damage events, so they show in game but not in these reels.</p>
+</div>
+<script>/*BUNDLE*/</script>
