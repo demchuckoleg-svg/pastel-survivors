@@ -106,7 +106,7 @@ import { resolveDefaultWsUrl, type NetConnectionState } from '../netClient';
  *  - Game Over & Co-op Match Summary Modals
  */
 
-type PauseMobileTab = 'stats' | 'synergies';
+type PauseTab = 'stats' | 'synergies';
 type MenuView =
   | 'title'
   | 'class_select'
@@ -238,7 +238,7 @@ export class UIManager {
   private selectedHeroDetail: HeroId | null = null;
   private selectedAbilityDetail: AbilityId | null = null;
   private confirmResetSave = false;
-  private pauseTab: PauseMobileTab = 'stats';
+  private pauseTab: PauseTab = 'stats';
   private pauseConfirmAction: PauseConfirmAction = null;
   private debugUnlocked = false;
 
@@ -488,6 +488,24 @@ export class UIManager {
       this.game.audio.unlock();
       this.game.audio.playClick();
       this.toggleDebugUnlocked();
+      return;
+    }
+
+    // Tab switches the pause menu between Stats and Fusions (desktop)
+    if (
+      !e.repeat &&
+      e.key === 'Tab' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !this.pauseConfirmAction &&
+      ((!this.game.isCoopMode() && state === 'paused') ||
+        (this.game.isCoopMode() && state === 'playing' && this.game.isCoopPauseOpen()))
+    ) {
+      e.preventDefault();
+      this.pauseTab = this.pauseTab === 'stats' ? 'synergies' : 'stats';
+      this.game.audio.playClick();
+      this.renderPauseModal();
       return;
     }
 
@@ -3399,8 +3417,8 @@ export class UIManager {
       })
       .join('');
 
-    const statsHiddenMobile = this.pauseTab !== 'stats' ? 'pause-panel-hidden-mobile' : '';
-    const synHiddenMobile = this.pauseTab !== 'synergies' ? 'pause-panel-hidden-mobile' : '';
+    const statsHidden = this.pauseTab !== 'stats' ? 'pause-panel-hidden' : '';
+    const synHidden = this.pauseTab !== 'synergies' ? 'pause-panel-hidden' : '';
 
     this.pauseLayer.classList.toggle('coop-live-pause', isCoop);
 
@@ -3478,16 +3496,16 @@ export class UIManager {
         }
 
         <div class="pause-tabs">
-          <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'stats' ? 'active' : ''}" data-pause-tab="stats">
+          <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'stats' ? 'active' : ''}" data-pause-tab="stats" title="${ru ? 'Переключить: Tab' : 'Switch tabs: Tab'}">
             ${ru ? 'СТАТЫ И ПАССИВКИ' : 'STATS & PASSIVES'}
           </button>
-          <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'synergies' ? 'active' : ''}" data-pause-tab="synergies">
+          <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'synergies' ? 'active' : ''}" data-pause-tab="synergies" title="${ru ? 'Переключить: Tab' : 'Switch tabs: Tab'}">
             ${ru ? 'СЛИЯНИЯ' : 'FUSIONS'} (${fp.active}/${fp.max})
           </button>
         </div>
 
         <div class="pause-grid">
-          <div class="pause-section ${statsHiddenMobile}" data-pause-panel="stats">
+          <div class="pause-section ${statsHidden}" data-pause-panel="stats">
             ${statSheetHtml}
 
             <h3 class="pause-section-title" style="margin-top:4px">
@@ -3527,7 +3545,7 @@ export class UIManager {
             </div>
           </div>
 
-          <div class="pause-section ${synHiddenMobile}" data-pause-panel="synergies">
+          <div class="pause-section ${synHidden}" data-pause-panel="synergies">
             <h3 class="pause-section-title">
               <span>${escapeHtml(heroName)} — ${ru ? `Рецепты слияний (${synergies.length} веток • Макс. 3/забег)` : `Fusion Recipes (${synergies.length} Paths • Max 3/Run)`}</span>
               <span class="px-pill fusion-progress-pill">${escapeHtml(fpLabel)}</span>
@@ -3689,11 +3707,11 @@ export class UIManager {
       this.updateMuteButtons(this.game.audio.isMuted());
     });
 
-    // Bind Mobile Pause Tabs
+    // Bind Pause Tabs (Stats / Fusions) — same on desktop and mobile
     const tabBtns = this.pauseLayer.querySelectorAll<HTMLButtonElement>('[data-pause-tab]');
     tabBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.pauseTab = btn.dataset.pauseTab as PauseMobileTab;
+        this.pauseTab = btn.dataset.pauseTab as PauseTab;
         this.game.audio.playClick();
         this.renderPauseModal();
       });
