@@ -2492,12 +2492,13 @@ export class GameSimulation {
         if (p.waferAegisTimer <= 0) {
           p.waferAegisTimer = p.computedStats.waferAegisIntervalSec;
           const shieldAmt = Math.min(
-            Math.round(p.maxHp * 0.35),
+            Math.round(p.maxHp * 0.3),
             Math.round(18 + p.level * 1.6)
           );
           p.shieldHp = Math.max(p.shieldHp, shieldAmt);
           p.shieldTimer = Math.max(p.shieldTimer, p.computedStats.waferAegisIntervalSec + 1.0);
-          this.triggerWaferAegisShockwave(p);
+          // No shockwave on refresh: only a shattering hit blasts enemies back (see damagePlayer),
+          // so hordes get a window to chip Knight between refreshes.
         }
       }
 
