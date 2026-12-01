@@ -34,7 +34,18 @@ import type {
   InterpolatedEnemy,
   InterpolatedPlayer,
 } from '../netClient';
-import type { TeammateEffectsMode } from './storage';
+import type { GraphicsQuality, TeammateEffectsMode } from './storage';
+import {
+  decorateMageNova,
+  decorateMageStrikeGround,
+  drawMageBeam,
+  drawMageChain,
+  drawMageOrbitItem,
+  drawMageProjectile,
+  drawMageStrike,
+  isMageVfxSource,
+  mageOrbitRadius,
+} from './renderer/mageVfx';
 
 type WorldToScreenFn = (wx: number, wy: number) => { x: number; y: number };
 
@@ -66,6 +77,8 @@ interface VisualProjectile {
 }
 
 interface VisualBeam {
+  /** Ability / branch that spawned it (High-tier VFX styling). */
+  sourceId?: string;
   ownerSlotId: number;
   x: number;
   y: number;
@@ -81,6 +94,8 @@ interface VisualBeam {
 }
 
 interface VisualNova {
+  /** Ability / branch that spawned it (High-tier VFX styling). */
+  sourceId?: string;
   ownerSlotId: number;
   x: number;
   y: number;
@@ -119,6 +134,8 @@ interface VisualOrbit {
 }
 
 interface VisualStrike {
+  /** Ability / branch that spawned it (High-tier VFX styling). */
+  sourceId?: string;
   ownerSlotId: number;
   visualKind:
     | 'earth_spike'
@@ -141,6 +158,8 @@ interface VisualStrike {
 }
 
 interface VisualChain {
+  /** Ability / branch that spawned it (High-tier VFX styling). */
+  sourceId?: string;
   ownerSlotId: number;
   points: Array<{ x: number; y: number }>;
   color: string;
@@ -237,6 +256,14 @@ export class CoopVfxSystem {
   private lastBossAttackId: string | null = null;
   private telegraphStartPos = new Map<number, { x: number; y: number }>();
   private teammateEffectsMode: TeammateEffectsMode = 'full';
+
+  /** Synced from the engine each frame; High unlocks per-ability signature animations. */
+  public graphicsQuality: GraphicsQuality = 'medium';
+
+  /** High-tier signature visuals only for effects drawn at (near) full opacity: self + Full teammates. */
+  private hiFi(op: number): boolean {
+    return this.graphicsQuality === 'high' && op >= 0.9;
+  }
 
   public setTeammateEffectsMode(mode: TeammateEffectsMode): void {
     this.teammateEffectsMode = mode;
@@ -624,6 +651,7 @@ export class CoopVfxSystem {
             PALETTE.lavender,
           ];
           this.beams.push({
+            sourceId: ev.abilityId,
             ownerSlotId,
             x: originX,
             y: originY,
@@ -643,6 +671,7 @@ export class CoopVfxSystem {
             for (const dir of [-1, 1] as const) {
               const colorIdx = (k * 2 + (dir > 0 ? 1 : 2)) % pastelPalette.length;
               this.beams.push({
+                sourceId: ev.abilityId,
                 ownerSlotId,
                 x: originX,
                 y: originY,
@@ -690,6 +719,7 @@ export class CoopVfxSystem {
                 : 0.18
               : (i - (beamCount - 1) / 2) * spreadStep;
           this.beams.push({
+            sourceId: ev.abilityId,
             ownerSlotId,
             x: originX,
             y: originY,
@@ -708,6 +738,7 @@ export class CoopVfxSystem {
 
       case 'nova': {
         this.novas.push({
+          sourceId: ev.abilityId,
           ownerSlotId,
           x: originX,
           y: originY,
@@ -820,6 +851,7 @@ export class CoopVfxSystem {
           const isMeteorKind = visualKind === 'meteor' || visualKind === 'cataclysm_meteor';
           const areaScale = isMeteorKind ? Math.max(0.5, bigAoeAreaMult(ownerAreaMult)) : 1;
           this.strikes.push({
+            sourceId: ev.abilityId,
             ownerSlotId,
             visualKind,
             spriteId:
@@ -855,6 +887,7 @@ export class CoopVfxSystem {
           });
         }
         this.chains.push({
+          sourceId: ev.abilityId,
           ownerSlotId,
           points,
           color,
@@ -959,6 +992,7 @@ export class CoopVfxSystem {
         const px = originX + Math.cos(aimAngle) * 76;
         const py = originY + Math.sin(aimAngle) * 76;
         this.strikes.push({
+          sourceId: ev.abilityId,
           ownerSlotId,
           visualKind: 'earth_spike',
           x: px,
@@ -973,6 +1007,7 @@ export class CoopVfxSystem {
         const nearest = this.findNearestEnemies(px, py, enemies, 1, 360)[0];
         if (nearest) {
           this.chains.push({
+            sourceId: ev.abilityId,
             ownerSlotId,
             points: [
               { x: px, y: py },
@@ -992,6 +1027,7 @@ export class CoopVfxSystem {
         const mx = target ? target.x : originX + Math.cos(aimAngle) * 140;
         const my = target ? target.y : originY + Math.sin(aimAngle) * 140;
         this.strikes.push({
+          sourceId: ev.abilityId,
           ownerSlotId,
           visualKind: 'meteor',
           x: mx,
@@ -1010,6 +1046,7 @@ export class CoopVfxSystem {
         const nearest = this.findNearestEnemies(originX, originY, enemies, 1, 420)[0];
         if (nearest) {
           this.chains.push({
+            sourceId: ev.abilityId,
             ownerSlotId,
             points: [
               { x: originX, y: originY },
@@ -1021,6 +1058,7 @@ export class CoopVfxSystem {
             lineWidth: 3.8,
           });
           this.novas.push({
+            sourceId: ev.abilityId,
             ownerSlotId,
             x: nearest.x,
             y: nearest.y,
@@ -1041,6 +1079,7 @@ export class CoopVfxSystem {
         const cy = originY + Math.sin(aimAngle) * 86;
         const halfSpan = Math.max(52, Math.min(90, stats?.area ?? 62));
         this.chains.push({
+          sourceId: ev.abilityId,
           ownerSlotId,
           points: [
             { x: cx - Math.cos(perp) * halfSpan, y: cy - Math.sin(perp) * halfSpan },
@@ -1092,6 +1131,7 @@ export class CoopVfxSystem {
 
       case 'counter_stance': {
         this.novas.push({
+          sourceId: ev.abilityId,
           ownerSlotId,
           x: originX,
           y: originY,
@@ -1361,6 +1401,9 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(s.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(s.x, s.y);
+      if (this.hiFi(op) && s.sourceId && isMageVfxSource(s.sourceId)) {
+        decorateMageStrikeGround(ctx, getSprites(), { ...s, sourceId: s.sourceId, x: pos.x, y: pos.y });
+      }
 
       if (s.elapsed < s.delay) {
         const progress = Math.min(1, s.elapsed / Math.max(0.01, s.delay));
@@ -1446,6 +1489,13 @@ export class CoopVfxSystem {
         b.x + Math.cos(b.angle) * b.length,
         b.y + Math.sin(b.angle) * b.length
       );
+      if (
+        this.hiFi(op) &&
+        b.sourceId &&
+        drawMageBeam(ctx, sprites, b.sourceId, s1.x, s1.y, s2.x, s2.y, b.width, b.color, b.age, b.maxLife)
+      ) {
+        continue;
+      }
       const pulseW = Math.max(6, Math.min(36, b.width * (0.82 + 0.22 * Math.sin(b.age * 40))));
 
       drawPixelSegment(ctx, vfx.beamBody, s1.x, s1.y, s2.x, s2.y, pulseW + 4, PALETTE.outline, alpha * 0.65);
@@ -1468,6 +1518,12 @@ export class CoopVfxSystem {
       const arc = this.chains[i];
       const op = this.getOpacityForOwner(arc.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
+      if (this.hiFi(op)) {
+        const pts = arc.points.map((p) => toScreen(p.x, p.y));
+        if (drawMageChain(ctx, sprites, arc.sourceId, pts, arc.color, arc.lineWidth, arc.age, arc.maxLife, performance.now() / 1000)) {
+          continue;
+        }
+      }
       const alpha = Math.max(0, 1 - arc.age / arc.maxLife) * op;
       const thickness = Math.max(8, Math.min(16, arc.lineWidth * 2.6));
 
@@ -1485,6 +1541,9 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(s.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(s.x, s.y);
+      if (this.hiFi(op) && isMageVfxSource(s.sourceId) && drawMageStrike(ctx, sprites, { ...s, sourceId: s.sourceId ?? '', x: pos.x, y: pos.y })) {
+        continue;
+      }
 
       ctx.save();
       ctx.globalAlpha = op;
@@ -1558,6 +1617,9 @@ export class CoopVfxSystem {
           ? (proj.maxLife - proj.age) / (proj.maxLife * 0.2)
           : 1;
       const alpha = Math.max(0, Math.min(1, fade)) * op;
+      if (this.hiFi(op) && fade >= 1 && isMageVfxSource(proj.sourceId) && drawMageProjectile(ctx, sprites, { ...proj, x: pos.x, y: pos.y })) {
+        continue;
+      }
 
       const isFirestorm =
         proj.sourceId === 'firestorm' ||
@@ -1694,9 +1756,13 @@ export class CoopVfxSystem {
 
       for (let k = 0; k < orb.count; k++) {
         const a = orb.baseAngle + (k * Math.PI * 2) / orb.count;
-        const ix = owner.x + Math.cos(a) * orb.orbitRadius;
-        const iy = owner.y + Math.sin(a) * orb.orbitRadius;
+        const orbitR = this.hiFi(op) ? mageOrbitRadius(orb.sourceId, orb.orbitRadius, orb.age, k) : orb.orbitRadius;
+        const ix = owner.x + Math.cos(a) * orbitR;
+        const iy = owner.y + Math.sin(a) * orbitR;
         const pos = toScreen(ix, iy);
+        if (this.hiFi(op) && drawMageOrbitItem(ctx, sprites, orb.sourceId, pos.x, pos.y, orb.itemRadius, orb.age, k)) {
+          continue;
+        }
 
         ctx.save();
         ctx.globalAlpha = op;
@@ -1897,6 +1963,9 @@ export class CoopVfxSystem {
     drawTintedPixelRing(ctx, vfx.zoneFill, pos.x, pos.y, radius, n.color, alpha * 0.34);
     drawTintedPixelRing(ctx, vfx.novaRing, pos.x, pos.y, radius + 2, PALETTE.outline, alpha * 0.72);
     drawTintedPixelRing(ctx, vfx.novaRing, pos.x, pos.y, radius, n.ringColor, alpha * 0.9);
+    if (this.hiFi(op) && n.sourceId) {
+      decorateMageNova(ctx, getSprites(), n.sourceId, pos.x, pos.y, radius, n.age, n.maxLife);
+    }
   }
 
   private pushProjectile(p: VisualProjectile): void {

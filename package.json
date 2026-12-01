@@ -15,7 +15,8 @@
     "sim:balance": "esbuild src/server/sim-balance.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist-server/sim-balance.js && node dist-server/sim-balance.js",
     "build": "vite build",
     "build:server": "esbuild src/server/index.ts --bundle --platform=node --target=node22 --format=esm --banner:js=\"import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);\" --outfile=dist-server/index.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:showcase": "node scripts/build-showcase.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

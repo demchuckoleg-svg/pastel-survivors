@@ -87,6 +87,7 @@ import { RunTelemetry, downloadCsv, type TelemetrySnapshot, type TelemetryMeta }
 import { CoopVfxSystem } from './coopVfx';
 import { InputManager } from './input';
 import { AbilityRenderer } from './renderer/abilityRenderer';
+import { getMageHitSignature } from './renderer/mageVfx';
 import { BossRenderer } from './renderer/bossRenderer';
 import {
   getGraphicsQualityPreference,
@@ -1682,7 +1683,7 @@ export class GameEngine {
             damageNumberColor(ev.isCrit, critTier, ev.shattered),
             ev.isCrit || ev.shattered
           );
-          this.spawnHitBurst(ev.x, ev.y, ev.color, ev.isCrit || ev.shattered, true);
+          this.spawnHitBurst(ev.x, ev.y, ev.color, ev.isCrit || ev.shattered, true, ev.sourceId);
           if (!ev.silent) {
             this.audio.playHit(ev.isCrit);
           }
@@ -2142,7 +2143,8 @@ export class GameEngine {
     y: number,
     color: string,
     isCrit: boolean,
-    isOwnHit: boolean
+    isOwnHit: boolean,
+    sourceId?: string
   ): void {
     if (this.graphicsQuality === 'low') {
       if (isOwnHit && isCrit) {
@@ -2184,6 +2186,19 @@ export class GameEngine {
       gravity: 160,
       shape: 'debris',
     });
+
+    // High: per-ability hit signature (marshmallow puffs, ice chips, gumball confetti, ...)
+    const sig = isOwnHit ? getMageHitSignature(sourceId) : undefined;
+    if (sig) {
+      this.spawnParticles(x, y, sig.colors[Math.floor(Math.random() * sig.colors.length)], sig.count, {
+        speedMin: 40,
+        speedMax: 140,
+        sizeMin: sig.sizeMin,
+        sizeMax: sig.sizeMax,
+        gravity: sig.gravity,
+        shape: sig.shape,
+      });
+    }
   }
 
   private spawnDeathPuff(x: number, y: number, color: string, count: number): void {
@@ -2570,6 +2585,7 @@ export class GameEngine {
     this.renderPickups(ctx);
 
     // Layer 2: Player ground zones / auras (Healing Mist, pools, novas, trails, strike ground marks)
+    this.abilityRenderer.graphicsQuality = this.graphicsQuality;
     for (const runner of this.sim.abilityRunners.values()) {
       this.abilityRenderer.renderPlayerGroundZones(
         runner.getRenderState(),
@@ -2737,6 +2753,7 @@ export class GameEngine {
     this.renderCoopPickups(ctx, world);
 
     // Layer 2: Player ground zones / auras (Healing Mist, pools, novas, trails, strike ground marks)
+    this.coopVfx.graphicsQuality = this.graphicsQuality;
     this.coopVfx.renderPlayerGroundZones(ctx, selfSlotId, toScreen);
 
     // Layer 3: All player projectiles, beams, and player hit particles

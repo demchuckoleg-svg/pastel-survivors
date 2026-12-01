@@ -78,6 +78,15 @@ export interface VfxSpriteAtlas {
   reticle: HTMLCanvasElement;
   joystickRing: HTMLCanvasElement;
   joystickKnob: HTMLCanvasElement;
+
+  // High-graphics Mage ability polish
+  mageMarshmallow: [HTMLCanvasElement, HTMLCanvasElement];
+  mageMarshmallowToast: HTMLCanvasElement;
+  mageSnowflake: HTMLCanvasElement;
+  mageSparkle: HTMLCanvasElement;
+  mageCrack: HTMLCanvasElement;
+  mageMacaron: HTMLCanvasElement;
+  mageTaffySegment: HTMLCanvasElement;
 }
 
 // ============================================================================
@@ -1191,6 +1200,157 @@ const JOYSTICK_KNOB_HALF = [
   '................',
 ].map((r) => r.slice(0, 8));
 
+// ============================================================================
+// HIGH-GRAPHICS MAGE ABILITY POLISH SPRITES
+// ============================================================================
+
+/** Sugar Bolt: toasted marshmallow facing +x with a flame trailing behind (2 flicker frames). */
+const MAGE_MARSHMALLOW_0 = [
+  '................',
+  '................',
+  '................',
+  '.....r...kkkkk..',
+  '...rrpr.kwwwwwk.',
+  '..rppyrkwwwwwcck',
+  '.rpyyyykwwwwwcck',
+  'rpyywyykcwwwwcck',
+  '.rpyyyykcwwwwcck',
+  '..rppyrkccccccck',
+  '...rrpr.kCCCCCk.',
+  '.....r...kkkkk..',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+const MAGE_MARSHMALLOW_1 = [
+  '................',
+  '................',
+  '................',
+  '......r..kkkkk..',
+  '..rrrpr.kwwwwwk.',
+  '.rpppyrkwwwwwcck',
+  'rpyyyyykwwwwwcck',
+  '.ryywyykcwwwwcck',
+  'rpyyyyykcwwwwcck',
+  '.rpppyrkccccccck',
+  '..rrrpr.kCCCCCk.',
+  '......r..kkkkk..',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
+/** White mask of the marshmallow body only, tinted brown as it toasts in flight. */
+const MAGE_MARSHMALLOW_TOAST_OVERRIDES: Readonly<Record<string, string | null>> = {
+  r: null,
+  p: null,
+  y: null,
+  k: null,
+  w: '#ffffff',
+  c: '#ffffff',
+  C: '#ffffff',
+};
+
+const MAGE_SNOWFLAKE = [
+  '................',
+  '.......w........',
+  '.....w.w.w......',
+  '..w...www...w...',
+  '...w...w...w....',
+  '....w..w..w.....',
+  '.w...w.w.w...w..',
+  '.wwwwwwwwwwwww..',
+  '.w...w.w.w...w..',
+  '....w..w..w.....',
+  '...w...w...w....',
+  '..w...www...w...',
+  '.....w.w.w......',
+  '.......w........',
+  '................',
+  '................',
+];
+
+const MAGE_SPARKLE = [
+  '................',
+  '................',
+  '.......w........',
+  '.......w........',
+  '.......w........',
+  '......www.......',
+  '.....wwwww......',
+  '..wwwwwwwwwww...',
+  '.....wwwww......',
+  '......www.......',
+  '.......w........',
+  '.......w........',
+  '.......w........',
+  '................',
+  '................',
+  '................',
+];
+
+const MAGE_CRACK = [
+  '................',
+  '......w.........',
+  '......w.....w...',
+  '.......w...w....',
+  '.......w..w.....',
+  '..w.....ww......',
+  '...ww...w.......',
+  '.....wwww.......',
+  '........ww...w..',
+  '.......w..www...',
+  '......w.....w...',
+  '.....w......w...',
+  '....w........w..',
+  '................',
+  '................',
+  '................',
+];
+
+/** Mirage Macaron decoy: lavender shells with a cream filling. */
+const MAGE_MACARON_HALF = [
+  '................',
+  '................',
+  '................',
+  '.....kkk',
+  '...kkvvv',
+  '..kvvwwv',
+  '..kvvvvv',
+  '..klllll',
+  '.kcccccc',
+  '.kzczczc',
+  '..kLLLLL',
+  '..klllll',
+  '..kvllll',
+  '...kkLLL',
+  '.....kkk',
+  '................',
+].map((r) => r.slice(0, 8));
+
+/** Taffy Singularity Link: striped stretchy taffy rope segment. */
+const MAGE_TAFFY_SEGMENT = [
+  '................',
+  '................',
+  '................',
+  '................',
+  'kkkkkkkkkkkkkkkk',
+  'llvvwwllllvvwwll',
+  'lvvwwllllvvwwlll',
+  'vvwwllllvvwwllll',
+  'vwwllllvvwwllllv',
+  'wwllllvvwwllllvv',
+  'kkkkkkkkkkkkkkkk',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+
 export function bakeVfxSprites(): VfxSpriteAtlas {
   return {
     turretBase: bakeMirrored(TURRET_BASE_HALF, 8),
@@ -1261,5 +1421,13 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     reticle: bakeMirrored(RETICLE_HALF, 8),
     joystickRing: bakeMirrored(JOYSTICK_RING_HALF, 8),
     joystickKnob: bakeMirrored(JOYSTICK_KNOB_HALF, 8),
+
+    mageMarshmallow: [bakeMatrix(MAGE_MARSHMALLOW_0), bakeMatrix(MAGE_MARSHMALLOW_1)],
+    mageMarshmallowToast: bakeMatrix(MAGE_MARSHMALLOW_0, MAGE_MARSHMALLOW_TOAST_OVERRIDES),
+    mageSnowflake: bakeMatrix(MAGE_SNOWFLAKE),
+    mageSparkle: bakeMatrix(MAGE_SPARKLE),
+    mageCrack: bakeMatrix(MAGE_CRACK),
+    mageMacaron: bakeMirrored(MAGE_MACARON_HALF, 8),
+    mageTaffySegment: bakeMatrix(MAGE_TAFFY_SEGMENT),
   };
 }
