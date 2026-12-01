@@ -1,4 +1,5 @@
 import { PALETTE } from './palette';
+import { SHINOBI_ABILITIES } from './shinobiAbilities';
 import type {
   AbilityDef,
   AbilityId,
@@ -2991,6 +2992,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       areaMult: 0.1,
     }),
   },
+
+  // SHINOBI (16) — see shinobiAbilities.ts
+  ...SHINOBI_ABILITIES,
 };
 
 /**

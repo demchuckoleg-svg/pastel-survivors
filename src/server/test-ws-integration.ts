@@ -254,10 +254,12 @@ function testProtocolBinaryRoundTrips(): void {
         hpPct: 0,
         level: 3,
         stateFlags: WirePlayerFlag.DOWNED | WirePlayerFlag.BEING_REVIVED,
-        classId: 'ranger',
+        classId: 'shinobi',
         revivePct: 45,
         sugar: 0,
         streakPct: 0,
+        combo: 37,
+        heroFlags: 0b0101,
       },
     ],
     enemies: [
@@ -299,6 +301,10 @@ function testProtocolBinaryRoundTrips(): void {
   assert.equal(decoded.players.length, 2);
   assert.equal(decoded.players[0].classId, 'knight');
   assert.equal(decoded.players[1].revivePct, 45);
+  assert.equal(decoded.players[1].classId, 'shinobi');
+  assert.equal(decoded.players[1].combo, 37);
+  assert.equal(decoded.players[1].heroFlags, 0b0101);
+  assert.equal(decoded.players[0].combo, 0);
   assert.equal(decoded.enemies.length, 2);
   assert.equal(decoded.enemies[0].type, 'golem');
   assert.equal(decoded.enemies[0].flags, WireEnemyFlag.ELITE | WireEnemyFlag.CHILLED);
@@ -563,7 +569,7 @@ async function runIntegrationTests(): Promise<void> {
 
     // Select classes, set pace, toggle ready
     c1.sendJson({ type: 'SELECT_CLASS', heroId: 'knight' });
-    c2.sendJson({ type: 'SELECT_CLASS', heroId: 'ranger' });
+    c2.sendJson({ type: 'SELECT_CLASS', heroId: 'shinobi' });
     c1.sendJson({ type: 'SET_PACE', paceMode: 'coop_pace' });
     c1.sendJson({ type: 'TOGGLE_READY', ready: true });
     c2.sendJson({ type: 'TOGGLE_READY', ready: true });
@@ -574,7 +580,7 @@ async function runIntegrationTests(): Promise<void> {
       return Boolean(
         p1?.heroId === 'knight' &&
           p1?.ready &&
-          p2?.heroId === 'ranger' &&
+          p2?.heroId === 'shinobi' &&
           p2?.ready
       );
     });
@@ -600,7 +606,7 @@ async function runIntegrationTests(): Promise<void> {
     const startP1 = initSnap1.players.find((p) => p.id === c1Joined.slotId)!;
     const startP2 = initSnap2.players.find((p) => p.id === c2Joined.slotId)!;
     assert.equal(startP1.classId, 'knight');
-    assert.equal(startP2.classId, 'ranger');
+    assert.equal(startP2.classId, 'shinobi');
 
     // Send continuous binary INPUT packets: P1 moves right (+x), P2 moves down (+y)
     c1.sendBinary(encodeClientInput({ dx: 1, dy: 0, aimAngle: 0, manualAim: true, seq: 1 }));

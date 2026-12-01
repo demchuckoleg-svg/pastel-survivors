@@ -19,6 +19,7 @@ import type {
   ProjectileSpriteId,
   SynergyId,
 } from '../data/types';
+import type { ShinobiState } from './shinobi';
 import type { SpatialEntity } from './spatialHash';
 
 export type AimMode = 'auto' | 'mouse';
@@ -53,6 +54,12 @@ export const PlayerStateFlag = {
   INVULNERABLE: 1 << 2,
   REVIVING_ALLY: 1 << 3,
   BEING_REVIVED: 1 << 4,
+  /** Shinobi: Flick Hop off cooldown. */
+  FLICK_READY: 1 << 5,
+  /** Shinobi: Hidden Blade (+100% crit) active after a Perfect Dodge. */
+  HIDDEN_BLADE: 1 << 6,
+  /** Shinobi: vanished into the shadows (Hundred Shade Waltz), untargetable. */
+  SHADOW: 1 << 7,
 } as const;
 
 /**
@@ -67,6 +74,8 @@ export const EnemyStateFlag = {
   TAUNTED: 1 << 4,
   ELITE: 1 << 5,
   ARMOR_SHRED: 1 << 6,
+  /** Shinobi Soft Spots: all four sides broken → Exposed (+30% damage taken). */
+  EXPOSED: 1 << 7,
 } as const;
 
 export interface PlayerInput {
@@ -265,6 +274,8 @@ export interface PlayerState {
   /** Currently active head batch of choices (kept synced with `pendingChoiceQueue[0]?.choices ?? []`). */
   pendingChoices: LevelUpChoice[];
   pendingArtifactChoices: ArtifactDef[];
+  /** Shinobi-only hop / combo / soft-spot state (undefined for other heroes). */
+  shinobi?: ShinobiState;
 }
 
 export interface EnemyEntity extends SpatialEntity {
@@ -314,6 +325,12 @@ export interface EnemyEntity extends SpatialEntity {
   lungeDirX?: number;
   lungeDirY?: number;
   bossEncounterIndex?: number;
+  /** Shinobi Soft Spots: bitmask of broken sides (elites/bosses, bits 0..3). */
+  softSpotMask?: number;
+  /** Shinobi Soft Spots: Exposed (+30% damage taken) seconds remaining. */
+  exposedTimer?: number;
+  /** Shinobi Soft Spots: per-enemy combo credit cooldown. */
+  softSpotIcd?: number;
   alive: boolean;
 }
 
@@ -373,6 +390,8 @@ export interface DamageOptions {
   silent?: boolean;
   /** Prevents secondary artifact procs (e.g. Sour Lemon Battery) from recursively re-triggering. */
   isSecondaryProc?: boolean;
+  /** Non-boss enemies left at or below this fraction of max HP after the hit are executed. */
+  executeBelowPct?: number;
 }
 
 export interface ParticleBurstOptions {
@@ -836,6 +855,10 @@ export interface ActiveStrikeOrRain {
   screenShake?: number;
   /** Visual-only: caster's `area` stat multiplier, used to scale falling meteor sprites. */
   areaScale?: number;
+  /** Non-boss foes left at/below this fraction of max HP are executed. */
+  executeBelowPct?: number;
+  chillDuration?: number;
+  chillFactor?: number;
 }
 
 export interface ActiveChainArc {
@@ -863,6 +886,10 @@ export interface ActiveTurret {
   fireInterval: number;
   barrageTimer: number;
   isArtillery: boolean;
+  /** Shinobi Afterimage Clone: renders as a translucent hero and throws kunai. */
+  isShinobiClone?: boolean;
+  /** Clone prefers bosses / elites in range. */
+  bossLock?: boolean;
 }
 
 export interface ActiveGroundTrail {
@@ -880,6 +907,9 @@ export interface ActiveGroundTrail {
   hitCooldowns: Map<number, number>;
   heroId?: ClassId;
   facingLeft?: boolean;
+  /** Telemetry source for damage lanes (defaults to 'trail'). */
+  sourceId?: string;
+  chillDuration?: number;
 }
 
 export interface ActiveZone {
@@ -911,6 +941,8 @@ export interface ActiveZone {
   pullStrength?: number;
   burnDps?: number;
   burnDuration?: number;
+  /** Mine: on first enemy contact, blasts everything within this radius and expires. */
+  detonateOnContact?: number;
 }
 
 export interface ActiveTotem {
@@ -972,6 +1004,10 @@ export interface ActiveDetonationMark {
   spawnVampOrb?: boolean;
   chainOnPop?: boolean;
   consumeDebuffs?: boolean;
+  /** Shinobi Death Mark: pops early once the caster is this far (px) from the host. */
+  detonateWhenFar?: number;
+  /** Non-boss foes left at/below this fraction of max HP are executed. */
+  executeBelowPct?: number;
 }
 
 export interface ActiveTetherLink {
@@ -996,6 +1032,8 @@ export interface ActiveTetherLink {
   armorShredBonus?: number;
   spawnVampOrb?: boolean;
   rootEnemy?: boolean;
+  /** Shinobi Ink Snare: non-boss target is dragged to stay within this distance behind the player. */
+  dragBehindPlayer?: number;
 }
 
 export interface ActiveTripwireTrap {

@@ -1,5 +1,14 @@
 import type { HeroId } from '@shared/data/types';
 import { bakeMirrored } from './spriteCache';
+import {
+  SHINOBI_BACK_LEG,
+  SHINOBI_FRONT_LEG,
+  SHINOBI_GEAR_ATTACK,
+  SHINOBI_GEAR_IDLE,
+  SHINOBI_GEAR_WALK,
+  SHINOBI_IDLE_HALF,
+  SHINOBI_WALK_BODY_HALF,
+} from './shinobiSprites';
 
 /**
  * 32x32 playable hero sprites with 4-frame animations:
@@ -785,8 +794,34 @@ const MOCHI_BRAWLER_FISTS_ATTACK: ReadonlyArray<PixelOverlay> = [
   [30, 13, 'o'], [30, 21, 'o'],
 ];
 
+const SHINOBI_STRIDE_LEFT = buildStrideOverlays({
+  side: 'left',
+  yStart: 23,
+  yEnd: 27,
+  frontLegRows: SHINOBI_FRONT_LEG,
+  backLegRows: SHINOBI_BACK_LEG,
+  leftCol: 9,
+  rightCol: 19,
+});
+
+const SHINOBI_STRIDE_RIGHT = buildStrideOverlays({
+  side: 'right',
+  yStart: 23,
+  yEnd: 27,
+  frontLegRows: SHINOBI_FRONT_LEG,
+  backLegRows: SHINOBI_BACK_LEG,
+  leftCol: 9,
+  rightCol: 19,
+});
+
 export function bakeHeroes32(): Record<HeroId, HeroSpriteFrames> {
   return {
+    shinobi: [
+      bakeMirrored(SHINOBI_IDLE_HALF, 16, undefined, SHINOBI_GEAR_IDLE),
+      bakeMirrored(SHINOBI_WALK_BODY_HALF, 16, undefined, [...SHINOBI_STRIDE_LEFT, ...SHINOBI_GEAR_WALK]),
+      bakeMirrored(SHINOBI_WALK_BODY_HALF, 16, undefined, [...SHINOBI_STRIDE_RIGHT, ...SHINOBI_GEAR_WALK]),
+      bakeMirrored(SHINOBI_IDLE_HALF, 16, undefined, SHINOBI_GEAR_ATTACK),
+    ],
     mage: [
       bakeMirrored(MAGE_IDLE_HALF, 16, undefined, MAGE_STAFF_IDLE),
       bakeMirrored(MAGE_WALK_BODY_HALF, 16, undefined, [...MAGE_STRIDE_LEFT, ...MAGE_STAFF_WALK]),

@@ -1,4 +1,4 @@
-export type HeroId = 'mage' | 'ranger' | 'knight' | 'alchemist' | 'mochi_brawler';
+export type HeroId = 'mage' | 'ranger' | 'knight' | 'alchemist' | 'mochi_brawler' | 'shinobi';
 export type EnemySpriteId = 'slime' | 'golem' | 'wisp' | 'minislime' | 'jellybean';
 export type BossId =
   | 'king_mochi'
@@ -35,6 +35,8 @@ export type ProjectileSpriteId =
   | 'honeycomb'
   | 'lychee_wave'
   | 'sesame'
+  | 'kunai'
+  | 'shuriken'
   | 'enemy_orb';
 export type GroundSpriteId =
   | 'tile'
@@ -130,7 +132,24 @@ export type AbilityIconId =
   | 'lychee_haymaker_wave'
   | 'yuzu_adrenaline'
   | 'taro_seismic_line'
-  | 'mango_salsa_ring';
+  | 'mango_salsa_ring'
+  // Shinobi (16)
+  | 'sakura_kunai'
+  | 'slipstream_ribbon'
+  | 'licorice_kusarigama'
+  | 'crescent_slash'
+  | 'smoke_bomb'
+  | 'kawarimi_log'
+  | 'shadow_clone'
+  | 'silent_steps'
+  | 'death_mark'
+  | 'shadow_strike'
+  | 'caltrop_sprinkles'
+  | 'paper_bomb'
+  | 'mint_wind_fan'
+  | 'close_call'
+  | 'petal_storm'
+  | 'ink_snare';
 
 export type SynergyIconId =
   // Mage (8)
@@ -177,7 +196,16 @@ export type SynergyIconId =
   | 'sticky_ring_brawl'
   | 'shortcake_bastion'
   | 'citrus_combo_breaker'
-  | 'tropical_brawl_pit';
+  | 'tropical_brawl_pit'
+  // Shinobi (8)
+  | 'tailwind_barrage'
+  | 'crescent_chain_dance'
+  | 'vanishing_act'
+  | 'dango_shadow_army'
+  | 'death_blossom'
+  | 'fortune_minefield'
+  | 'razor_slipstream'
+  | 'sakura_snare_storm';
 
 export type ArtifactIconId =
   // Unified 16-Artifact Shared Pool (6 merged core + 10 new pastel artifacts)
@@ -288,6 +316,10 @@ export interface ClassBaseStats {
   closeRangeLifesteal?: number;
   /** Flat HP burst restored on kills (Mochi Brawler). */
   killHealFlat?: number;
+  /** Flick Hop: snapping the move direction blinks the hero forward with i-frames (Shinobi). */
+  flickStep?: boolean;
+  /** Bonus damage vs. non-boss enemies already below 35% HP (Shinobi assassin passive). */
+  lowHpDamageBonus?: number;
 }
 
 export interface ClassDef {

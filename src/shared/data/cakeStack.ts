@@ -171,6 +171,23 @@ export const ABILITY_FLAVORS: Record<AbilityId, FlavorTag> = {
   yuzu_adrenaline: 'fruity',
   taro_seismic_line: 'fruity',
   mango_salsa_ring: 'fruity',
+  // Shinobi
+  sakura_kunai: 'fruity',
+  slipstream_ribbon: 'fizzy',
+  licorice_kusarigama: 'chewy',
+  crescent_slash: 'toasty',
+  smoke_bomb: 'fizzy',
+  kawarimi_log: 'toasty',
+  shadow_clone: 'chewy',
+  silent_steps: 'frosty',
+  death_mark: 'fruity',
+  shadow_strike: 'frosty',
+  caltrop_sprinkles: 'fizzy',
+  paper_bomb: 'toasty',
+  mint_wind_fan: 'frosty',
+  close_call: 'fizzy',
+  petal_storm: 'fruity',
+  ink_snare: 'chewy',
 };
 
 // ----------------------------------------------------------------------------
@@ -197,6 +214,10 @@ const SUGAR_RATIO_OVERRIDES: Partial<Record<AbilityId, number>> = {
   healing_mist: 0.35,
   acid_flask: 0.45,
   gravity_potion: 0.45,
+  // Shinobi ground DoTs (ribbon trail, caltrop patches, smoke cloud).
+  slipstream_ribbon: 0.35,
+  caltrop_sprinkles: 0.35,
+  smoke_bomb: 0.35,
 };
 
 /**

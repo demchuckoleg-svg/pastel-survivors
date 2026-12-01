@@ -193,6 +193,17 @@ export class AbilityRenderer {
       const t = state.turrets[i];
       const pos = worldToScreen(t.x, t.y);
 
+      if (t.isShinobiClone) {
+        // Shinobi Afterimage Clone: translucent hero silhouette facing its target
+        const fade = Math.min(1, (t.maxLife - t.age) / 0.4);
+        drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 14, 2, 0.5 * fade);
+        ctx2d.save();
+        ctx2d.globalAlpha = 0.5 * fade;
+        drawPixelSprite(ctx2d, sprites.heroes.shinobi[3], pos.x, pos.y, 2, Math.cos(t.angle) < 0, false);
+        ctx2d.restore();
+        continue;
+      }
+
       drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 11, 2, 0.75);
       drawPixelSprite(
         ctx2d,

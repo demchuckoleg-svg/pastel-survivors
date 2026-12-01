@@ -3560,6 +3560,10 @@ canvas.pixel-art {
   background: #f49bb4;
 }
 
+.hero-role-badge.role-assassin {
+  background: #b4c5f0;
+}
+
 /* Branching Evolution Preview (Branch A & Branch B) */
 .syn-branches-grid {
   display: grid;

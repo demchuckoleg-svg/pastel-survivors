@@ -53,6 +53,10 @@ export interface InterpolatedPlayer {
   sugar: number;
   /** Cake Stack: Sweet Streak bonus percentage (`0..60`). */
   streakPct: number;
+  /** Shinobi Hop Combo (0 for other heroes). */
+  combo: number;
+  /** Bitmask of `WireHeroFlag`. */
+  heroFlags: number;
   walkTime: number;
   isMoving: boolean;
   name: string;
@@ -617,6 +621,8 @@ export class NetClient {
         revivePct: cp.revivePct,
         sugar: cp.sugar,
         streakPct: cp.streakPct,
+        combo: cp.combo ?? 0,
+        heroFlags: cp.heroFlags ?? 0,
         walkTime,
         isMoving,
         name: lobbyInfo?.name ?? `P${cp.id}`,

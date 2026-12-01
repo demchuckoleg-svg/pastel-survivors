@@ -130,7 +130,7 @@ const U8_MAX = 255;
 // Byte sizes for fixed-width records
 export const SNAPSHOT_HEADER_BYTES = 30;
 export const SNAPSHOT_BOSS_BYTES = 16;
-export const SNAPSHOT_PLAYER_BYTES = 15;
+export const SNAPSHOT_PLAYER_BYTES = 17;
 export const SNAPSHOT_ENEMY_BYTES = 8;
 export const SNAPSHOT_PICKUP_BYTES = 7;
 export const PERSONAL_XP_PACKET_BYTES = 11;
@@ -154,6 +154,7 @@ export const HERO_IDS: readonly HeroId[] = [
   'knight',
   'alchemist',
   'mochi_brawler',
+  'shinobi',
 ] as const;
 
 export function encodeClassId(heroId: HeroId): number {
@@ -428,8 +429,34 @@ export const ABILITY_AND_SYNERGY_IDS: readonly CombatSourceId[] = [
   'mango_salsa_ring',
   'citrus_combo_breaker',
   'tropical_brawl_pit',
-  // Branching Synergy Evolutions (120..199, 80 branch IDs — total 200 <= 255)
+  // Branching Synergy Evolutions (120..215: 80 original + 16 Shinobi branch IDs)
   ...EVOLUTION_BRANCH_IDS,
+  // Shinobi (+16 abilities, +8 synergies) appended after all branch ids (incl. 16 Shinobi
+  // branches) so earlier wire codes stay stable — total 240 <= 255.
+  'sakura_kunai',
+  'slipstream_ribbon',
+  'licorice_kusarigama',
+  'crescent_slash',
+  'smoke_bomb',
+  'kawarimi_log',
+  'shadow_clone',
+  'silent_steps',
+  'death_mark',
+  'shadow_strike',
+  'caltrop_sprinkles',
+  'paper_bomb',
+  'mint_wind_fan',
+  'close_call',
+  'petal_storm',
+  'ink_snare',
+  'tailwind_barrage',
+  'crescent_chain_dance',
+  'vanishing_act',
+  'dango_shadow_army',
+  'death_blossom',
+  'fortune_minefield',
+  'razor_slipstream',
+  'sakura_snare_storm',
 ] as const;
 
 const ABILITY_TO_CODE = new Map<string, number>(
@@ -533,7 +560,20 @@ export interface WirePlayerState {
   sugar: number;
   /** Cake Stack: Sweet Streak bonus percentage (`0..60`). */
   streakPct: number;
+  /** Shinobi Hop Combo (`0..255`, 0 for other heroes). */
+  combo?: number;
+  /** Bitmask of `WireHeroFlag` (Shinobi Flick / Hidden Blade / Shadow / Hopping). */
+  heroFlags?: number;
 }
+
+/** Per-hero state bits packed into each wire player's `heroFlags (u8)` byte. */
+export const WireHeroFlag = {
+  NONE: 0,
+  FLICK_READY: 1 << 0,
+  HIDDEN_BLADE: 1 << 1,
+  SHADOW: 1 << 2,
+  HOPPING: 1 << 3,
+} as const;
 
 export interface WireEnemyState {
   id: number;
@@ -1060,7 +1100,7 @@ export function encodeSnapshot(
     offset += 2;
   }
 
-  // Players (15 bytes each)
+  // Players (17 bytes each)
   for (let i = 0; i < playerCount; i++) {
     const p = snapshot.players[i];
     view.setUint8(offset, clampU8(p.id));
@@ -1084,6 +1124,10 @@ export function encodeSnapshot(
     view.setUint16(offset, clampU16(p.sugar), true);
     offset += 2;
     view.setUint8(offset, clampU8(p.streakPct));
+    offset += 1;
+    view.setUint8(offset, clampU8(p.combo ?? 0));
+    offset += 1;
+    view.setUint8(offset, (p.heroFlags ?? 0) & 0xff);
     offset += 1;
   }
 
@@ -1267,6 +1311,10 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
     offset += 2;
     const streakPct = view.getUint8(offset);
     offset += 1;
+    const combo = view.getUint8(offset);
+    offset += 1;
+    const heroFlags = view.getUint8(offset);
+    offset += 1;
 
     players[i] = {
       id,
@@ -1280,6 +1328,8 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
       revivePct,
       sugar,
       streakPct,
+      combo,
+      heroFlags,
     };
   }
 
@@ -2039,7 +2089,8 @@ export function isValidHeroId(value: unknown): value is HeroId {
     value === 'ranger' ||
     value === 'knight' ||
     value === 'alchemist' ||
-    value === 'mochi_brawler'
+    value === 'mochi_brawler' ||
+    value === 'shinobi'
   );
 }
 
