@@ -137,6 +137,9 @@ function assertNever(value: never): never {
   throw new Error(`Unhandled ability/synergy id: ${String(value)}`);
 }
 
+/** Toffee Twister (Caramel Cyclone SWARM) per-tick damage vs. the old single-pass tornado hit. */
+const TOFFEE_TWISTER_TICK_DAMAGE_MULT = 0.06;
+
 export class AbilityRunner {
   private projectiles: ActiveProjectile[] = [];
   private beams: ActiveBeam[] = [];
@@ -2849,8 +2852,54 @@ export class AbilityRunner {
       // MAGE SYNERGIES (5)
       // ----------------------------------------------------------------------
       case 'firestorm': {
-        // Blazing fire tornadoes: launch forward & stop, compact ~1.25x pull radius with very strong drag to end point
         const isSwarmFork = branch.branch !== 'B';
+        if (isSwarmFork) {
+          // Toffee Twister: tornadoes pinwheel evenly around the hero and spiral OUTWARD (never back in),
+          // with a tight pull (hitbox ×1.1) that carries caught enemies along with the tornado.
+          const radius = Math.max(36, area * 0.72);
+          for (let i = 0; i < count; i++) {
+            const angle = baseAngle + (Math.PI * 2 * i) / count;
+            const spawnOffset = 26;
+            this.projectiles.push({
+              kind: 'tornado',
+              sourceId: 'firestorm',
+              spriteId: 'fireball',
+              color: PALETTE.coral,
+              x: p.x + Math.cos(angle) * spawnOffset,
+              y: p.y + Math.sin(angle) * spawnOffset,
+              vx: Math.cos(angle) * stats.speed * 0.6,
+              vy: Math.sin(angle) * stats.speed * 0.6,
+              speed: stats.speed,
+              radius,
+              // Persistent carry tornado re-hits caught enemies every 0.28s, so each tick is light
+              damage: damage * TOFFEE_TWISTER_TICK_DAMAGE_MULT,
+              finishDamage: damage * 0.8,
+              knockback: 0,
+              pierceLeft: Math.max(3, pierce),
+              age: 0,
+              maxLife: stats.duration,
+              rotation: angle,
+              spinSpeed: 14,
+              scale: 3.5,
+              hitIds: new Set(),
+              hitCooldowns: new Map(),
+              originX: p.x,
+              originY: p.y,
+              spiralOut: true,
+              spiralDir: 1,
+              pullRadius: radius * 1.1,
+              pullStrength: 260,
+              carryStrength: 0.95,
+              burnDps: damage * 0.1,
+              burnDuration: 2.5,
+              burnColor: PALETTE.coral,
+              explosiveRadius: area * 1.35,
+              explosiveFinish: true,
+            });
+          }
+          return;
+        }
+        // Crème Brûlée Lance: launch forward & stop, compact pull radius with very strong drag to end point
         const spread = count > 1 ? Math.min(1.3, (count - 1) * 0.28) : 0;
         for (let i = 0; i < count; i++) {
           const angle =
@@ -4248,7 +4297,7 @@ export class AbilityRunner {
             proj.x,
             proj.y,
             proj.explosiveRadius,
-            proj.damage * 1.15,
+            proj.finishDamage ?? proj.damage * 1.15,
             proj.knockback * 1.4,
             proj.color,
             ctx,
@@ -4336,6 +4385,22 @@ export class AbilityRunner {
           proj.vx = (proj.vx / curSpd) * proj.speed * 1.2;
           proj.vy = (proj.vy / curSpd) * proj.speed * 1.2;
         }
+      } else if (proj.kind === 'tornado' && proj.spiralOut) {
+        // Outward spiral around the fixed cast origin: constant positive radial speed (never returns),
+        // tangential swirl that fades with distance so the path opens into a widening spiral.
+        const t = proj.age / proj.maxLife;
+        const ox = proj.originX ?? proj.x;
+        const oy = proj.originY ?? proj.y;
+        const rx = proj.x - ox;
+        const ry = proj.y - oy;
+        const r = Math.max(1, Math.hypot(rx, ry));
+        const ux = rx / r;
+        const uy = ry / r;
+        const dir = proj.spiralDir ?? 1;
+        const radialSpeed = proj.speed * 0.6 * (1 - 0.35 * t);
+        const tangentialSpeed = proj.speed * 0.85 * Math.min(1, 90 / (r + 30));
+        proj.vx = ux * radialSpeed + -uy * dir * tangentialSpeed;
+        proj.vy = uy * radialSpeed + ux * dir * tangentialSpeed;
       } else if (proj.kind === 'tornado') {
         const t = proj.age / proj.maxLife;
         if (t < 0.58) {
@@ -4435,6 +4500,12 @@ export class AbilityRunner {
         for (let k = 0; k < pulled.length; k++) {
           const enemy = pulled[k];
           if (!enemy.alive) continue;
+          // Carry: caught non-boss enemies ride along with the tornado's own movement this tick
+          if (proj.carryStrength && !enemy.isBoss) {
+            const carry = proj.carryStrength * (1 - enemy.knockbackResist * 0.5);
+            enemy.x += stepDx * carry;
+            enemy.y += stepDy * carry;
+          }
           const dx = proj.x - enemy.x;
           const dy = proj.y - enemy.y;
           const dist = Math.hypot(dx, dy);
@@ -4593,6 +4664,9 @@ export class AbilityRunner {
             proj.rotation = na;
           }
         }
+
+        // Outward-spiral carry tornadoes persist for their full duration (tick damage via hitCooldowns)
+        if (proj.spiralOut) continue;
 
         // Decrement pierce on every hit (only beams remain always-piercing)
         if (proj.pierceLeft <= 0) {

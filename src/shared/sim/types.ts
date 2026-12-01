@@ -672,6 +672,15 @@ export interface ActiveProjectile {
   trailTimer?: number;
   boomerangReturned?: boolean;
   spiralDir?: number;
+  /**
+   * Outward spiral motion (Toffee Twister): polar motion around (originX, originY) that only ever
+   * moves away from the cast point — the radial speed never drops below zero, so it can't return.
+   */
+  spiralOut?: boolean;
+  /** Fraction (0..1) of the projectile's own movement applied to non-boss enemies inside `pullRadius`. */
+  carryStrength?: number;
+  /** Damage of the `explosiveFinish` blast (defaults to `damage × 1.15`). */
+  finishDamage?: number;
   dashChainCount?: number;
   /**
    * Network replication bookkeeping (authoritative co-op server only).

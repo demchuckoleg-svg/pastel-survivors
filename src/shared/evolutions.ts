@@ -105,10 +105,12 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Toffee Twister',
       shortTag: 'SWARM · VORTEX',
       color: PALETTE.coral,
-      description: '5 massive fire tornadoes powerfully pull hordes inward and burst in scorching blasts.',
+      description:
+        '5 fire tornadoes pinwheel outward from you in a widening spiral, dragging caught hordes away before bursting in scorching blasts.',
       evolvedSpec: {
         behavior: 'boomerang',
-        summary: '5 massive spiraling fire tornadoes with intense vortex pull and explosive embers.',
+        summary:
+          '5 fire tornadoes spiral outward around the hero (never returning), carrying enemies in their tight vortex and exploding at the end.',
         specialMechanics: ['pull_vortex', 'burn_dot', 'explosive_finish'],
         stats: {
           damage: 74,
