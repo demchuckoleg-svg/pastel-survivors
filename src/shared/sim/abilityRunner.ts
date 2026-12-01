@@ -760,7 +760,7 @@ export class AbilityRunner {
         color: PALETTE.peachDark,
         radius: stats.area * ctx.stats.areaMult,
         // Free log is a smaller burst than the real stance
-        damage: stats.damage * ctx.stats.damageMult * 0.6,
+        damage: stats.damage * ctx.stats.damageMult * 0.4,
         knockback: stats.knockback ?? 0,
         age: 0,
         maxLife: 0,
