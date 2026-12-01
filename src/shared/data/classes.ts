@@ -61,7 +61,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       maxHp: 160,
       moveSpeed: 114,
       pickupRadius: 70,
-      armor: 0.2,
+      armor: 0.15,
       contactDamageResist: 0.25,
       flatDamageReduction: 3,
       critChance: 0.04,

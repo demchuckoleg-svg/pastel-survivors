@@ -9,7 +9,8 @@
  *   npm run sim:balance -- --heroes mage,ranger --minutes 30 --mode mortal --seed 7
  *
  * `god` mode refills HP every tick (keeping normal hit i-frames) to measure the damage/progression
- * curve in isolation; `hurt` reports incoming damage as %Max HP per second, a late-game threat gauge;
+ * curve in isolation; `hurt` reports incoming damage as %Max HP per second, a late-game threat gauge,
+ * and `shield` reports damage absorbed by shields (Knight's Wafer Aegis etc.) on the same scale;
  * `mortal` mode reports when the (dumb) bot dies. Bot skill is far below a human player,
  * so read absolute numbers as a floor and compare runs before/after a balance change.
  */
@@ -90,6 +91,7 @@ function runHero(hero: HeroId, opts: Options): string[] {
   let lastKills = 0;
   const bySource = new Map<string, number>();
   let windowTaken = 0;
+  let windowShield = 0;
   let knockouts = 0;
   let nextReportSec = opts.reportEveryMin * 60;
 
@@ -155,7 +157,10 @@ function runHero(hero: HeroId, opts: Options): string[] {
     input.moveX = mx / Math.max(1, mlen);
     input.moveY = my / Math.max(1, mlen);
 
+    const shieldBefore = p.shieldHp;
     const events: SimEvent[] = sim.step(dt, inputs);
+    // Shield HP lost to hits (not to expiry) this tick, so `hurt 0%` can't hide a shield soaking everything.
+    if (p.shieldHp < shieldBefore && p.shieldTimer > 0) windowShield += shieldBefore - p.shieldHp;
     t += dt;
 
     for (const ev of events) {
@@ -216,6 +221,7 @@ function runHero(hero: HeroId, opts: Options): string[] {
           ` alive ${String(sim.enemies.length).padStart(3)}` +
           ` pressure ${String(Math.round(sim.getOverflowPressure())).padStart(3)}` +
           ` hurt ${String(Math.round((windowTaken / (opts.reportEveryMin * 60) / p.maxHp) * 1000) / 10).padStart(5)}%HP/s` +
+          ` shield ${String(Math.round((windowShield / (opts.reportEveryMin * 60) / p.maxHp) * 1000) / 10).padStart(5)}%HP/s` +
           ` | DPS ${formatBig(dps).padStart(6)} avgHit ${formatBig(avgHit).padStart(6)} maxHit ${formatBig(windowMaxHit).padStart(6)}` +
           ` | Sugar ${Math.round(st.sugar)} Sweet ${formatMult(st.sweetnessMult)} Tiers ${formatMult(st.cakeTierMult)}` +
           ` Streak ${formatMult(1 + getSweetStreakBonus(p.sweetStreakKills))} Crit ${Math.round(st.critChance * 100)}%`
@@ -226,6 +232,7 @@ function runHero(hero: HeroId, opts: Options): string[] {
       );
       bySource.clear();
       windowTaken = 0;
+      windowShield = 0;
       windowHits = 0;
       windowDamage = 0;
       windowMaxHit = 0;
