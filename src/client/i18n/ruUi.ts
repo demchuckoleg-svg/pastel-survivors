@@ -1,5 +1,6 @@
 export const RU_UI: Record<string, string> = {
   // Title & Main Menu
+  'title.badge': 'ПИКСЕЛЬНЫЙ 16x16 РОГАЛИК',
   'title.subtitle': 'Пастельный экшен-рогалик · Соло и кооп до 4 игроков',
   'title.playCoop': 'Играть онлайн (Кооп)',
   'title.playSolo': 'Соло (Офлайн)',
@@ -74,15 +75,19 @@ export const RU_UI: Record<string, string> = {
   'records.subtitle': 'Лучшие забеги по каждому классу (сохраняются локально).',
   'records.reset': 'Сбросить рекорды',
   'records.resetConfirm': 'Сбросить все локальные рекорды и настройки?',
+  'records.resetYes': 'ДА, СБРОСИТЬ ВСЁ',
 
   // Settings
   'settings.title': 'Настройки',
+  'settings.subtitle': 'Настройки сохраняются автоматически',
   'settings.language': 'Язык / Language',
   'settings.languageHint': 'Переключает интерфейс, способности, слияния и артефакты.',
   'settings.sound': 'Звук',
+  'settings.soundDesc': 'Процедурный чиптюн-звук для ударов, опыта и повышений уровня.',
   'settings.soundOn': 'Звук: Вкл',
   'settings.soundOff': 'Звук: Выкл',
   'settings.aimMode': 'Прицеливание',
+  'settings.aimDesc': 'Авто-прицел наводится на ближайшего врага; Мышь целится в курсор.',
   'settings.aimAuto': 'Авто-прицел',
   'settings.aimMouse': 'Курсор мыши',
   'settings.teammateEffects': 'Эффекты союзников',
@@ -90,9 +95,12 @@ export const RU_UI: Record<string, string> = {
   'settings.teammateDimmed': 'Приглушённые',
   'settings.teammateOff': 'Выкл',
   'settings.graphics': 'Качество графики',
+  'settings.graphicsShort': 'ГРАФИКА',
+  'settings.graphicsDesc': 'Настраивает плотность частиц и бюджет эффектов (Низк. / Средн. / Высок.).',
   'settings.graphicsLow': 'Низкое',
   'settings.graphicsMed': 'Среднее',
   'settings.graphicsHigh': 'Высокое',
+  'settings.resetDesc': 'Очищает все личные рекорды по классам и возвращает настройки по умолчанию.',
 
   // How to Play
   'htp.title': 'Как играть',

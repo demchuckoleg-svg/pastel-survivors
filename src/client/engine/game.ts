@@ -69,6 +69,14 @@ import {
   type SpriteAtlas,
 } from '../art/sprites';
 import {
+  isRu,
+  trBossName,
+  trBossTitle,
+  trBranchName,
+  trFloatingText,
+  trSynergyName,
+} from '../i18n';
+import {
   NetClient,
   type InterpolatedPlayer,
   type InterpolatedWorldState,
@@ -1165,7 +1173,7 @@ export class GameEngine {
         this.spawnFloatingText(
           currSelf.x,
           currSelf.y - 30,
-          `LEVEL ${currSelf.level}!`,
+          isRu() ? `УРОВЕНЬ ${currSelf.level}!` : `LEVEL ${currSelf.level}!`,
           PALETTE.butter,
           true
         );
@@ -1206,8 +1214,8 @@ export class GameEngine {
         });
       }
       this.bossAlertTimer = 3.2;
-      this.bossAlertTitle = bossDef.name.toUpperCase();
-      this.bossAlertSubtitle = bossDef.title;
+      this.bossAlertTitle = trBossName(bossDef.id, bossDef.name).toUpperCase();
+      this.bossAlertSubtitle = trBossTitle(bossDef.id, bossDef.title);
       this.bossAlertColor = bossDef.accentColor;
     } else if (!snap.boss) {
       this.coopLastBossEnemyId = -1;
@@ -1310,7 +1318,13 @@ export class GameEngine {
               shape: 'debris',
             });
             this.spawnGroundDecal(ev.x, ev.y, 'frosting', accent, 4.2, 6.5);
-            this.spawnFloatingText(ev.x, ev.y - 44, 'BOSS DEFEATED!', PALETTE.butter, true);
+            this.spawnFloatingText(
+              ev.x,
+              ev.y - 44,
+              isRu() ? 'БОСС ПОВЕРЖЕН!' : 'BOSS DEFEATED!',
+              PALETTE.butter,
+              true
+            );
             this.addScreenShake(8.0, 0.4);
             this.audio.playPickup();
           } else {
@@ -1357,7 +1371,7 @@ export class GameEngine {
             speedMin: 45,
             speedMax: 135,
           });
-          this.spawnFloatingText(ev.x, ev.y - 26, 'DOWNED!', PALETTE.coral, true);
+          this.spawnFloatingText(ev.x, ev.y - 26, isRu() ? 'ПАЛ!' : 'DOWNED!', PALETTE.coral, true);
           break;
         }
 
@@ -1381,7 +1395,13 @@ export class GameEngine {
           this.spawnFloatingText(
             ev.x,
             ev.y - 30,
-            ev.reason === 'boss_kill' ? 'BOSS REVIVE!' : 'REVIVED!',
+            ev.reason === 'boss_kill'
+              ? isRu()
+                ? 'ВОСКРЕШЕНИЕ БОССОМ!'
+                : 'BOSS REVIVE!'
+              : isRu()
+              ? 'ВОСКРЕШЁН!'
+              : 'REVIVED!',
             PALETTE.mint,
             true
           );
@@ -1416,7 +1436,7 @@ export class GameEngine {
       const lp = this.getCoopLocalPlayer();
       if (lp) {
         this.spawnRingParticle(lp.x, lp.y, PALETTE.butter, 125, 0.45);
-        this.spawnFloatingText(lp.x, lp.y - 34, 'BOSS CHEST!', PALETTE.butter, true);
+        this.spawnFloatingText(lp.x, lp.y - 34, isRu() ? 'СУНДУК БОССА!' : 'BOSS CHEST!', PALETTE.butter, true);
       }
     }
     if (typeof msg.activeFusions === 'number') {
@@ -1513,7 +1533,13 @@ export class GameEngine {
       if (lp) {
         this.spawnRingParticle(lp.x, lp.y, branch.color, 130, 0.5);
         this.spawnParticles(lp.x, lp.y, branch.color, 24, { speedMin: 75, speedMax: 220 });
-        this.spawnFloatingText(lp.x, lp.y - 34, `${branch.name.toUpperCase()}!`, branch.color, true);
+        this.spawnFloatingText(
+          lp.x,
+          lp.y - 34,
+          `${trBranchName(branch.synergyId, branch.branch, branch.name).toUpperCase()}!`,
+          branch.color,
+          true
+        );
       }
     } else if (msg.kind === 'artifact' && msg.artifactId) {
       const art = getArtifactDef(msg.artifactId as ArtifactId);
@@ -1544,7 +1570,13 @@ export class GameEngine {
       }
       if (lp) {
         this.spawnRingParticle(lp.x, lp.y, PALETTE.lavender, 90, 0.35);
-        this.spawnFloatingText(lp.x, lp.y - 34, `OVERCHARGE ★${slot?.overcharge ?? 1}`, PALETTE.lavender, true);
+        this.spawnFloatingText(
+          lp.x,
+          lp.y - 34,
+          `${isRu() ? 'ПЕРЕГРУЗКА' : 'OVERCHARGE'} ★${slot?.overcharge ?? 1}`,
+          PALETTE.lavender,
+          true
+        );
       }
     } else if (msg.kind === 'mastery') {
       prog.masteryCount += 1;
@@ -1668,7 +1700,7 @@ export class GameEngine {
             this.spawnFloatingText(
               ev.x,
               ev.y - ev.radius - 16,
-              'BOSS DEFEATED!',
+              isRu() ? 'БОСС ПОВЕРЖЕН!' : 'BOSS DEFEATED!',
               PALETTE.butter,
               true
             );
@@ -1725,7 +1757,7 @@ export class GameEngine {
           } else if (ev.kind === 'magnet') {
             this.audio.playPickup();
             this.spawnRingParticle(ev.x, ev.y, PALETTE.periwinkle, 160, 0.45);
-            this.spawnFloatingText(ev.x, ev.y - 28, 'MAGNET!', PALETTE.periwinkle, true);
+            this.spawnFloatingText(ev.x, ev.y - 28, isRu() ? 'МАГНИТ!' : 'MAGNET!', PALETTE.periwinkle, true);
           }
           break;
         }
@@ -1737,7 +1769,13 @@ export class GameEngine {
             speedMin: 70,
             speedMax: 190,
           });
-          this.spawnFloatingText(ev.x, ev.y - 30, `LEVEL ${ev.newLevel}!`, PALETTE.butter, true);
+          this.spawnFloatingText(
+            ev.x,
+            ev.y - 30,
+            isRu() ? `УРОВЕНЬ ${ev.newLevel}!` : `LEVEL ${ev.newLevel}!`,
+            PALETTE.butter,
+            true
+          );
           if (ev.choices.length > 0 && this.callbacks.onLevelUp) {
             this.syncStateCallback();
             this.callbacks.onLevelUp(ev.choices);
@@ -1752,13 +1790,19 @@ export class GameEngine {
             speedMin: 80,
             speedMax: 240,
           });
-          this.spawnFloatingText(ev.x, ev.y - 34, `${ev.name.toUpperCase()}!`, ev.color, true);
+          const synLabel = ev.branchId
+            ? (() => {
+                const br = getEvolutionBranchDef(ev.branchId);
+                return trBranchName(br.synergyId, br.branch, br.name);
+              })()
+            : trSynergyName(ev.synergyId, ev.name);
+          this.spawnFloatingText(ev.x, ev.y - 34, `${synLabel.toUpperCase()}!`, ev.color, true);
           break;
         }
 
         case 'ArtifactGranted': {
           if (ev.fullHeal) {
-            this.spawnFloatingText(ev.x, ev.y - 26, 'FULL HEAL!', PALETTE.mint, true);
+            this.spawnFloatingText(ev.x, ev.y - 26, isRu() ? 'ПОЛНОЕ ЛЕЧЕНИЕ!' : 'FULL HEAL!', PALETTE.mint, true);
           }
           this.audio.playSynergy();
           this.spawnRingParticle(ev.x, ev.y, ev.color, 110, 0.45);
@@ -1781,8 +1825,8 @@ export class GameEngine {
           });
 
           this.bossAlertTimer = 3.2;
-          this.bossAlertTitle = ev.boss.name.toUpperCase();
-          this.bossAlertSubtitle = ev.boss.title;
+          this.bossAlertTitle = trBossName(ev.boss.bossId, ev.boss.name).toUpperCase();
+          this.bossAlertSubtitle = trBossTitle(ev.boss.bossId, ev.boss.title);
           this.bossAlertColor = ev.boss.accentColor;
 
           this.callbacks.onBossSpawned?.(ev.boss);
@@ -1804,7 +1848,7 @@ export class GameEngine {
             speedMin: 60,
             speedMax: 200,
           });
-          this.spawnFloatingText(ev.x, ev.y - 36, 'BOSS CHEST!', PALETTE.butter, true);
+          this.spawnFloatingText(ev.x, ev.y - 36, isRu() ? 'СУНДУК БОССА!' : 'BOSS CHEST!', PALETTE.butter, true);
 
           if (this.callbacks.onBossChestCollected) {
             this.audio.playSynergy();
@@ -1842,7 +1886,7 @@ export class GameEngine {
         }
 
         case 'VfxText': {
-          this.spawnFloatingText(ev.x, ev.y, ev.text, ev.color, ev.isCrit);
+          this.spawnFloatingText(ev.x, ev.y, trFloatingText(ev.text), ev.color, ev.isCrit);
           break;
         }
 
@@ -1853,7 +1897,7 @@ export class GameEngine {
 
         case 'PlayerDowned': {
           this.spawnRingParticle(ev.x, ev.y, PALETTE.lavenderLight, 72, 0.45);
-          this.spawnFloatingText(ev.x, ev.y - 26, 'DOWNED!', PALETTE.lavender, true);
+          this.spawnFloatingText(ev.x, ev.y - 26, isRu() ? 'ПАЛ!' : 'DOWNED!', PALETTE.lavender, true);
           break;
         }
 
@@ -1874,7 +1918,7 @@ export class GameEngine {
             speedMin: 60,
             speedMax: 160,
           });
-          this.spawnFloatingText(ev.x, ev.y - 30, 'REVIVED!', PALETTE.mint, true);
+          this.spawnFloatingText(ev.x, ev.y - 30, isRu() ? 'ВОСКРЕШЁН!' : 'REVIVED!', PALETTE.mint, true);
           break;
         }
 
@@ -2312,7 +2356,7 @@ export class GameEngine {
       this.spawnFloatingText(
         x,
         y - 46,
-        `GOLDEN SPOON ${formatMult(getGoldenSpoonMult(bosses))}`,
+        `${isRu() ? 'ЗОЛОТАЯ ЛОЖКА' : 'GOLDEN SPOON'} ${formatMult(getGoldenSpoonMult(bosses))}`,
         PALETTE.butter,
         true
       );
@@ -2321,7 +2365,13 @@ export class GameEngine {
     const levelSugar = Math.max(0, level - cue.level);
     const cubeSugar = sugar - cue.sugar - levelSugar;
     if (cue.sugar > 0 && cubeSugar > 0) {
-      this.spawnFloatingText(x, y - 30, `+${cubeSugar} SUGAR`, PALETTE.butterLight, false);
+      this.spawnFloatingText(
+        x,
+        y - 30,
+        `+${cubeSugar} ${isRu() ? 'САХАРА' : 'SUGAR'}`,
+        PALETTE.butterLight,
+        false
+      );
     }
     cue.bosses = bosses;
     cue.level = level;
@@ -3092,12 +3142,15 @@ export class GameEngine {
         ctx.font = 'bold 10px ui-monospace, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        const ru = isRu();
         const label =
           progress > 0
-            ? `REVIVING ${p.revivePct}%`
+            ? `${ru ? 'ВОСКРЕШЕНИЕ' : 'REVIVING'} ${p.revivePct}%`
             : p.isLocal
-            ? 'DOWNED — WAIT FOR REVIVE'
-            : `REVIVE ${p.name}`;
+            ? ru
+              ? 'ПАЛ — ЖДИТЕ ВОСКРЕШЕНИЯ'
+              : 'DOWNED — WAIT FOR REVIVE'
+            : `${ru ? 'ПОДНЯТЬ' : 'REVIVE'} ${p.name}`;
         ctx.lineWidth = 3;
         ctx.strokeStyle = PALETTE.outline;
         ctx.strokeText(label, Math.round(sx), Math.round(sy - 42));
@@ -3232,13 +3285,14 @@ export class GameEngine {
       ctx.restore();
     };
 
+    const ru = isRu();
     // 1. Living & Downed Teammates
     for (let i = 0; i < world.players.length; i++) {
       const p = world.players[i];
       if (p.isLocal) continue;
       const isDowned = (p.stateFlags & WirePlayerFlag.DOWNED) !== 0;
       if (isDowned) {
-        drawArrow(p.x, p.y, PALETTE.coral, `REVIVE ${p.name.slice(0, 8)}`, true);
+        drawArrow(p.x, p.y, PALETTE.coral, `${ru ? 'ПОДНЯТЬ' : 'REVIVE'} ${p.name.slice(0, 8)}`, true);
       } else {
         drawArrow(p.x, p.y, CLASSES[p.classId].accentColor, p.name.slice(0, 8), false);
       }
@@ -3248,7 +3302,7 @@ export class GameEngine {
     for (let i = 0; i < world.enemies.length; i++) {
       const e = world.enemies[i];
       if (isBossWireType(e.type)) {
-        drawArrow(e.x, e.y, BOSSES[e.type].accentColor, 'BOSS', false);
+        drawArrow(e.x, e.y, BOSSES[e.type].accentColor, ru ? 'БОСС' : 'BOSS', false);
       }
     }
 
@@ -3256,7 +3310,7 @@ export class GameEngine {
     for (let i = 0; i < world.pickups.length; i++) {
       const item = world.pickups[i];
       if (item.kind === 'chest') {
-        drawArrow(item.x, item.y, PALETTE.butter, 'CHEST', false);
+        drawArrow(item.x, item.y, PALETTE.butter, ru ? 'СУНДУК' : 'CHEST', false);
       }
     }
   }
@@ -3659,11 +3713,12 @@ export class GameEngine {
       ctx.restore();
     };
 
+    const ru = isRu();
     const enemies = this.sim.enemies;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (e.alive && e.isBoss && e.bossId) {
-        drawPointer(e.x, e.y, BOSSES[e.bossId].accentColor, 'BOSS');
+        drawPointer(e.x, e.y, BOSSES[e.bossId].accentColor, ru ? 'БОСС' : 'BOSS');
       }
     }
 
@@ -3671,7 +3726,7 @@ export class GameEngine {
     for (let i = 0; i < pickups.length; i++) {
       const item = pickups[i];
       if (item.kind === 'chest') {
-        drawPointer(item.x, item.y, PALETTE.butter, 'CHEST');
+        drawPointer(item.x, item.y, PALETTE.butter, ru ? 'СУНДУК' : 'CHEST');
       }
     }
   }
@@ -3696,7 +3751,7 @@ export class GameEngine {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.outline;
     ctx.font = 'bold 16px ui-monospace, monospace';
-    ctx.fillText(`BOSS: ${this.bossAlertTitle}`, width / 2, by + 24);
+    ctx.fillText(`${isRu() ? 'БОСС' : 'BOSS'}: ${this.bossAlertTitle}`, width / 2, by + 24);
     ctx.font = '11px ui-monospace, monospace';
     ctx.fillStyle = PALETTE.slateDark;
     ctx.fillText(this.bossAlertSubtitle, width / 2, by + 42);
