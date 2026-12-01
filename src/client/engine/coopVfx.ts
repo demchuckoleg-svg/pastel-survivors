@@ -36,12 +36,19 @@ import type {
 } from '../netClient';
 import type { GraphicsQuality, TeammateEffectsMode } from './storage';
 import {
-  decorateMageNova,
   drawMageChain,
-  drawMageOrbitItem,
   mageOrbitRadius,
 } from './renderer/mageVfx';
-import { decorateHeroStrikeGround, drawHeroBeam, drawHeroProjectile, drawHeroStrike, drawRangerTurret } from './renderer/heroVfx';
+import {
+  decorateHeroNova,
+  decorateHeroStrikeGround,
+  drawHeroBeam,
+  drawHeroMeleeArc,
+  drawHeroOrbitItem,
+  drawHeroProjectile,
+  drawHeroStrike,
+  drawRangerTurret,
+} from './renderer/heroVfx';
 
 type WorldToScreenFn = (wx: number, wy: number) => { x: number; y: number };
 
@@ -105,6 +112,8 @@ interface VisualNova {
 
 interface VisualMeleeArc {
   ownerSlotId: number;
+  /** Ability / branch id, for the High-graphics hero visuals. */
+  sourceId?: string;
   visualKind: 'greatsword' | 'shield' | 'knuckle' | 'uppercut';
   angle: number;
   arcSpread: number;
@@ -756,6 +765,7 @@ export class CoopVfxSystem {
           (baseSynId === 'mochi_haymaker' && branch?.branch === 'B');
         this.meleeArcs.push({
           ownerSlotId,
+          sourceId: ev.abilityId,
           visualKind: isUppercut
             ? 'uppercut'
             : isKnuckle
@@ -1448,6 +1458,9 @@ export class CoopVfxSystem {
       const fwd = brawlerMetrics ? brawlerMetrics.forwardOffset : 0;
       const drawX = pScreen.x + Math.cos(arc.angle) * fwd;
       const drawY = pScreen.y + Math.sin(arc.angle) * fwd;
+      if (this.hiFi(op) && arc.sourceId && drawHeroMeleeArc(ctx, sprites, { ...arc, sourceId: arc.sourceId, x: drawX, y: drawY })) {
+        continue;
+      }
       const slashScale = brawlerMetrics
         ? brawlerMetrics.slashScale
         : Math.min(3.4, Math.max(1.8, (arc.radius * 1.05) / 16));
@@ -1770,7 +1783,7 @@ export class CoopVfxSystem {
         const ix = owner.x + Math.cos(a) * orbitR;
         const iy = owner.y + Math.sin(a) * orbitR;
         const pos = toScreen(ix, iy);
-        if (this.hiFi(op) && drawMageOrbitItem(ctx, sprites, orb.sourceId, pos.x, pos.y, orb.itemRadius, orb.age, k)) {
+        if (this.hiFi(op) && drawHeroOrbitItem(ctx, sprites, orb.sourceId, pos.x, pos.y, orb.itemRadius, orb.age, k, a, pScreen.x, pScreen.y)) {
           continue;
         }
 
@@ -1974,7 +1987,7 @@ export class CoopVfxSystem {
     drawTintedPixelRing(ctx, vfx.novaRing, pos.x, pos.y, radius + 2, PALETTE.outline, alpha * 0.72);
     drawTintedPixelRing(ctx, vfx.novaRing, pos.x, pos.y, radius, n.ringColor, alpha * 0.9);
     if (this.hiFi(op) && n.sourceId) {
-      decorateMageNova(ctx, getSprites(), n.sourceId, pos.x, pos.y, radius, n.age, n.maxLife);
+      decorateHeroNova(ctx, getSprites(), n.sourceId, pos.x, pos.y, radius, n.age, n.maxLife);
     }
   }
 
