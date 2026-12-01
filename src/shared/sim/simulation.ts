@@ -2572,7 +2572,7 @@ export class GameSimulation {
 
   private onShinobiHurt(p: PlayerState): void {
     const sh = p.shinobi!;
-    // Close Call keeps half the streak; otherwise any hit breaks the combo.
+    // Pop-Rock Close Call keeps half the streak; otherwise any hit breaks the combo.
     sh.combo = this.hasShinobiCloseCall(p) > 0 ? Math.floor(sh.combo * 0.5) : 0;
     if (sh.combo === 0) sh.comboTimer = 0;
   }

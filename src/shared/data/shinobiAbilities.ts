@@ -5,10 +5,10 @@ import type { AbilityDef, AbilityLevelStep, AbilityStats, GlobalPassive } from '
  * Shinobi (ASSASSIN) — 16 class-exclusive sweet abilities.
  *
  * Kit identity: almost every ability reads how you move. Speed & distance (Kunai, Tailwind Fan,
- * Slipstream Ribbon, Caltrops), path shape (Pivot Slash on sharp turns, Petal Loop on full
- * circles, Kusarigama Drift while curving), Flick Hop payoffs (Smoke Bomb, Afterimage Clone,
- * Landing Strike, Kawarimi Log) and hit-and-run brushes (Death Mark, Ink Snare), plus
- * Stop-and-Go Paper Bomb. Passives: Silent Tabi (Flick cooldown) and Close Call (Hop Combo).
+ * Ribbon Candy Slipstream, Caltrops), path shape (Wafer Crescent Slash on sharp turns, Sakura Mochi Loop on full
+ * circles, Licorice Kusarigama while curving), Flick Hop payoffs (Smoke Bomb, Jelly Afterimage,
+ * Meringue Drop Strike, Swiss Roll Swap) and hit-and-run brushes (Death Mark, Ink Snare), plus
+ * Fortune Cookie Bomb. Passives: Marshmallow Tabi (Flick cooldown) and Pop-Rock Close Call (Hop Combo).
  */
 
 function passive(id: string, label: string, modifiers: GlobalPassive['modifiers']): GlobalPassive {
@@ -48,7 +48,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   sakura_kunai: {
     id: 'sakura_kunai',
     classId: 'shinobi',
-    name: 'Sakura Kunai',
+    name: 'Pocky Kunai',
     iconId: 'sakura_kunai',
     projectileSprite: 'kunai',
     color: PALETTE.rose,
@@ -90,7 +90,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   slipstream_ribbon: {
     id: 'slipstream_ribbon',
     classId: 'shinobi',
-    name: 'Slipstream Ribbon',
+    name: 'Ribbon Candy Slipstream',
     iconId: 'slipstream_ribbon',
     color: PALETTE.lavender,
     behavior: 'dash',
@@ -130,7 +130,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   licorice_kusarigama: {
     id: 'licorice_kusarigama',
     classId: 'shinobi',
-    name: 'Kusarigama Drift',
+    name: 'Licorice Kusarigama',
     iconId: 'licorice_kusarigama',
     color: PALETTE.slate,
     behavior: 'melee_arc',
@@ -167,7 +167,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   crescent_slash: {
     id: 'crescent_slash',
     classId: 'shinobi',
-    name: 'Pivot Slash',
+    name: 'Wafer Crescent Slash',
     iconId: 'crescent_slash',
     color: PALETTE.coral,
     behavior: 'melee_arc',
@@ -247,7 +247,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   kawarimi_log: {
     id: 'kawarimi_log',
     classId: 'shinobi',
-    name: 'Kawarimi Log',
+    name: 'Swiss Roll Swap',
     iconId: 'kawarimi_log',
     color: PALETTE.peachDark,
     behavior: 'counter_stance',
@@ -287,7 +287,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   shadow_clone: {
     id: 'shadow_clone',
     classId: 'shinobi',
-    name: 'Afterimage Clone',
+    name: 'Jelly Afterimage',
     iconId: 'shadow_clone',
     projectileSprite: 'kunai',
     color: PALETTE.periwinkle,
@@ -325,12 +325,12 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   silent_steps: {
     id: 'silent_steps',
     classId: 'shinobi',
-    name: 'Silent Tabi Steps',
+    name: 'Marshmallow Tabi',
     iconId: 'silent_steps',
     color: PALETTE.babyBlue,
     behavior: 'passive',
     description:
-      'Soft mochi-soled tabi: +2.5% Move Speed and -3.5% Flick Hop cooldown per level.',
+      'Squishy marshmallow-soled tabi: +2.5% Move Speed and -3.5% Flick Hop cooldown per level.',
     baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
     levels: [
       step(2, '+2.5% Move Speed, -3.5% Flick Hop Cooldown', { damage: 1 }),
@@ -393,7 +393,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   shadow_strike: {
     id: 'shadow_strike',
     classId: 'shinobi',
-    name: 'Landing Strike',
+    name: 'Meringue Drop Strike',
     iconId: 'shadow_strike',
     color: PALETTE.mintDark,
     behavior: 'strike',
@@ -470,13 +470,13 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   paper_bomb: {
     id: 'paper_bomb',
     classId: 'shinobi',
-    name: 'Stop-and-Go Paper Bomb',
+    name: 'Fortune Cookie Bomb',
     iconId: 'paper_bomb',
     projectileSprite: 'kunai',
     color: PALETTE.butter,
     behavior: 'projectile',
     description:
-      'MOVEMENT: stopping after a sprint (0.5s+) plants a fortune-cookie paper bomb. The faster the sprint, the bigger the blast.',
+      'MOVEMENT: stopping after a sprint (0.5s+) plants a fortune cookie bomb. The faster the sprint, the bigger the blast.',
     baseStats: {
       damage: 26,
       cooldown: 1.9,
@@ -490,11 +490,11 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
     levels: [
       step(2, '+5 Damage, +5 Blast Radius', { damage: 5, area: 5 }),
       step(3, '-0.12s Cooldown, +5 Damage', { cooldown: -0.12, damage: 5 }),
-      step(4, '+1 Paper Bomb', { count: 1 }),
+      step(4, '+1 Cookie Bomb', { count: 1 }),
       step(5, '+7 Damage, +6 Blast Radius', { damage: 7, area: 6 }),
       step(6, '-0.12s Cooldown, +6 Damage', { cooldown: -0.12, damage: 6 }),
       step(7, '+8 Damage, +6 Blast Radius', { damage: 8, area: 6 }),
-      step(8, '+1 Paper Bomb', { count: 1 }),
+      step(8, '+1 Cookie Bomb', { count: 1 }),
       step(9, '-0.12s Cooldown, +9 Damage', { cooldown: -0.12, damage: 9 }),
       step(10, '+14 Damage, +8 Blast Radius', { damage: 14, area: 8 }),
     ],
@@ -546,7 +546,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   close_call: {
     id: 'close_call',
     classId: 'shinobi',
-    name: 'Close Call',
+    name: 'Pop-Rock Close Call',
     iconId: 'close_call',
     color: PALETTE.butter,
     behavior: 'passive',
@@ -577,7 +577,7 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   petal_storm: {
     id: 'petal_storm',
     classId: 'shinobi',
-    name: 'Petal Loop',
+    name: 'Sakura Mochi Loop',
     iconId: 'petal_storm',
     projectileSprite: 'kunai',
     color: PALETTE.coralLight,
@@ -615,12 +615,12 @@ export const SHINOBI_ABILITIES: Record<ShinobiAbilityId, AbilityDef> = {
   ink_snare: {
     id: 'ink_snare',
     classId: 'shinobi',
-    name: 'Squid-Ink Snare',
+    name: 'Black Sesame Snare',
     iconId: 'ink_snare',
     color: PALETTE.slateDark,
     behavior: 'tether_link',
     description:
-      'MOVEMENT: foes you brush past are lashed with sticky ink chain and dragged along behind you.',
+      'MOVEMENT: foes you brush past are lashed with a sticky black-sesame taffy chain and dragged along behind you.',
     baseStats: {
       damage: 9,
       cooldown: 2.8,

@@ -72,7 +72,7 @@ export interface ShinobiState {
   combo: number;
   comboTimer: number;
   peakCombo: number;
-  /** Hundred Shade Waltz: untargetable vanish timer. */
+  /** Hundred Sprinkle Waltz: untargetable vanish timer. */
   shadowTimer: number;
   /** Position where the last Flick Hop started / ended (runner triggers). */
   flickFromX: number;
@@ -151,7 +151,7 @@ export interface HopStepResult {
 
 /**
  * Advances hop movement for one tick. `speed` is the hero's move speed (px/s),
- * `flickCdMult` scales the Flick Hop cooldown (Silent Tabi Steps).
+ * `flickCdMult` scales the Flick Hop cooldown (Marshmallow Tabi).
  */
 export function stepHopMovement(
   s: ShinobiState,

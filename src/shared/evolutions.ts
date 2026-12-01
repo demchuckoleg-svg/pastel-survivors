@@ -2735,14 +2735,14 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   tailwind_barrage: buildSynergy({
     id: 'tailwind_barrage',
     classId: 'shinobi',
-    name: 'Tailwind Barrage',
+    name: 'Pocky Tailwind Barrage',
     projectileSprite: 'kunai',
     color: PALETTE.rose,
     requires: ['sakura_kunai', 'mint_wind_fan'],
-    description: 'Sprint-fed kunai storms forged from Sakura Kunai + Mint Tailwind Fan. Hits harder the faster you run.',
+    description: 'Sprint-fed kunai storms forged from Pocky Kunai + Mint Tailwind Fan. Hits harder the faster you run.',
     branchA: {
       role: 'SWARM',
-      name: 'Thousand Petal Volley',
+      name: 'Thousand Pocky Volley',
       shortTag: 'SWARM · SPRINT FAN',
       color: PALETTE.rose,
       description: 'A wide 9-kunai fan at the nearest foe, each piercing twice. Up to +60% damage at full sprint.',
@@ -2760,7 +2760,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Gale Fan Guillotine',
+      name: 'Mint Gale Guillotine',
       shortTag: 'BOSS · TAILWIND',
       color: PALETTE.mint,
       description: 'Two giant mint fans inherit your sprint and shred bosses (+25% armor shred) on the way out and back.',
@@ -2781,13 +2781,13 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   crescent_chain_dance: buildSynergy({
     id: 'crescent_chain_dance',
     classId: 'shinobi',
-    name: 'Crescent Chain Dance',
+    name: 'Licorice Crescent Dance',
     color: PALETTE.coral,
     requires: ['crescent_slash', 'licorice_kusarigama'],
-    description: 'Pivot cuts and chain-sickle whirls forged from Pivot Slash + Kusarigama Drift.',
+    description: 'Pivot cuts and chain-sickle whirls forged from Wafer Crescent Slash + Licorice Kusarigama.',
     branchA: {
       role: 'SWARM',
-      name: 'Whirling Chain Waltz',
+      name: 'Licorice Whirl Waltz',
       shortTag: 'SWARM · DRIFT WHIRL',
       color: PALETTE.slate,
       description: 'Constant double 360° chain whirls that grow up to 40% wider while you curve and circle.',
@@ -2805,7 +2805,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Iaido Pivot',
+      name: 'Wafer Iaido Pivot',
       shortTag: 'BOSS · PIVOT CRIT',
       color: PALETTE.coral,
       description: 'Every sharp turn draws a huge triple crescent in your new heading with +30% crit chance.',
@@ -2826,13 +2826,13 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   vanishing_act: buildSynergy({
     id: 'vanishing_act',
     classId: 'shinobi',
-    name: 'Vanishing Act',
+    name: 'Cotton Candy Vanish',
     color: PALETTE.lavender,
     requires: ['smoke_bomb', 'kawarimi_log'],
-    description: 'Smoke-and-substitution escapes forged from Cotton Candy Smoke Bomb + Kawarimi Log.',
+    description: 'Smoke-and-substitution escapes forged from Cotton Candy Smoke Bomb + Swiss Roll Swap.',
     branchA: {
       role: 'SWARM',
-      name: 'Smoke Screen Field',
+      name: 'Spun Sugar Smokescreen',
       shortTag: 'SWARM · FLICK SMOKE',
       color: PALETTE.lavenderLight,
       description: 'Every Flick Hop leaves a big blinding cloud at both ends of the blink that slows and Melts foes.',
@@ -2850,7 +2850,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Exploding Log Gambit',
+      name: 'Exploding Swiss Roll',
       shortTag: 'BOSS · COUNTER',
       color: PALETTE.peachDark,
       description: 'A near-permanent substitution stance whose log blast hits bosses for massive armor-shredding damage.',
@@ -2875,10 +2875,10 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     projectileSprite: 'kunai',
     color: PALETTE.periwinkle,
     requires: ['shadow_clone', 'silent_steps'],
-    description: 'A squad of Flick afterimages forged from Afterimage Clone + Silent Tabi Steps.',
+    description: 'A squad of Flick afterimages forged from Jelly Afterimage + Marshmallow Tabi.',
     branchA: {
       role: 'SWARM',
-      name: 'Afterimage Legion',
+      name: 'Jelly Legion',
       shortTag: 'SWARM · 3 CLONES',
       color: PALETTE.periwinkle,
       description: 'Every Flick Hop leaves 3 clones fanning kunai at nearby crowds (up to 6 at once).',
@@ -2896,7 +2896,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Twin Shadow Assassins',
+      name: 'Twin Dango Shades',
       shortTag: 'BOSS · MIRROR',
       color: PALETTE.periwinkleDark,
       description: 'Every Flick Hop leaves one elite clone whose heavy kunai lock onto bosses and elites.',
@@ -2917,14 +2917,14 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   death_blossom: buildSynergy({
     id: 'death_blossom',
     classId: 'shinobi',
-    name: 'Death Blossom',
+    name: 'Sakura Mochi Blossom',
     color: PALETTE.periwinkle,
     requires: ['death_mark', 'shadow_strike'],
     description:
-      'Vanish into the shadows and assassinate from nowhere. Forged from Yuzu Death Mark + Landing Strike.',
+      'Vanish into the shadows and assassinate from nowhere. Forged from Yuzu Death Mark + Meringue Drop Strike.',
     branchA: {
       role: 'SWARM',
-      name: 'Hundred Shade Waltz',
+      name: 'Hundred Sprinkle Waltz',
       shortTag: 'SWARM · 50 COMBO VANISH',
       color: PALETTE.periwinkle,
       description:
@@ -2943,7 +2943,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Single Shade Requiem',
+      name: 'Yuzu Requiem',
       shortTag: 'BOSS · EXPOSE VANISH',
       color: PALETTE.periwinkleDark,
       description:
@@ -2968,7 +2968,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     name: 'Fortune Minefield',
     color: PALETTE.butter,
     requires: ['caltrop_sprinkles', 'paper_bomb'],
-    description: 'Kite-laid explosives forged from Caltrop Sprinkles + Stop-and-Go Paper Bomb.',
+    description: 'Kite-laid explosives forged from Caltrop Sprinkles + Fortune Cookie Bomb.',
     branchA: {
       role: 'SWARM',
       name: 'Sprinkle Mine Trail',
@@ -2989,7 +2989,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Grand Fortune Detonation',
+      name: 'Grand Fortune Cookie Detonation',
       shortTag: 'BOSS · STOP BLAST',
       color: PALETTE.butterDark,
       description: 'Stopping after a sprint plants one enormous fortune bomb that shreds bosses. Faster sprints, bigger booms.',
@@ -3010,13 +3010,13 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   razor_slipstream: buildSynergy({
     id: 'razor_slipstream',
     classId: 'shinobi',
-    name: 'Razor Slipstream',
+    name: 'Ribbon Candy Razor',
     color: PALETTE.lavender,
     requires: ['slipstream_ribbon', 'close_call'],
-    description: 'A danger-fed razor wake forged from Slipstream Ribbon + Close Call.',
+    description: 'A danger-fed razor wake forged from Ribbon Candy Slipstream + Pop-Rock Close Call.',
     branchA: {
       role: 'SWARM',
-      name: 'Silk Storm Wake',
+      name: 'Spun Sugar Wake',
       shortTag: 'SWARM · WIDE WAKE',
       color: PALETTE.lavender,
       description: 'A wide, long razor ribbon trails you everywhere, slowing and slicing everything you lead through it.',
@@ -3034,7 +3034,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Edge of Focus',
+      name: 'Rock Candy Edge',
       shortTag: 'BOSS · FOCUS EDGE',
       color: PALETTE.butter,
       description: 'The ribbon deals +12% damage per Focus stack and grazes build Focus twice as fast.',
@@ -3055,14 +3055,14 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   sakura_snare_storm: buildSynergy({
     id: 'sakura_snare_storm',
     classId: 'shinobi',
-    name: 'Sakura Snare Storm',
+    name: 'Black Sesame Snare Storm',
     projectileSprite: 'kunai',
     color: PALETTE.coralLight,
     requires: ['petal_storm', 'ink_snare'],
-    description: 'Loop-and-lasso petal storms forged from Petal Loop + Squid-Ink Snare.',
+    description: 'Loop-and-lasso petal storms forged from Sakura Mochi Loop + Black Sesame Snare.',
     branchA: {
       role: 'SWARM',
-      name: 'Cyclone Lasso',
+      name: 'Taffy Cyclone Lasso',
       shortTag: 'SWARM · LOOP STORM',
       color: PALETTE.coralLight,
       description: 'Completing a loop drops a huge petal storm in your circle and ink-roots everything caught inside.',
@@ -3080,7 +3080,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
     },
     branchB: {
       role: 'BOSS',
-      name: 'Ink Lasso Execution',
+      name: 'Sesame Lasso Execution',
       shortTag: 'BOSS · TETHER',
       color: PALETTE.slateDark,
       description: 'Lashes the biggest foe you brush past with a heavy ink chain that shreds armor and drags it behind you.',

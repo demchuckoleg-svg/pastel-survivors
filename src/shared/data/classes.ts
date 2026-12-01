@@ -119,8 +119,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   },
   shinobi: {
     id: 'shinobi',
-    name: 'Shinobi',
-    title: 'Sakura Shadow Dancer',
+    name: 'Matcha Shinobi',
+    title: 'Matcha Shadow Dancer',
     description:
       'Glass-cannon assassin who never walks: Mochi Hop chains quick hop-dashes, and snapping direction turns a hop into a Flick Hop with i-frames (2.4s cooldown, 1.2s floor). Dodging a hit mid-flick is a Perfect Dodge: Hidden Blade (+100% Crit for 2s) and half the cooldown back. Hit foes from their Soft Spots (a mob\'s back, or each of an elite/boss\'s four sides) for +50% damage; break all four to Expose it. Risky hops, Soft Spots and dodges build a Hop Combo (up to +30% damage, +18% crit) that breaks when you get hit. +25% damage to wounded foes under 35% HP.',
     roleSummary: 'ASSASSIN · Hop-Dash Movement, Soft Spots, Hop Combo, Lowest HP',

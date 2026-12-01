@@ -585,7 +585,7 @@ export class AbilityRunner {
     }
   }
 
-  /** 0..1 how hard the Shinobi is currently curving (Kusarigama Drift). */
+  /** 0..1 how hard the Shinobi is currently curving (Licorice Kusarigama). */
   private getShinobiCurvature(): number {
     return Math.min(1, this.shTurnRate / 2.2);
   }
@@ -747,7 +747,7 @@ export class AbilityRunner {
   private shSlots: ActiveAbilitySlot[] = [];
   private shFusionSlots: ActiveAbilitySlot[] = [];
 
-  /** Perfect Dodge: Kawarimi Log swaps in a free log burst. */
+  /** Perfect Dodge: Swiss Roll Swap swaps in a free log burst. */
   public onShinobiPerfectDodge(ctx: CombatContext): void {
     const slot = this.shSlots.find((s) => s.kind === 'ability' && s.id === 'kawarimi_log');
     if (!slot) return;
@@ -775,7 +775,7 @@ export class AbilityRunner {
   }
 
   /**
-   * Death Blossom: Hundred Shade Waltz (A, 50 combo) / Single Shade Requiem (B, Expose).
+   * Sakura Mochi Blossom: Hundred Sprinkle Waltz (A, 50 combo) / Yuzu Requiem (B, Expose).
    * Returns the untargetable duration (0 when not cast).
    */
   public tryShinobiShadowWaltz(ctx: CombatContext, exposedEnemy?: EnemyEntity): number {
