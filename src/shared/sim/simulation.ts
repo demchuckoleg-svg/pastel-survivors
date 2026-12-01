@@ -104,6 +104,20 @@ export const MAX_PLAYERS = 4;
 export const MAX_ENEMIES = 650;
 export const MAX_PICKUPS = 400;
 
+/** Over-cap pressure ceiling; multipliers scale linearly up to it. */
+export const OVERFLOW_PRESSURE_MAX = 100;
+/** Pressure added per spawn that the enemy cap turned away. */
+export const OVERFLOW_PRESSURE_PER_UNIT = 0.25;
+/** Proportional pressure bleed per second (equilibrium ≈ 5 × overflow spawns/s). */
+export const OVERFLOW_PRESSURE_DECAY_PER_SEC = 0.05;
+export const OVERFLOW_HP_BONUS = 0.2;
+/** XP catch-up for pinned parties (keeps level pace close to the old elite-heavy mix). */
+export const OVERFLOW_XP_BONUS = 0.6;
+/** Elite share at full pressure: 6% + 0.6%/min, capped at 24% (≈ minute 30). */
+export const OVERFLOW_ELITE_CHANCE_BASE = 0.06;
+export const OVERFLOW_ELITE_CHANCE_PER_MIN = 0.006;
+export const OVERFLOW_ELITE_CHANCE_MAX = 0.24;
+
 export const REVIVE_CIRCLE_RADIUS = 72;
 export const REVIVE_DURATION_SEC = 10.0;
 export const REVIVE_HP_RATIO = 0.2;
@@ -253,13 +267,32 @@ export class GameSimulation {
     return this.overflowSpawnPressure;
   }
 
+  /**
+   * Over-cap rules. Pressure (0..100) tracks how far spawns are outrunning kills while the
+   * arena sits at MAX_ENEMIES, so it ramps with how overwhelmed the party is instead of
+   * snapping to max the moment the cap is hit. Pinned heroes get a mild HP bump (so a
+   * slow-clearing hero isn't pushed into a sponge spiral) and an XP catch-up, while the
+   * elite share grows with run time, so late-game danger keeps climbing past minute 15.
+   */
   public getOverflowMultipliers(): OverflowMultipliers {
-    const ratio = Math.min(1, Math.max(0, this.overflowSpawnPressure) / 50);
+    const ratio = Math.min(1, Math.max(0, this.overflowSpawnPressure) / OVERFLOW_PRESSURE_MAX);
+    const minutes = this.getEffectiveMinutes();
+    const eliteCap = Math.min(
+      OVERFLOW_ELITE_CHANCE_MAX,
+      OVERFLOW_ELITE_CHANCE_BASE + OVERFLOW_ELITE_CHANCE_PER_MIN * minutes
+    );
     return {
-      hpMult: 1 + ratio * 0.35,
-      xpMult: 1 + ratio * 0.45,
-      eliteChance: ratio * 0.25,
+      hpMult: 1 + ratio * OVERFLOW_HP_BONUS,
+      xpMult: 1 + ratio * OVERFLOW_XP_BONUS,
+      eliteChance: ratio * eliteCap,
     };
+  }
+
+  private addOverflowPressure(units: number): void {
+    this.overflowSpawnPressure = Math.min(
+      OVERFLOW_PRESSURE_MAX,
+      this.overflowSpawnPressure + units * OVERFLOW_PRESSURE_PER_UNIT
+    );
   }
 
   public getKills(): number {
@@ -1629,7 +1662,7 @@ export class GameSimulation {
       finalDamage *= 1 + attacker.computedStats.closeRangeDamageBonus;
     }
 
-    // Class role & ability Boss / Elite multiplier (Mage CC 0.78x on bosses, Ranger Burst 1.35x on bosses/elites)
+    // Class role & ability Boss / Elite multiplier (Mage CC 0.78x on bosses, Ranger Burst 1.25x on bosses/elites)
     if (enemy.isBoss || enemy.isElite) {
       const classBossMult = attacker.computedStats.bossDamageMult;
       if (enemy.isBoss) {
@@ -2701,14 +2734,17 @@ export class GameSimulation {
     const rate = scaledSpawnRate(minutes, playerCount) * (bossActive ? 0.55 : 1) * surgeMult;
     this.spawnAccumulator += rate * dt;
 
-    // Hard Active Enemy Cap: 350 enemies per room.
-    // Above the cap, stop adding entities and convert overflow spawn pressure into
-    // higher enemy HP, XP gem value, and elite spawn chance.
+    // Hard Active Enemy Cap (MAX_ENEMIES per room). Above the cap, stop adding entities and
+    // convert turned-away spawns into overflow pressure (see getOverflowMultipliers).
+    this.overflowSpawnPressure = Math.max(
+      0,
+      this.overflowSpawnPressure * (1 - OVERFLOW_PRESSURE_DECAY_PER_SEC * dt) - (this.enemies.length < MAX_ENEMIES ? dt : 0)
+    );
     if (this.enemies.length >= MAX_ENEMIES) {
       const overflowUnits = Math.floor(this.spawnAccumulator);
       if (overflowUnits > 0) {
         this.spawnAccumulator -= overflowUnits;
-        this.overflowSpawnPressure = Math.min(100, this.overflowSpawnPressure + overflowUnits * 0.6);
+        this.addOverflowPressure(overflowUnits);
       }
     } else {
       while (this.spawnAccumulator >= 1 && this.enemies.length < MAX_ENEMIES) {
@@ -2725,9 +2761,7 @@ export class GameSimulation {
       if (this.enemies.length >= MAX_ENEMIES && this.spawnAccumulator >= 1) {
         const overflowUnits = Math.floor(this.spawnAccumulator);
         this.spawnAccumulator -= overflowUnits;
-        this.overflowSpawnPressure = Math.min(100, this.overflowSpawnPressure + overflowUnits * 0.6);
-      } else if (this.overflowSpawnPressure > 0) {
-        this.overflowSpawnPressure = Math.max(0, this.overflowSpawnPressure - dt * 1.2);
+        this.addOverflowPressure(overflowUnits);
       }
     }
 
@@ -2758,7 +2792,7 @@ export class GameSimulation {
       }
 
       if (skipped > 0) {
-        this.overflowSpawnPressure = Math.min(100, this.overflowSpawnPressure + skipped * 0.5);
+        this.addOverflowPressure(skipped);
       }
     }
 
@@ -2769,7 +2803,7 @@ export class GameSimulation {
       const baseHordeAngle = this.rng.next() * Math.PI * 2;
       for (let pack = 0; pack < packCount; pack++) {
         const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-        const hordeCount = Math.round((16 + Math.floor(this.rng.next() * 9)) * spawnDensityMult(minutes)); // ×1.5..×2.5 density
+        const hordeCount = Math.round((16 + Math.floor(this.rng.next() * 9)) * spawnDensityMult(minutes)); // × base horde density
         const hordeAngle =
           baseHordeAngle + (pack * Math.PI * 2) / packCount + (this.rng.next() - 0.5) * 0.45;
         const hordeDist = spawnRadius + 40 + this.rng.next() * 35;

@@ -8,7 +8,8 @@
  *   npm run sim:balance                                  # all 5 heroes, 40 min, god mode
  *   npm run sim:balance -- --heroes mage,ranger --minutes 30 --mode mortal --seed 7
  *
- * `god` mode refills HP every tick to measure the damage/progression curve in isolation;
+ * `god` mode refills HP every tick (keeping normal hit i-frames) to measure the damage/progression
+ * curve in isolation; `hurt` reports incoming damage as %Max HP per second, a late-game threat gauge;
  * `mortal` mode reports when the (dumb) bot dies. Bot skill is far below a human player,
  * so read absolute numbers as a floor and compare runs before/after a balance change.
  */
@@ -87,6 +88,9 @@ function runHero(hero: HeroId, opts: Options): string[] {
   let windowMaxHit = 0;
   let windowKills = 0;
   let lastKills = 0;
+  const bySource = new Map<string, number>();
+  let windowTaken = 0;
+  let knockouts = 0;
   let nextReportSec = opts.reportEveryMin * 60;
 
   const input: PlayerInput = { moveX: 0, moveY: 0, aimMode: 'auto' };
@@ -155,16 +159,26 @@ function runHero(hero: HeroId, opts: Options): string[] {
     t += dt;
 
     for (const ev of events) {
+      if (ev.type === 'PlayerDamaged' && ev.playerId === 'p1') windowTaken += ev.amount;
       if (ev.type === 'DamageDealt' && ev.playerId === 'p1') {
         windowHits++;
         windowDamage += ev.amount;
         if (ev.amount > windowMaxHit) windowMaxHit = ev.amount;
+        const src = ev.sourceId ?? '?';
+        bySource.set(src, (bySource.get(src) ?? 0) + ev.amount);
       }
     }
 
     if (opts.mode === 'god') {
+      // Keep normal hit i-frames so incoming damage is measurable ("hurt" = %Max HP/s taken),
+      // then refill HP and undo any one-tick knockout so the damage curve keeps running.
+      if (p.downed || !p.alive) {
+        knockouts++;
+        p.downed = false;
+        p.alive = true;
+        (sim as unknown as { state: string }).state = 'playing';
+      }
       p.hp = p.maxHp;
-      p.invulnTimer = Math.max(p.invulnTimer, 1);
     } else if (p.downed || !p.alive || sim.getState() === 'gameover') {
       log.push(`  DIED at ${(t / 60).toFixed(2)}m (Lv ${p.level})`);
       break;
@@ -200,15 +214,29 @@ function runHero(hero: HeroId, opts: Options): string[] {
         `${String(Math.round(t / 60)).padStart(3)}m Lv${String(p.level).padStart(3)}` +
           ` kills/min ${String(Math.round(windowKills / opts.reportEveryMin)).padStart(4)}` +
           ` alive ${String(sim.enemies.length).padStart(3)}` +
+          ` pressure ${String(Math.round(sim.getOverflowPressure())).padStart(3)}` +
+          ` hurt ${String(Math.round((windowTaken / (opts.reportEveryMin * 60) / p.maxHp) * 1000) / 10).padStart(5)}%HP/s` +
           ` | DPS ${formatBig(dps).padStart(6)} avgHit ${formatBig(avgHit).padStart(6)} maxHit ${formatBig(windowMaxHit).padStart(6)}` +
           ` | Sugar ${Math.round(st.sugar)} Sweet ${formatMult(st.sweetnessMult)} Tiers ${formatMult(st.cakeTierMult)}` +
           ` Streak ${formatMult(1 + getSweetStreakBonus(p.sweetStreakKills))} Crit ${Math.round(st.critChance * 100)}%`
       );
+      const top = [...bySource.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+      log.push(
+        `      top sources: ${top.map(([k, v]) => `${k} ${Math.round((v / windowDamage) * 100)}%`).join(', ')}`
+      );
+      bySource.clear();
+      windowTaken = 0;
       windowHits = 0;
       windowDamage = 0;
       windowMaxHit = 0;
     }
   }
+  log.push(
+    `  build: ${p.activeSlots.map((s) => `${s.id}:${s.level}`).join(' ')}` +
+      ` | fusions: ${[...p.ownedSynergies].join(' ') || '-'}` +
+      ` | crit from: ${p.globalPassives.filter((g) => g.modifiers.critChance).map((g) => `${g.id}+${Math.round((g.modifiers.critChance ?? 0) * 100)}`).join(' ')}` +
+      ` | one-tick knockouts ${knockouts}`
+  );
   return log;
 }
 

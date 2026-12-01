@@ -383,7 +383,7 @@ export class AbilityRunner {
               bakeCakeStackIntoStats(
                 branch.evolvedSpec.stats,
                 ctx.stats.sugar,
-                getFusionSugarRatio(ABILITIES[partA], ABILITIES[partB]),
+                getFusionSugarRatio(ABILITIES[partA], ABILITIES[partB], branch.id),
                 getFlavorMult(ctx.stats.flavorPools, getFusionFlavors([partA, partB])),
                 slot.overcharge ?? 0
               )
@@ -3165,6 +3165,8 @@ export class AbilityRunner {
       case 'starlight_railgun': {
         // Synchronized viewport-edge starlight beams + bonus_crit_mult + starlight_afterglow
         const beamCount = Math.min(5, count);
+        // Swarm fan (A) keeps a modest crit edge; the mega-crit package belongs to the boss lance (B).
+        const isBossLance = branch.branch === 'B';
         const railLength = Math.min(
           STANDARD_RANGED_MAX_RANGE + 40,
           Math.max(840, Math.hypot(ctx.viewportWidth, ctx.viewportHeight) * 0.74)
@@ -3189,8 +3191,8 @@ export class AbilityRunner {
             maxLife: stats.duration,
             hitIds: new Set(),
             secondTickDone: true,
-            bonusCritChance: 0.25,
-            bonusCritMult: 0.5,
+            bonusCritChance: isBossLance ? 0.25 : 0.1,
+            bonusCritMult: isBossLance ? 0.5 : 0.2,
             afterglowAt: 0.22,
             afterglowDone: false,
           });
@@ -4090,14 +4092,14 @@ export class AbilityRunner {
             y: t.y,
             radius: isBossFork ? Math.max(76, area * 0.85) : Math.max(96, area * 1.05),
             color: branch.color,
-            damage: isBossFork ? damage * 2.4 : damage * 1.45,
+            damage: isBossFork ? damage * 2.4 : damage,
             knockback: kb,
             age: 0,
             fuseDuration: isBossFork ? 0.95 : 1.15,
             detonated: false,
             lingerAge: 0,
-            bonusCritChance: isBossFork ? 0.45 : 0.2,
-            bonusCritMult: isBossFork ? 0.6 : 0.25,
+            bonusCritChance: isBossFork ? 0.45 : 0.1,
+            bonusCritMult: isBossFork ? 0.6 : 0.15,
             bossDamageMult: isBossFork ? 1.5 : 1.15,
             chillDuration: 2.4,
             chainOnPop: !isBossFork,
