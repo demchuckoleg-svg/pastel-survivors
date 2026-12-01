@@ -19,6 +19,8 @@ import {
   scaledEnemyHP,
   scaledEnemyXP,
   scaledSpawnRate,
+  POST_FIRST_BOSS_SPAWN_MULT,
+  POST_FIRST_BOSS_XP_MULT,
   xpNeeded,
 } from '../data/enemies';
 import {
@@ -1301,7 +1303,12 @@ export class GameSimulation {
     const maxHp = Math.round(hpOverride ?? scaledHp);
     const xpValue = Math.max(
       1,
-      Math.round(scaledEnemyXP(def.baseXp, minutes, playerCount) * overflow.xpMult * eliteXpMult)
+      Math.round(
+        scaledEnemyXP(def.baseXp, minutes, playerCount) *
+          overflow.xpMult *
+          eliteXpMult *
+          (this.bossesDefeated >= 1 ? POST_FIRST_BOSS_XP_MULT : 1)
+      )
     );
     const nearest = this.findNearestAlivePlayer(x, y);
 
@@ -2688,7 +2695,8 @@ export class GameSimulation {
     const spawnRadius = Math.hypot(this.arenaWidth * 0.5, this.arenaHeight * 0.5) + 75;
 
     // 2. Continuous scaled wave spawning (eased slightly during boss fights for readability)
-    const rate = scaledSpawnRate(minutes, playerCount) * (bossActive ? 0.55 : 1);
+    const surgeMult = this.bossesDefeated >= 1 ? POST_FIRST_BOSS_SPAWN_MULT : 1;
+    const rate = scaledSpawnRate(minutes, playerCount) * (bossActive ? 0.55 : 1) * surgeMult;
     this.spawnAccumulator += rate * dt;
 
     // Hard Active Enemy Cap: 350 enemies per room.

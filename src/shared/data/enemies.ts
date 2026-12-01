@@ -383,6 +383,14 @@ export function xpNeeded(level: number): number {
   return Math.floor(base + ex * ex * 10 + Math.pow(ex, 2.55) * 1.5);
 }
 
+/**
+ * Post-first-boss horde surge: once the party has defeated its first boss, regular enemy
+ * spawns jump ×2.5 while each regular enemy's XP drops to ×0.4 (= 1/2.5), keeping XP/min
+ * roughly flat for a party that keeps up while making the screen far busier.
+ */
+export const POST_FIRST_BOSS_SPAWN_MULT = 2.5;
+export const POST_FIRST_BOSS_XP_MULT = 0.4;
+
 /** Minute at which enemy HP switches from the readable linear-ish curve to geometric endless growth. */
 export const ENEMY_HP_GEOMETRIC_START_MIN = 30;
 /** Per-minute enemy HP growth past `ENEMY_HP_GEOMETRIC_START_MIN` (matched to Cake Stack tier compounding). */
