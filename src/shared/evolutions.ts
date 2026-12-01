@@ -2750,7 +2750,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
         behavior: 'projectile',
         summary: '9 piercing kunai in a wide fan, scaled by run speed.',
         specialMechanics: ['speed_scaled_damage', 'wide_spread'],
-        stats: { damage: 25, cooldown: 0.62, count: 9, area: 10, pierce: 3, duration: 1.3, speed: 620, knockback: 20 },
+        stats: { damage: 22, cooldown: 0.62, count: 9, area: 10, pierce: 3, duration: 1.3, speed: 620, knockback: 20 },
       },
       bonusPassive: {
         id: 'synergy_tailwind_barrage_a',
