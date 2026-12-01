@@ -106,11 +106,11 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       shortTag: 'SWARM · VORTEX',
       color: PALETTE.coral,
       description:
-        '5 fire tornadoes spiral outward from you, pulling hordes into their vortex and carrying them away before bursting in scorching blasts.',
+        'Five fire tornadoes spin out from you, suck enemies in and haul them away before they blow.',
       evolvedSpec: {
         behavior: 'boomerang',
         summary:
-          '5 fire tornadoes spiral outward around the hero (never returning), pulling enemies into their tight vortex, carrying them along and exploding at the end.',
+          'Fire tornadoes spin outward and never come back, dragging whatever they catch along with them, then explode.',
         specialMechanics: ['pull_vortex', 'burn_dot', 'explosive_finish'],
         stats: {
           damage: 74,
