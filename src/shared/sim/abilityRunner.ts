@@ -8,6 +8,7 @@ import {
   getSugarRatio,
 } from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
+import { applyAbilityTempo } from '../data/tempo';
 import { SYNERGIES, getEvolutionBranchDef } from '../data/synergies';
 import type {
   AbilityId,
@@ -359,12 +360,14 @@ export class AbilityRunner {
           if (slot.kind === 'ability') {
             const def = ABILITIES[slot.id as AbilityId];
             // Cake Stack layers 1 & 3 + Overcharge baked into this cast's per-hit damage
-            const stats = bakeCakeStackIntoStats(
-              getAbilityStatsAtLevel(def, slot.level),
-              ctx.stats.sugar,
-              getSugarRatio(def),
-              getFlavorMult(ctx.stats.flavorPools, [ABILITY_FLAVORS[def.id]]),
-              slot.overcharge ?? 0
+            const stats = applyAbilityTempo(
+              bakeCakeStackIntoStats(
+                getAbilityStatsAtLevel(def, slot.level),
+                ctx.stats.sugar,
+                getSugarRatio(def),
+                getFlavorMult(ctx.stats.flavorPools, [ABILITY_FLAVORS[def.id]]),
+                slot.overcharge ?? 0
+              )
             );
             const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
             slot.cooldownTimer = effectiveCd;
@@ -376,12 +379,14 @@ export class AbilityRunner {
             const synId = slot.id as SynergyId;
             const branch = getEvolutionBranchDef(slot.branchId ?? synId);
             const [partA, partB] = SYNERGIES[synId].requires;
-            const stats = bakeCakeStackIntoStats(
-              branch.evolvedSpec.stats,
-              ctx.stats.sugar,
-              getFusionSugarRatio(ABILITIES[partA], ABILITIES[partB]),
-              getFlavorMult(ctx.stats.flavorPools, getFusionFlavors([partA, partB])),
-              slot.overcharge ?? 0
+            const stats = applyAbilityTempo(
+              bakeCakeStackIntoStats(
+                branch.evolvedSpec.stats,
+                ctx.stats.sugar,
+                getFusionSugarRatio(ABILITIES[partA], ABILITIES[partB]),
+                getFlavorMult(ctx.stats.flavorPools, getFusionFlavors([partA, partB])),
+                slot.overcharge ?? 0
+              )
             );
             const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
             slot.cooldownTimer = effectiveCd;
