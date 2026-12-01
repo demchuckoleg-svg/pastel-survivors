@@ -55,6 +55,22 @@ import {
   getAlchemistHitSignature,
   isAlchemistVfxSource,
 } from './alchemistVfx';
+import {
+  decorateMochiStrikeGround,
+  drawMochiAfterimage,
+  drawMochiBoulder,
+  drawMochiCounterStance,
+  drawMochiEscortItem,
+  drawMochiMark,
+  drawMochiMeleeArc,
+  drawMochiOrbitItem,
+  drawMochiProjectile,
+  drawMochiStrike,
+  drawMochiTether,
+  getMochiHitSignature,
+  isMochiVfxSource,
+} from './mochiVfx';
+import type { MeleeArcView } from './knightVfx';
 
 /**
  * One entry point per render category for the High-graphics hero polish, so the Solo and
@@ -67,6 +83,7 @@ export function drawHeroProjectile(ctx: Ctx, sprites: SpriteAtlas, p: KnightProj
   if (isRangerVfxSource(p.sourceId)) return drawRangerProjectile(ctx, sprites, p);
   if (isKnightVfxSource(p.sourceId)) return drawKnightProjectile(ctx, sprites, p);
   if (isAlchemistVfxSource(p.sourceId)) return drawAlchemistProjectile(ctx, sprites, p);
+  if (isMochiVfxSource(p.sourceId)) return drawMochiProjectile(ctx, sprites, p);
   return false;
 }
 
@@ -94,17 +111,19 @@ export function decorateHeroStrikeGround(ctx: Ctx, sprites: SpriteAtlas, s: Mage
   if (isMageVfxSource(s.sourceId)) decorateMageStrikeGround(ctx, sprites, s);
   else if (isRangerVfxSource(s.sourceId)) decorateRangerStrikeGround(ctx, sprites, s);
   else if (isKnightVfxSource(s.sourceId)) decorateKnightStrikeGround(ctx, sprites, s);
+  else if (isMochiVfxSource(s.sourceId)) decorateMochiStrikeGround(ctx, sprites, s);
 }
 
 export function drawHeroStrike(ctx: Ctx, sprites: SpriteAtlas, s: MageStrikeView): boolean {
   if (isMageVfxSource(s.sourceId)) return drawMageStrike(ctx, sprites, s);
   if (isRangerVfxSource(s.sourceId)) return drawRangerStrike(ctx, sprites, s);
   if (isKnightVfxSource(s.sourceId)) return drawKnightStrike(ctx, sprites, s);
+  if (isMochiVfxSource(s.sourceId)) return drawMochiStrike(ctx, sprites, s);
   return false;
 }
 
 export function getHeroHitSignature(sourceId: string | undefined): HitSignature | undefined {
-  return getMageHitSignature(sourceId) ?? getRangerHitSignature(sourceId) ?? getKnightHitSignature(sourceId) ?? getAlchemistHitSignature(sourceId);
+  return getMageHitSignature(sourceId) ?? getRangerHitSignature(sourceId) ?? getKnightHitSignature(sourceId) ?? getAlchemistHitSignature(sourceId) ?? getMochiHitSignature(sourceId);
 }
 
 export function decorateHeroNova(ctx: Ctx, sprites: SpriteAtlas, sourceId: string, x: number, y: number, radius: number, age: number, maxLife: number): void {
@@ -129,7 +148,8 @@ export function drawHeroOrbitItem(
   return (
     drawMageOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index) ||
     drawKnightOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index, angle, cx, cy) ||
-    drawAlchemistOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index)
+    drawAlchemistOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index) ||
+    drawMochiOrbitItem(ctx, sprites, sourceId, x, y, itemRadius, age, index, angle, cx, cy)
   );
 }
 
@@ -152,21 +172,38 @@ export function drawHeroBoulder(
   return (
     drawRangerBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, rotation, age) ||
     drawKnightBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, rotation, age) ||
-    drawAlchemistBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, age)
+    drawAlchemistBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, age) ||
+    drawMochiBoulder(ctx, sprites, sourceId, x, y, vx, vy, radius, age)
   );
 }
 
-export { drawKnightBanner as drawHeroBanner, drawKnightCounterStance as drawHeroCounterStance, drawKnightMeleeArc as drawHeroMeleeArc };
+export { drawKnightBanner as drawHeroBanner };
+
+export function drawHeroMeleeArc(ctx: Ctx, sprites: SpriteAtlas, m: MeleeArcView): boolean {
+  return drawKnightMeleeArc(ctx, sprites, m) || drawMochiMeleeArc(ctx, sprites, m);
+}
+
+export function drawHeroCounterStance(ctx: Ctx, sprites: SpriteAtlas, sourceId: string, x: number, y: number, color: string, age: number, maxLife: number): boolean {
+  return drawKnightCounterStance(ctx, sprites, sourceId, x, y, color, age, maxLife) || drawMochiCounterStance(ctx, sprites, sourceId, x, y, color, age, maxLife);
+}
 export { drawRangerTether, drawRangerTurret } from './rangerVfx';
 
 export function drawHeroMark(ctx: Ctx, sprites: SpriteAtlas, m: MarkView): boolean {
-  return drawRangerMark(ctx, sprites, m) || drawAlchemistMark(ctx, sprites, m);
+  return drawRangerMark(ctx, sprites, m) || drawAlchemistMark(ctx, sprites, m) || drawMochiMark(ctx, sprites, m);
 }
+
+export function drawHeroEscortItem(ctx: Ctx, sprites: SpriteAtlas, sourceId: string, x: number, y: number, angle: number, age: number, index: number): boolean {
+  return drawAlchemistEscortItem(ctx, sprites, sourceId, x, y, angle, age, index) || drawMochiEscortItem(ctx, sprites, sourceId, x, y, angle, age, index);
+}
+
+export function drawHeroLinkTether(ctx: Ctx, sprites: SpriteAtlas, sourceId: string, x1: number, y1: number, x2: number, y2: number, color: string, age: number, maxLife: number): boolean {
+  return drawAlchemistTether(ctx, sprites, sourceId, x1, y1, x2, y2, color, age, maxLife) || drawMochiTether(ctx, sprites, sourceId, x1, y1, x2, y2, color, age, maxLife);
+}
+
+export { drawMochiAfterimage as drawHeroAfterimage };
 
 export {
   drawAlchemistZone as drawHeroZone,
   drawAlchemistTotemAura as drawHeroTotemAura,
   drawAlchemistTotemBody as drawHeroTotemBody,
-  drawAlchemistEscortItem as drawHeroEscortItem,
-  drawAlchemistTether as drawHeroLinkTether,
 };
