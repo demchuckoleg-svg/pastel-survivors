@@ -341,8 +341,20 @@ export function getFusionFlavors(requires: readonly [AbilityId, AbilityId]): Fla
   return a === b ? [a] : [a, b];
 }
 
-/** Sugar ratio of a fusion: the heavier of its two component recipes. */
-export function getFusionSugarRatio(partA: AbilityDef, partB: AbilityDef): number {
+/**
+ * Hand-tuned Sugar Ratios for specific fusion branches (keyed by branch id). A swarm branch
+ * that inherits a slow sniper's ~200% ratio but sweeps pierce-all beams across the screen
+ * would otherwise turn every level's Sugar into screen-wide flat damage.
+ */
+const FUSION_BRANCH_SUGAR_RATIO_OVERRIDES: Partial<Record<string, number>> = {
+  starlight_railgun_a: 1.1,
+  frosted_sniper_burst_a: 1.0,
+};
+
+/** Sugar ratio of a fusion: the heavier of its two component recipes (or a branch override). */
+export function getFusionSugarRatio(partA: AbilityDef, partB: AbilityDef, branchId?: string): number {
+  const override = branchId !== undefined ? FUSION_BRANCH_SUGAR_RATIO_OVERRIDES[branchId] : undefined;
+  if (override !== undefined) return override;
   return Math.max(getSugarRatio(partA), getSugarRatio(partB), 0.5);
 }
 

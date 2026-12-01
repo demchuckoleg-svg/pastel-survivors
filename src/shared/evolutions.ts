@@ -501,7 +501,7 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
         summary: 'Discharges 4 wide starlight rail beams in a sweeping fan with afterglow.',
         specialMechanics: ['screen_wide_beam', 'wide_fan_4', 'starlight_afterglow'],
         stats: {
-          damage: 112,
+          damage: 100,
           cooldown: 1.52,
           count: 4,
           area: 42,
