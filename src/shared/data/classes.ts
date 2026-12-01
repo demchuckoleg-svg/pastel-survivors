@@ -58,7 +58,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     roleSummary: 'TANK · Flat DR (-3), 25% Contact Resist, Periodic Wafer Aegis',
     accentColor: PALETTE.peach,
     baseStats: {
-      maxHp: 180,
+      maxHp: 160,
       moveSpeed: 114,
       pickupRadius: 70,
       armor: 0.2,
