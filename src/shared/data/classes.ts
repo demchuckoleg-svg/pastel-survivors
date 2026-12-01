@@ -32,8 +32,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     name: 'Ranger',
     title: 'Single-Target Boss Hunter',
     description:
-      'High-velocity precision marksman wielding narrow Rock-Candy Piercers and Peppermint Focus Fire with massive crit & boss multipliers (+35% vs Bosses/Elites), trading away wide AoE.',
-    roleSummary: 'BURST · +35% Boss/Elite DMG, High Crit, Tight AoE',
+      'High-velocity precision marksman wielding narrow Rock-Candy Piercers and Peppermint Focus Fire with massive crit & boss multipliers (+25% vs Bosses/Elites), trading away wide AoE.',
+    roleSummary: 'BURST · +25% Boss/Elite DMG, High Crit, Tight AoE',
     accentColor: PALETTE.mint,
     baseStats: {
       maxHp: 90,
@@ -42,10 +42,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       armor: 0,
       contactDamageResist: 0,
       critChance: 0.14,
-      critMultiplier: 1.85,
+      critMultiplier: 1.6,
       hpRegen: 0,
       baseAreaMult: 0.85,
-      bossDamageMult: 1.35,
+      bossDamageMult: 1.25,
     },
     startingAbilityId: 'twin_pistols',
   },
