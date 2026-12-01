@@ -3298,6 +3298,7 @@ export class AbilityRunner {
           fireInterval: 0.21,
           barrageTimer: 0.9,
           isArtillery: true,
+          visualBranch: branch.branch,
         });
         ctx.spawnRingParticle(tx, ty, PALETTE.mint, 42, 0.3);
         return;

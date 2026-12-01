@@ -37,15 +37,11 @@ import type {
 import type { GraphicsQuality, TeammateEffectsMode } from './storage';
 import {
   decorateMageNova,
-  decorateMageStrikeGround,
-  drawMageBeam,
   drawMageChain,
   drawMageOrbitItem,
-  drawMageProjectile,
-  drawMageStrike,
-  isMageVfxSource,
   mageOrbitRadius,
 } from './renderer/mageVfx';
+import { decorateHeroStrikeGround, drawHeroBeam, drawHeroProjectile, drawHeroStrike, drawRangerTurret } from './renderer/heroVfx';
 
 type WorldToScreenFn = (wx: number, wy: number) => { x: number; y: number };
 
@@ -1401,8 +1397,8 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(s.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(s.x, s.y);
-      if (this.hiFi(op) && s.sourceId && isMageVfxSource(s.sourceId)) {
-        decorateMageStrikeGround(ctx, getSprites(), { ...s, sourceId: s.sourceId, x: pos.x, y: pos.y });
+      if (this.hiFi(op) && s.sourceId) {
+        decorateHeroStrikeGround(ctx, getSprites(), { ...s, sourceId: s.sourceId, x: pos.x, y: pos.y });
       }
 
       if (s.elapsed < s.delay) {
@@ -1492,7 +1488,7 @@ export class CoopVfxSystem {
       if (
         this.hiFi(op) &&
         b.sourceId &&
-        drawMageBeam(ctx, sprites, b.sourceId, s1.x, s1.y, s2.x, s2.y, b.width, b.color, b.age, b.maxLife)
+        drawHeroBeam(ctx, sprites, b.sourceId, s1.x, s1.y, s2.x, s2.y, b.width, b.color, b.age, b.maxLife)
       ) {
         continue;
       }
@@ -1541,7 +1537,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(s.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(s.x, s.y);
-      if (this.hiFi(op) && isMageVfxSource(s.sourceId) && drawMageStrike(ctx, sprites, { ...s, sourceId: s.sourceId ?? '', x: pos.x, y: pos.y })) {
+      if (this.hiFi(op) && s.sourceId && drawHeroStrike(ctx, sprites, { ...s, sourceId: s.sourceId, x: pos.x, y: pos.y })) {
         continue;
       }
 
@@ -1617,7 +1613,7 @@ export class CoopVfxSystem {
           ? (proj.maxLife - proj.age) / (proj.maxLife * 0.2)
           : 1;
       const alpha = Math.max(0, Math.min(1, fade)) * op;
-      if (this.hiFi(op) && fade >= 1 && isMageVfxSource(proj.sourceId) && drawMageProjectile(ctx, sprites, { ...proj, x: pos.x, y: pos.y })) {
+      if (this.hiFi(op) && fade >= 1 && drawHeroProjectile(ctx, sprites, { ...proj, x: pos.x, y: pos.y, seed: i })) {
         continue;
       }
 
@@ -1697,6 +1693,20 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(t.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(t.x, t.y);
+      if (
+        this.hiFi(op) &&
+        drawRangerTurret(ctx, getSprites(), {
+          sourceId: t.isArtillery ? 'artillery_barrage' : 'gatling_turret',
+          x: pos.x,
+          y: pos.y,
+          angle: t.angle,
+          isArtillery: t.isArtillery,
+          age: t.age,
+          maxLife: t.maxLife,
+        })
+      ) {
+        continue;
+      }
 
       ctx.save();
       ctx.globalAlpha = op;

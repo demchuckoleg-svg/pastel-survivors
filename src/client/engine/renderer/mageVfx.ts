@@ -19,9 +19,9 @@ import {
  * Low/Medium keep the original visuals untouched.
  */
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 
 export const GUMBALL_COLORS: readonly string[] = [
   PALETTE.rose,
@@ -32,7 +32,7 @@ export const GUMBALL_COLORS: readonly string[] = [
   PALETTE.peach,
 ];
 
-const RAINBOW: readonly string[] = [
+export const RAINBOW: readonly string[] = [
   PALETTE.rose,
   PALETTE.peach,
   PALETTE.butter,
@@ -89,24 +89,24 @@ export function isMageVfxSource(sourceId: string | undefined): boolean {
   return sourceId !== undefined && (MAGE_SOURCES.has(sourceId) || mageFusion(sourceId) !== null);
 }
 
-function clamp(v: number, lo: number, hi: number): number {
+export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 /** Deterministic 0..1 noise for frame-stable jitter. */
-function hash01(n: number): number {
+export function hash01(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
 
-function easeOutBack(t: number): number {
+export function easeOutBack(t: number): number {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   const u = t - 1;
   return 1 + c3 * u * u * u + c1 * u * u;
 }
 
-function withAlpha(ctx: Ctx, alpha: number, draw: () => void): void {
+export function withAlpha(ctx: Ctx, alpha: number, draw: () => void): void {
   if (alpha <= 0.005) return;
   ctx.save();
   ctx.globalAlpha *= clamp(alpha, 0, 1);
@@ -115,7 +115,7 @@ function withAlpha(ctx: Ctx, alpha: number, draw: () => void): void {
 }
 
 /** Draws a sprite with independent X/Y scale (squash & stretch) around its center. */
-function drawSquashedSprite(
+export function drawSquashedSprite(
   ctx: Ctx,
   img: HTMLCanvasElement,
   x: number,
@@ -135,7 +135,7 @@ function drawSquashedSprite(
 }
 
 /** Flat-tinted silhouette with a dark pixel outline (tinting alone flattens the outline away). */
-function drawOutlinedTint(
+export function drawOutlinedTint(
   ctx: Ctx,
   sprite: HTMLCanvasElement,
   x: number,
@@ -149,7 +149,7 @@ function drawOutlinedTint(
   drawSquashedSprite(ctx, getTintedSprite(sprite, color), x, y, scaleX, scaleY, angle);
 }
 
-function drawSparkle(ctx: Ctx, sprites: SpriteAtlas, x: number, y: number, scale: number, color: string, alpha = 1): void {
+export function drawSparkle(ctx: Ctx, sprites: SpriteAtlas, x: number, y: number, scale: number, color: string, alpha = 1): void {
   withAlpha(ctx, alpha, () => {
     drawPixelSprite(ctx, getTintedSprite(sprites.vfx.mageSparkle, color), x, y, scale);
   });
@@ -530,7 +530,7 @@ export function drawMageChain(
 /** Hot electric yellow so the bolt pops against pale grass and pastel mobs. */
 const BOLT_BODY = '#ffd23f';
 
-function drawBoldLightning(
+export function drawBoldLightning(
   ctx: Ctx,
   sprites: SpriteAtlas,
   points: ReadonlyArray<{ x: number; y: number }>,

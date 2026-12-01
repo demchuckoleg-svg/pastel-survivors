@@ -87,7 +87,7 @@ import { RunTelemetry, downloadCsv, type TelemetrySnapshot, type TelemetryMeta }
 import { CoopVfxSystem } from './coopVfx';
 import { InputManager } from './input';
 import { AbilityRenderer } from './renderer/abilityRenderer';
-import { getMageHitSignature } from './renderer/mageVfx';
+import { getHeroHitSignature } from './renderer/heroVfx';
 import { BossRenderer } from './renderer/bossRenderer';
 import {
   getGraphicsQualityPreference,
@@ -2188,7 +2188,7 @@ export class GameEngine {
     });
 
     // High: per-ability hit signature (marshmallow puffs, ice chips, gumball confetti, ...)
-    const sig = isOwnHit ? getMageHitSignature(sourceId) : undefined;
+    const sig = isOwnHit ? getHeroHitSignature(sourceId) : undefined;
     if (sig) {
       this.spawnParticles(x, y, sig.colors[Math.floor(Math.random() * sig.colors.length)], sig.count, {
         speedMin: 40,
