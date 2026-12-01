@@ -1,7 +1,8 @@
 import type { HeroId } from '@shared/data/types';
 import type { AimMode, NewBestFlags } from '@shared/sim/types';
+import { detectDefaultLanguage, type Language } from '../i18n';
 
-export type { AimMode, NewBestFlags };
+export type { AimMode, Language, NewBestFlags };
 
 /**
  * localStorage persistence for per-class best runs and user preferences.
@@ -34,6 +35,7 @@ export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   nickname: string;
   serverUrlOverride: string;
+  language: Language;
 }
 
 export interface SaveData {
@@ -66,6 +68,7 @@ function createDefaultSaveData(): SaveData {
       graphicsQuality: 'medium',
       nickname: '',
       serverUrlOverride: '',
+      language: detectDefaultLanguage(),
     },
     bestRuns: {
       mage: createEmptyRecord(),
@@ -161,6 +164,10 @@ export function loadSaveData(): SaveData {
           typeof rawSettings.serverUrlOverride === 'string'
             ? rawSettings.serverUrlOverride.trim().slice(0, 200)
             : '',
+        language:
+          rawSettings.language === 'ru' || rawSettings.language === 'en'
+            ? rawSettings.language
+            : detectDefaultLanguage(),
       },
       bestRuns,
     };
@@ -303,6 +310,17 @@ export function setServerUrlOverride(url: string): void {
   const data = loadSaveData();
   if (data.settings.serverUrlOverride === cleaned) return;
   data.settings.serverUrlOverride = cleaned;
+  persistSaveData(data);
+}
+
+export function getLanguagePreference(): Language {
+  return loadSaveData().settings.language;
+}
+
+export function setLanguagePreference(language: Language): void {
+  const data = loadSaveData();
+  if (data.settings.language === language) return;
+  data.settings.language = language;
   persistSaveData(data);
 }
 

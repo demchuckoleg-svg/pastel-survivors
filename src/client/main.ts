@@ -1,8 +1,11 @@
 import './style.css';
 import { GameEngine } from './engine/game';
+import { getLanguagePreference } from './engine/storage';
+import { setLanguage } from './i18n';
 import { UIManager } from './ui/uiManager';
 
 function bootstrap(): void {
+  setLanguage(getLanguagePreference());
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
   const uiRoot = document.getElementById('ui-root');
   if (!canvas || !uiRoot) return;

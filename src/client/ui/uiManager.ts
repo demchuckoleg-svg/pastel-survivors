@@ -56,15 +56,39 @@ import type {
 import {
   getAllBestRuns,
   getBestRun,
+  getLanguagePreference,
   getNickname,
   getServerUrlOverride,
   resetSaveData,
+  setLanguagePreference,
   setNickname,
   setServerUrlOverride,
   type AimMode,
   type GraphicsQuality,
+  type Language,
   type TeammateEffectsMode,
 } from '../engine/storage';
+import {
+  getLanguage,
+  isRu,
+  setLanguage,
+  t,
+  trAbilityDesc,
+  trAbilityName,
+  trAbilityPassive,
+  trArtifactDesc,
+  trArtifactName,
+  trBranchDesc,
+  trBranchName,
+  trFlavorBlurb,
+  trFlavorName,
+  trHeroDesc,
+  trHeroName,
+  trHeroRole,
+  trHeroTitle,
+  trSynergyDesc,
+  trSynergyName,
+} from '../i18n';
 import { resolveDefaultWsUrl, type NetConnectionState } from '../netClient';
 
 /**
@@ -119,10 +143,13 @@ const HERO_ROLE_BADGES: Record<HeroId, { text: string; cls: string }> = {
 
 function heroRoleBadgeHtml(heroId: HeroId): string {
   const role = HERO_ROLE_BADGES[heroId];
-  return `<span class="hero-role-badge role-${role.cls}">${role.text}</span>`;
+  return `<span class="hero-role-badge role-${role.cls}">${trHeroRole(role.text)}</span>`;
 }
 
 function formatGraphicsLabel(quality: GraphicsQuality): string {
+  if (isRu()) {
+    return quality === 'low' ? 'НИЗК.' : quality === 'high' ? 'ВЫСОК.' : 'СРЕДН.';
+  }
   return quality === 'low' ? 'LOW' : quality === 'high' ? 'HIGH' : 'MEDIUM';
 }
 
@@ -575,37 +602,41 @@ export class UIManager {
   private renderTitleView(): void {
     const muted = this.game.audio.isMuted();
     const aimMode = this.game.input.getAimMode();
+    const lang = getLanguage();
 
     this.menuLayer.innerHTML = `
       <div class="modal-card title-modal-card">
         <div class="title-screen">
-          <div class="title-badge-pill">16x16 PIXEL-ART ROGUELITE</div>
+          <div class="title-badge-pill">${t('title.badge', '16x16 PIXEL-ART ROGUELITE')}</div>
           <h1 class="menu-title title-main-heading">PASTEL SURVIVORS</h1>
-          <p class="menu-subtitle">5 Heroes • 56 Abilities • 3 Fusion Slots • 5 Bosses • 1–4P Co-op</p>
+          <p class="menu-subtitle">${t('title.subtitle', '5 Heroes • 80 Abilities • 3 Fusion Slots • 5 Bosses • 1–4P Co-op')}</p>
 
           <div class="title-nav-stack">
             <button type="button" class="px-btn px-btn-primary title-nav-btn title-play-btn" data-menu-nav="class_select">
-              SOLO OFFLINE
+              ${t('title.playSolo', 'SOLO OFFLINE')}
             </button>
             <button type="button" class="px-btn px-btn-lavender title-nav-btn title-play-btn" data-menu-nav="coop_menu">
-              ONLINE CO-OP (1–4P)
+              ${t('title.playCoop', 'ONLINE CO-OP (1–4P)')}
             </button>
             <div class="title-secondary-row">
               <button type="button" class="px-btn px-btn-butter title-nav-btn" data-menu-nav="records">
-                RECORDS
+                ${t('title.records', 'RECORDS')}
               </button>
               <button type="button" class="px-btn px-btn-blue title-nav-btn" data-menu-nav="settings">
-                SETTINGS
+                ${t('title.settings', 'SETTINGS')}
               </button>
             </div>
             <button type="button" class="px-btn px-btn-peach title-nav-btn" data-menu-nav="howto">
-              HOW TO PLAY
+              ${t('title.howToPlay', 'HOW TO PLAY')}
             </button>
           </div>
 
           <div class="title-status-strip">
-            <span class="px-pill">AIM: ${aimMode === 'mouse' ? 'MOUSE' : 'AUTO'}</span>
-            <span class="px-pill">${muted ? 'SFX: OFF' : 'SFX: ON'}</span>
+            <span class="px-pill">${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}</span>
+            <span class="px-pill">${muted ? t('settings.soundOff', 'SFX: OFF') : t('settings.soundOn', 'SFX: ON')}</span>
+            <button type="button" class="px-pill px-pill-btn" data-toggle-lang="1" title="Switch language / Сменить язык">
+              ${lang === 'ru' ? '🌐 RU' : '🌐 EN'}
+            </button>
           </div>
         </div>
       </div>
@@ -625,9 +656,20 @@ export class UIManager {
         this.renderMainMenu();
       });
     });
+
+    const langBtn = this.menuLayer.querySelector<HTMLButtonElement>('[data-toggle-lang]');
+    langBtn?.addEventListener('click', () => {
+      const next: Language = getLanguage() === 'ru' ? 'en' : 'ru';
+      setLanguage(next);
+      setLanguagePreference(next);
+      this.game.audio.unlock();
+      this.game.audio.playClick();
+      this.renderMainMenu();
+    });
   }
 
   private renderCoopMenuView(): void {
+    const ru = isRu();
     const isConnecting = this.coopConnectionState === 'connecting';
     const defaultUrl = resolveDefaultWsUrl();
 
@@ -641,7 +683,7 @@ export class UIManager {
           style="--hero-accent:${cls.accentColor}"
         >
           <canvas class="coop-hero-pill-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
-          <span>${escapeHtml(cls.name)}</span>
+          <span>${escapeHtml(trHeroName(cls.id, cls.name))}</span>
         </button>
       `;
     }).join('');
@@ -650,10 +692,14 @@ export class UIManager {
       <div class="modal-card subview-compact-card">
         <div class="menu-header">
           <div class="subview-title-row">
-            <button type="button" class="px-btn" data-menu-back>← BACK</button>
+            <button type="button" class="px-btn" data-menu-back>← ${t('common.back', 'BACK')}</button>
             <div class="menu-title-block">
-              <h1 class="menu-title">ONLINE CO-OP</h1>
-              <p class="menu-subtitle">Team up with up to 4 friends — live personal upgrades, shared bosses & revives</p>
+              <h1 class="menu-title">${t('coop.title', 'ONLINE CO-OP')}</h1>
+              <p class="menu-subtitle">${
+                ru
+                  ? 'Играйте в команде до 4 друзей — улучшения на лету, общие боссы и воскрешения'
+                  : 'Team up with up to 4 friends — live personal upgrades, shared bosses & revives'
+              }</p>
             </div>
           </div>
         </div>
@@ -666,13 +712,13 @@ export class UIManager {
 
         <div class="coop-form-card">
           <div class="coop-field-row">
-            <label class="coop-field-label" for="coop-nickname-input">PLAYER NICKNAME</label>
+            <label class="coop-field-label" for="coop-nickname-input">${ru ? 'НИКНЕЙМ ИГРОКА' : 'PLAYER NICKNAME'}</label>
             <input
               id="coop-nickname-input"
               type="text"
               class="px-input"
               maxlength="20"
-              placeholder="e.g. MochiMage"
+              placeholder="${ru ? 'напр. МотиМаг' : 'e.g. MochiMage'}"
               value="${escapeHtml(this.coopNickname)}"
               autocomplete="nickname"
               data-coop-nickname
@@ -680,7 +726,7 @@ export class UIManager {
           </div>
 
           <div class="coop-field-row">
-            <span class="coop-field-label">STARTING HERO (CAN CHANGE IN LOBBY)</span>
+            <span class="coop-field-label">${ru ? 'СТАРТОВЫЙ ГЕРОЙ (МОЖНО СМЕНИТЬ В ЛОББИ)' : 'STARTING HERO (CAN CHANGE IN LOBBY)'}</span>
             <div class="coop-hero-strip">
               ${heroPillsHtml}
             </div>
@@ -689,21 +735,27 @@ export class UIManager {
 
         <div class="coop-actions-grid">
           <div class="coop-action-box">
-            <h3 class="coop-action-title">HOST A NEW ROOM</h3>
-            <p class="coop-action-desc">Generate a 4-character Room Code and pick pace mode in the lobby.</p>
+            <h3 class="coop-action-title">${ru ? 'СОЗДАТЬ КОМНАТУ' : 'HOST A NEW ROOM'}</h3>
+            <p class="coop-action-desc">${
+              ru
+                ? 'Сгенерируйте 4-буквенный код комнаты и выберите темп игры в лобби.'
+                : 'Generate a 4-character Room Code and pick pace mode in the lobby.'
+            }</p>
             <button
               type="button"
               class="px-btn px-btn-primary coop-big-btn"
               data-coop-create
               ${isConnecting ? 'disabled' : ''}
             >
-              ${isConnecting ? 'CONNECTING...' : 'CREATE ROOM'}
+              ${isConnecting ? (ru ? 'ПОДКЛЮЧЕНИЕ...' : 'CONNECTING...') : ru ? 'СОЗДАТЬ КОМНАТУ' : 'CREATE ROOM'}
             </button>
           </div>
 
           <div class="coop-action-box">
-            <h3 class="coop-action-title">JOIN BY ROOM CODE</h3>
-            <p class="coop-action-desc">Enter your host's 4-letter Room Code to join their squad.</p>
+            <h3 class="coop-action-title">${ru ? 'ВОЙТИ ПО КОДУ' : 'JOIN BY ROOM CODE'}</h3>
+            <p class="coop-action-desc">${
+              ru ? 'Введите 4-буквенный код комнаты хоста, чтобы присоединиться.' : "Enter your host's 4-letter Room Code to join their squad."
+            }</p>
             <div class="coop-join-row">
               <input
                 type="text"
@@ -1258,7 +1310,7 @@ export class UIManager {
             <button type="button" class="px-btn" data-close-hero-detail>✕ CLOSE</button>
           </div>
 
-          <p class="class-desc">${escapeHtml(cls.description)}</p>
+          <p class="class-desc">${escapeHtml(trHeroDesc(cls.id, cls.description))}</p>
           <div class="hero-role-summary-pill">${escapeHtml(cls.roleSummary)}</div>
 
           <div class="class-stats-grid">
@@ -1303,6 +1355,7 @@ export class UIManager {
   }
 
   private renderClassSelectView(): void {
+    const ru = isRu();
     const muted = this.game.audio.isMuted();
     const aimMode = this.game.input.getAimMode();
 
@@ -1318,11 +1371,17 @@ export class UIManager {
           <div class="hero-tile-avatar" style="background:${cls.accentColor}">
             <canvas class="class-preview-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
           </div>
-          <div class="hero-tile-name">${escapeHtml(cls.name)}</div>
+          <div class="hero-tile-name">${escapeHtml(trHeroName(cls.id, cls.name))}</div>
           ${heroRoleBadgeHtml(cls.id)}
-          <div class="hero-tile-title">${escapeHtml(cls.title)}</div>
+          <div class="hero-tile-title">${escapeHtml(trHeroTitle(cls.id, cls.title))}</div>
           <div class="hero-tile-meta">
-            ${best.runsPlayed > 0 ? `Best ${formatTime(best.bestTimeSec)} • LV ${best.bestLevel}` : 'Tap to inspect'}
+            ${
+              best.runsPlayed > 0
+                ? `${ru ? 'Лучш.' : 'Best'} ${formatTime(best.bestTimeSec)} • ${ru ? 'Ур.' : 'LV'} ${best.bestLevel}`
+                : ru
+                ? 'Нажмите для деталей'
+                : 'Tap to inspect'
+            }
           </div>
         </button>
       `;
@@ -1336,18 +1395,22 @@ export class UIManager {
       <div class="modal-card subview-compact-card">
         <div class="menu-header">
           <div class="subview-title-row">
-            <button type="button" class="px-btn" data-menu-back>← BACK</button>
+            <button type="button" class="px-btn" data-menu-back>← ${t('common.back', 'BACK')}</button>
             <div class="menu-title-block">
-              <h1 class="menu-title">CHOOSE YOUR HERO</h1>
-              <p class="menu-subtitle">Tap a hero to inspect stats, abilities, and synergies</p>
+              <h1 class="menu-title">${t('heroSelect.title', 'CHOOSE YOUR HERO')}</h1>
+              <p class="menu-subtitle">${
+                ru
+                  ? 'Нажмите на героя, чтобы увидеть характеристики, способности и слияния'
+                  : 'Tap a hero to inspect stats, abilities, and synergies'
+              }</p>
             </div>
           </div>
           <div class="menu-header-actions">
             <button type="button" class="px-btn ${aimMode === 'mouse' ? 'px-btn-blue' : ''}" data-menu-aim>
-              AIM: ${aimMode === 'mouse' ? 'MOUSE' : 'AUTO'}
+              ${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}
             </button>
             <button type="button" class="px-btn ${muted ? 'px-btn-coral' : 'px-btn-butter'}" data-menu-mute>
-              ${muted ? 'SFX: OFF' : 'SFX: ON'}
+              ${muted ? t('settings.soundOff', 'SFX: OFF') : t('settings.soundOn', 'SFX: ON')}
             </button>
           </div>
         </div>
@@ -1357,7 +1420,11 @@ export class UIManager {
         </div>
 
         <div class="menu-footer-hint">
-          Desktop: WASD / Arrows to move • M Aim Mode • ESC / P Pause &nbsp;|&nbsp; Mobile: Touch & drag anywhere for floating joystick
+          ${
+            ru
+              ? 'ПК: WASD / Стрелки — движение • M — прицел • ESC / P — пауза &nbsp;|&nbsp; Мобильные: касайтесь и ведите для джойстика'
+              : 'Desktop: WASD / Arrows to move • M Aim Mode • ESC / P Pause &nbsp;|&nbsp; Mobile: Touch & drag anywhere for floating joystick'
+          }
         </div>
 
         ${detailModalHtml}
@@ -1502,29 +1569,30 @@ export class UIManager {
     const muted = this.game.audio.isMuted();
     const aimMode = this.game.input.getAimMode();
     const graphics = this.game.getGraphicsQuality();
+    const lang = getLanguage();
 
     const resetSection = this.confirmResetSave
       ? `
         <div class="settings-reset-confirm">
-          <span>Erase all saved best runs and preferences?</span>
+          <span>${t('records.resetConfirm', 'Erase all saved best runs and preferences?')}</span>
           <div class="settings-reset-actions">
-            <button type="button" class="px-btn" data-settings-reset-cancel>CANCEL</button>
-            <button type="button" class="px-btn px-btn-coral" data-settings-reset-confirm>YES, RESET ALL</button>
+            <button type="button" class="px-btn" data-settings-reset-cancel>${t('common.cancel', 'CANCEL')}</button>
+            <button type="button" class="px-btn px-btn-coral" data-settings-reset-confirm>${t('records.resetYes', 'YES, RESET ALL')}</button>
           </div>
         </div>
       `
       : `
-        <button type="button" class="px-btn px-btn-coral" data-settings-reset>RESET SAVE DATA</button>
+        <button type="button" class="px-btn px-btn-coral" data-settings-reset>${t('records.reset', 'RESET SAVE DATA')}</button>
       `;
 
     this.menuLayer.innerHTML = `
       <div class="modal-card subview-compact-card">
         <div class="menu-header">
           <div class="subview-title-row">
-            <button type="button" class="px-btn" data-menu-back>← BACK</button>
+            <button type="button" class="px-btn" data-menu-back>← ${t('common.back', 'BACK')}</button>
             <div class="menu-title-block">
-              <h1 class="menu-title">SETTINGS</h1>
-              <p class="menu-subtitle">Preferences are saved automatically</p>
+              <h1 class="menu-title">${t('settings.title', 'SETTINGS')}</h1>
+              <p class="menu-subtitle">${t('settings.subtitle', 'Preferences are saved automatically')}</p>
             </div>
           </div>
         </div>
@@ -1532,38 +1600,48 @@ export class UIManager {
         <div class="settings-list">
           <div class="settings-row">
             <div class="settings-row-text">
-              <div class="settings-row-title">Aiming Mode</div>
-              <div class="settings-row-desc">Auto-aim targets the nearest enemy; Mouse aims toward your cursor.</div>
+              <div class="settings-row-title">${t('settings.language', 'Language / Язык')}</div>
+              <div class="settings-row-desc">${t('settings.languageHint', 'Switches UI, abilities, fusions, and artifacts between English and Russian.')}</div>
+            </div>
+            <button type="button" class="px-btn px-btn-lavender" data-menu-lang>
+              ${lang === 'ru' ? '🌐 РУССКИЙ' : '🌐 ENGLISH'}
+            </button>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <div class="settings-row-title">${t('settings.aimMode', 'Aiming Mode')}</div>
+              <div class="settings-row-desc">${t('settings.aimDesc', 'Auto-aim targets the nearest enemy; Mouse aims toward your cursor.')}</div>
             </div>
             <button type="button" class="px-btn ${aimMode === 'mouse' ? 'px-btn-blue' : ''}" data-menu-aim>
-              AIM: ${aimMode === 'mouse' ? 'MOUSE' : 'AUTO'}
+              ${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}
             </button>
           </div>
 
           <div class="settings-row">
             <div class="settings-row-text">
-              <div class="settings-row-title">Graphics Quality</div>
-              <div class="settings-row-desc">Adjusts canvas particle density & VFX budget (Low / Medium / High).</div>
+              <div class="settings-row-title">${t('settings.graphics', 'Graphics Quality')}</div>
+              <div class="settings-row-desc">${t('settings.graphicsDesc', 'Adjusts canvas particle density & VFX budget (Low / Medium / High).')}</div>
             </div>
             <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-menu-graphics>
-              GRAPHICS: ${formatGraphicsLabel(graphics)}
+              ${t('settings.graphicsShort', 'GRAPHICS')}: ${formatGraphicsLabel(graphics)}
             </button>
           </div>
 
           <div class="settings-row">
             <div class="settings-row-text">
-              <div class="settings-row-title">Sound Effects</div>
-              <div class="settings-row-desc">Procedural Web Audio pastel chiptune SFX for hits, XP, and level-ups.</div>
+              <div class="settings-row-title">${t('settings.sound', 'Sound Effects')}</div>
+              <div class="settings-row-desc">${t('settings.soundDesc', 'Procedural Web Audio pastel chiptune SFX for hits, XP, and level-ups.')}</div>
             </div>
             <button type="button" class="px-btn ${muted ? 'px-btn-coral' : 'px-btn-butter'}" data-menu-mute>
-              ${muted ? 'SFX: OFF' : 'SFX: ON'}
+              ${muted ? t('settings.soundOff', 'SFX: OFF') : t('settings.soundOn', 'SFX: ON')}
             </button>
           </div>
 
           <div class="settings-row settings-row-danger">
             <div class="settings-row-text">
-              <div class="settings-row-title">Reset Save Data</div>
-              <div class="settings-row-desc">Clears all per-class personal best records and restores default settings.</div>
+              <div class="settings-row-title">${t('records.reset', 'Reset Save Data')}</div>
+              <div class="settings-row-desc">${t('settings.resetDesc', 'Clears all per-class personal best records and restores default settings.')}</div>
             </div>
             ${resetSection}
           </div>
@@ -1572,6 +1650,15 @@ export class UIManager {
     `;
 
     this.bindBackToTitle();
+
+    this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-lang]')?.addEventListener('click', () => {
+      const next: Language = getLanguage() === 'ru' ? 'en' : 'ru';
+      setLanguage(next);
+      setLanguagePreference(next);
+      this.game.audio.unlock();
+      this.game.audio.playClick();
+      this.renderMainMenu();
+    });
 
     this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-aim]')?.addEventListener('click', () => {
       this.game.audio.unlock();
@@ -1607,6 +1694,7 @@ export class UIManager {
     this.menuLayer.querySelector('[data-settings-reset-confirm]')?.addEventListener('click', () => {
       this.game.audio.playClick();
       resetSaveData();
+      setLanguage(getLanguagePreference());
       this.game.audio.setMuted(false);
       this.game.input.setAimMode('auto');
       this.game.setGraphicsQuality('medium');
@@ -1619,60 +1707,86 @@ export class UIManager {
   }
 
   private renderHowToPlayView(): void {
+    const ru = isRu();
     this.menuLayer.innerHTML = `
       <div class="modal-card subview-compact-card">
         <div class="menu-header">
           <div class="subview-title-row">
-            <button type="button" class="px-btn" data-menu-back>← BACK</button>
+            <button type="button" class="px-btn" data-menu-back>← ${t('common.back', 'BACK')}</button>
             <div class="menu-title-block">
-              <h1 class="menu-title">HOW TO PLAY</h1>
-              <p class="menu-subtitle">Survive the pastel swarm, evolve synergies, and claim Boss Artifacts</p>
+              <h1 class="menu-title">${t('htp.title', 'HOW TO PLAY')}</h1>
+              <p class="menu-subtitle">${ru ? 'Переживите пастельный рой, открывайте слияния и собирайте артефакты боссов' : 'Survive the pastel swarm, evolve synergies, and claim Boss Artifacts'}</p>
             </div>
           </div>
         </div>
 
         <div class="howto-grid">
           <div class="howto-card">
-            <h3>Controls</h3>
+            <h3>${t('htp.controlsTitle', 'Controls')}</h3>
             <ul>
-              <li><strong>Desktop:</strong> <code>WASD</code> or <code>Arrow Keys</code> to move, <code>M</code> to toggle Auto/Mouse aim, <code>ESC</code> / <code>P</code> to pause.</li>
-              <li><strong>Mobile:</strong> Touch and drag anywhere on the arena to use the floating pastel joystick.</li>
-              <li><strong>Modals:</strong> Press <code>1</code>, <code>2</code>, or <code>3</code> (or tap a card) to pick upgrades.</li>
+              ${
+                ru
+                  ? `<li><strong>ПК:</strong> <code>WASD</code> или <code>Стрелки</code> — движение, <code>M</code> — переключить Авто/Мышь, <code>ESC</code> / <code>P</code> — пауза.</li>
+                     <li><strong>Мобильные:</strong> коснитесь и ведите в любом месте арены, чтобы использовать джойстик.</li>
+                     <li><strong>Улучшения:</strong> нажмите <code>1</code>, <code>2</code> или <code>3</code> (или кликните по карточке).</li>`
+                  : `<li><strong>Desktop:</strong> <code>WASD</code> or <code>Arrow Keys</code> to move, <code>M</code> to toggle Auto/Mouse aim, <code>ESC</code> / <code>P</code> to pause.</li>
+                     <li><strong>Mobile:</strong> Touch and drag anywhere on the arena to use the floating pastel joystick.</li>
+                     <li><strong>Modals:</strong> Press <code>1</code>, <code>2</code>, or <code>3</code> (or tap a card) to pick upgrades.</li>`
+              }
             </ul>
           </div>
 
           <div class="howto-card">
-            <h3>Abilities & Synergies</h3>
+            <h3>${t('htp.fusionsTitle', 'Abilities & Synergies')}</h3>
             <ul>
-              <li>Carry up to <strong>${MAX_ACTIVE_ABILITY_SLOTS} active abilities</strong>. Every ability levels up to <strong>Lv ${MAX_ABILITY_LEVEL}</strong>.</li>
-              <li>Reaching <strong>Lv 5</strong> and <strong>Lv 10</strong> unlocks permanent global passives that last the entire run.</li>
-              <li>Maxing a matching pair (<strong>Lv 10 + Lv 10</strong>) unlocks an evolved <strong>Fusion</strong> (slots open at Lv ${FUSION_UNLOCK_LEVELS.join(' / ')}), moving it to a Fusion slot and freeing 2 active slots while keeping all passives!</li>
-              <li>Maxed abilities and Fusions can be <strong>Overcharged</strong> forever: each ★ adds ×${OVERCHARGE_MULT.toFixed(2)} damage to that weapon.</li>
+              ${
+                ru
+                  ? `<li>До <strong>${MAX_ACTIVE_ABILITY_SLOTS} активных способностей</strong>. Каждая качается до <strong>${MAX_ABILITY_LEVEL} ур.</strong></li>
+                     <li>На <strong>5</strong> и <strong>10 ур.</strong> открываются постоянные пассивки на весь забег.</li>
+                     <li>Пара способностей <strong>10 + 10 ур.</strong> объединяется в <strong>Слияние</strong> (слоты на ур. ${FUSION_UNLOCK_LEVELS.join(' / ')}), освобождая 2 слота и сохраняя все пассивки!</li>
+                     <li>Максимальные способности и слияния можно бесконечно <strong>Перегружать</strong>: каждая ★ даёт ×${OVERCHARGE_MULT.toFixed(2)} к урону этого оружия.</li>`
+                  : `<li>Carry up to <strong>${MAX_ACTIVE_ABILITY_SLOTS} active abilities</strong>. Every ability levels up to <strong>Lv ${MAX_ABILITY_LEVEL}</strong>.</li>
+                     <li>Reaching <strong>Lv 5</strong> and <strong>Lv 10</strong> unlocks permanent global passives that last the entire run.</li>
+                     <li>Maxing a matching pair (<strong>Lv 10 + Lv 10</strong>) unlocks an evolved <strong>Fusion</strong> (slots open at Lv ${FUSION_UNLOCK_LEVELS.join(' / ')}), moving it to a Fusion slot and freeing 2 active slots while keeping all passives!</li>
+                     <li>Maxed abilities and Fusions can be <strong>Overcharged</strong> forever: each ★ adds ×${OVERCHARGE_MULT.toFixed(2)} damage to that weapon.</li>`
+              }
             </ul>
           </div>
 
           <div class="howto-card">
-            <h3>Cake Stack Damage</h3>
+            <h3>${t('htp.cakeStackTitle', 'Cake Stack Damage')}</h3>
             <ul>
-              <li>Every hit stacks layers that <strong>multiply</strong>: <strong>Sugar</strong> (flat, +1 per level) → <strong>Sweetness %</strong> → <strong>Flavor %</strong> (Toasty, Frosty, Fizzy, Fruity, Chewy) → <strong>Cake Tiers</strong>.</li>
-              <li>Cake Tiers: each Fusion ×${FUSION_TIER_MULT.toFixed(2)}, each boss's <strong>Golden Spoon</strong> ×${GOLDEN_SPOON_MULT.toFixed(2)} for the whole party, plus Overcharge.</li>
-              <li><strong>Sweet Streak</strong> (kill momentum), <strong>Double-Dip</strong> crits past 100% chance, and enemy <strong>Melt</strong> from debuffs push numbers even higher. Open Pause / Build to see your stack.</li>
+              ${
+                ru
+                  ? `<li>Каждый удар перемножает слои: <strong>Сахар</strong> (+1 за уровень) → <strong>Сладость %</strong> → <strong>Вкус %</strong> (Пряный, Морозный, Шипучий, Фруктовый, Тягучий) → <strong>Ярусы торта</strong>.</li>
+                     <li>Ярусы торта: каждое Слияние ×${FUSION_TIER_MULT.toFixed(2)}, каждая <strong>Золотая ложка</strong> за босса ×${GOLDEN_SPOON_MULT.toFixed(2)} для всей команды, плюс Перегрузка.</li>
+                     <li><strong>Сладкая серия</strong> (темп убийств), <strong>Двойной крит</strong> выше 100% шанса и <strong>Таяние</strong> от дебаффов разгоняют урон ещё выше. Откройте Паузу / Сборку, чтобы увидеть свой расчёт.</li>`
+                  : `<li>Every hit stacks layers that <strong>multiply</strong>: <strong>Sugar</strong> (flat, +1 per level) → <strong>Sweetness %</strong> → <strong>Flavor %</strong> (Toasty, Frosty, Fizzy, Fruity, Chewy) → <strong>Cake Tiers</strong>.</li>
+                     <li>Cake Tiers: each Fusion ×${FUSION_TIER_MULT.toFixed(2)}, each boss's <strong>Golden Spoon</strong> ×${GOLDEN_SPOON_MULT.toFixed(2)} for the whole party, plus Overcharge.</li>
+                     <li><strong>Sweet Streak</strong> (kill momentum), <strong>Double-Dip</strong> crits past 100% chance, and enemy <strong>Melt</strong> from debuffs push numbers even higher. Open Pause / Build to see your stack.</li>`
+              }
             </ul>
           </div>
 
           <div class="howto-card">
-            <h3>Bosses & Artifacts</h3>
+            <h3>${t('htp.coopTitle', 'Bosses & Artifacts')}</h3>
             <ul>
-              <li>Every <strong>10:00</strong> (5:00 in Co-op pace) a Boss arrives — <em>King Mochi</em>, <em>The Twin Macarons</em>, <em>Lady Wisteria</em>, <em>Countess Tiramisu</em>, <em>Aegis</em> — with telegraphed attacks.</li>
-              <li>Defeating a Boss drops a <strong>Boss Chest</strong> with a choice of shared-pool <strong>Artifacts</strong> and awards a party-wide <strong>Golden Spoon</strong>.</li>
-              <li>Watch for rare <strong>Pastel Hearts</strong> (healing) and <strong>Magnet Orbs</strong> (pull all XP gems).</li>
+              ${
+                ru
+                  ? `<li>Каждые <strong>10:00</strong> (5:00 в коопе) появляется Босс — <em>Король Моти</em>, <em>Близнецы Макарон</em>, <em>Леди Глициния</em>, <em>Графиня Тирамису</em>, <em>Эгида</em> — с телеграфируемыми атаками.</li>
+                     <li>За победу над боссом выпадает <strong>Сундук босса</strong> с выбором <strong>Артефакта</strong> и командная <strong>Золотая ложка</strong>.</li>
+                     <li>Подбирайте редкие <strong>Пастельные сердца</strong> (лечение) и <strong>Магниты</strong> (притягивают весь опыт).</li>`
+                  : `<li>Every <strong>10:00</strong> (5:00 in Co-op pace) a Boss arrives — <em>King Mochi</em>, <em>The Twin Macarons</em>, <em>Lady Wisteria</em>, <em>Countess Tiramisu</em>, <em>Aegis</em> — with telegraphed attacks.</li>
+                     <li>Defeating a Boss drops a <strong>Boss Chest</strong> with a choice of shared-pool <strong>Artifacts</strong> and awards a party-wide <strong>Golden Spoon</strong>.</li>
+                     <li>Watch for rare <strong>Pastel Hearts</strong> (healing) and <strong>Magnet Orbs</strong> (pull all XP gems).</li>`
+              }
             </ul>
           </div>
         </div>
 
         <div class="howto-debug-footer">
           <button type="button" class="px-btn ${this.debugUnlocked ? 'px-btn-peach' : ''} howto-debug-btn" data-howto-debug-toggle>
-            DEBUG MODE: ${this.debugUnlocked ? 'ON' : 'OFF'}
+            ${ru ? 'РЕЖИМ ОТЛАДКИ' : 'DEBUG MODE'}: ${this.debugUnlocked ? t('common.on', 'ON') : t('common.off', 'OFF')}
           </button>
         </div>
       </div>
@@ -2264,22 +2378,31 @@ export class UIManager {
     const isEvolutionFork =
       up.choices.length === 2 && up.choices.every((c) => c.kind === 'synergy');
 
+    const ru = isRu();
     const overflowBadgeHtml =
       up.pendingQueueCount > 0
-        ? `<div class="live-upgrade-overflow" title="${up.pendingQueueCount} additional level-up(s) queued">+${up.pendingQueueCount}</div>`
+        ? `<div class="live-upgrade-overflow" title="${up.pendingQueueCount} ${ru ? 'улучшений в очереди' : 'additional level-up(s) queued'}">+${up.pendingQueueCount}</div>`
         : '';
 
     const rerollBtnHtml =
       up.rerollsLeft > 0
         ? `<button type="button" class="live-reroll-btn" data-live-reroll ${
             up.pickInFlight ? 'disabled' : ''
-          } title="Reroll upgrade choices (Hotkey: R)">REROLL (${up.rerollsLeft}) [R]</button>`
+          } title="${ru ? 'Перебросить выбор (клавиша R)' : 'Reroll upgrade choices (Hotkey: R)'}">${
+            ru ? `ПЕРЕБРОС (${up.rerollsLeft}) [R]` : `REROLL (${up.rerollsLeft}) [R]`
+          }</button>`
         : '';
 
     const sourceTag = isEvolutionFork
-      ? 'EVOLUTION FORK'
+      ? ru
+        ? 'ВЕТКА СЛИЯНИЯ'
+        : 'EVOLUTION FORK'
       : up.source === 'boss_chest'
-      ? 'BOSS CHEST'
+      ? ru
+        ? 'СУНДУК БОССА'
+        : 'BOSS CHEST'
+      : ru
+      ? 'НОВЫЙ УРОВЕНЬ'
       : 'LEVEL UP';
 
     const cardsHtml = up.choices
@@ -2294,12 +2417,52 @@ export class UIManager {
             ? 'tier-milestone'
             : 'tier-standard';
 
+        const roleLabel =
+          choice.branchRole && ru
+            ? choice.branchRole === 'BOSS'
+              ? 'БОСС'
+              : choice.branchRole === 'TEAM'
+              ? 'КОМАНДА'
+              : 'РОЙ'
+            : choice.branchRole ?? '';
+
         const roleBadgeHtml = choice.branchRole
-          ? `<span class="branch-role-badge role-${choice.branchRole.toLowerCase()}">${choice.branchRole}</span>`
+          ? `<span class="branch-role-badge role-${choice.branchRole.toLowerCase()}">${roleLabel}</span>`
           : '';
 
+        let displayTitle = choice.shortTitle;
+        let displayTag = choice.shortTag;
+        let displayDesc = choice.description;
+        if (ru) {
+          if (choice.kind === 'ability' && choice.abilityId) {
+            displayTitle = trAbilityName(choice.abilityId, choice.shortTitle);
+            if (choice.shortTag.startsWith('NEW')) displayTag = 'НОВОЕ';
+            else if (choice.shortTag.startsWith('LV ')) displayTag = choice.shortTag.replace('LV ', 'Ур. ');
+          } else if (choice.kind === 'synergy' && choice.synergyId) {
+            const bKey = choice.branchKey === 'B' ? 'B' : 'A';
+            displayTitle = choice.branchKey
+              ? trBranchName(choice.synergyId, bKey, choice.shortTitle)
+              : trSynergyName(choice.synergyId, choice.shortTitle);
+            displayDesc = choice.branchKey
+              ? trBranchDesc(choice.synergyId, bKey, choice.description)
+              : trSynergyDesc(choice.synergyId, choice.description);
+            displayTag = 'СЛИЯНИЕ';
+          } else if (choice.kind === 'artifact' && choice.artifactId) {
+            displayTitle = trArtifactName(choice.artifactId, choice.shortTitle);
+            displayTag = 'АРТЕФАКТ';
+          } else if (choice.kind === 'overcharge') {
+            const base = choice.synergyId
+              ? trSynergyName(choice.synergyId, choice.shortTitle)
+              : choice.abilityId
+              ? trAbilityName(choice.abilityId, choice.shortTitle)
+              : choice.shortTitle;
+            displayTitle = base;
+            displayTag = `★${choice.nextLevel ?? 1}`;
+          }
+        }
+
         const descHtml = isEvolutionFork
-          ? `<span class="live-upgrade-desc">${escapeHtml(choice.description)}</span>`
+          ? `<span class="live-upgrade-desc">${escapeHtml(displayDesc)}</span>`
           : '';
 
         let recipeHintHtml = '';
@@ -2312,7 +2475,7 @@ export class UIManager {
             const partnerLv = this.game.getAbilityLevel(partnerId);
             recipeHintHtml = `
               <span class="live-upgrade-recipe-hint ${partnerLv > 0 ? 'partner-owned' : ''}">
-                +${escapeHtml(partner.name)} → ${escapeHtml(syn.name)}
+                +${escapeHtml(trAbilityName(partnerId, partner.name))} → ${escapeHtml(trSynergyName(syn.id, syn.name))}
               </span>
             `;
           }
@@ -2329,18 +2492,18 @@ export class UIManager {
           >
             <span class="live-upgrade-hotkey">${idx + 1}</span>
             <span class="live-upgrade-icon" style="background:${choice.color}">
-              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(choice.shortTitle)}" />
+              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(displayTitle)}" />
             </span>
             <span class="live-upgrade-copy">
               <span class="live-upgrade-headline">
                 ${roleBadgeHtml}
-                <span class="live-upgrade-title">${escapeHtml(choice.shortTitle)}</span>
+                <span class="live-upgrade-title">${escapeHtml(displayTitle)}</span>
                 ${this.renderFlavorChipsHtml(this.getChoiceFlavors(choice), true)}
                 ${
                   isEvolutionFork
                     ? ''
                     : `<span class="live-upgrade-sep">·</span><span class="live-upgrade-tag">${escapeHtml(
-                        choice.shortTag
+                        displayTag
                       )}</span>`
                 }
               </span>
@@ -2400,7 +2563,87 @@ export class UIManager {
   // 3. LEVEL-UP & BOSS ARTIFACT MODALS
   // ==========================================================================
 
+  private localizeChoice(choice: LevelUpChoice): {
+    title: string;
+    subtitle: string;
+    description: string;
+    passivePreview: string;
+  } {
+    if (!isRu()) {
+      return {
+        title: choice.title,
+        subtitle: choice.subtitle,
+        description: choice.description,
+        passivePreview: choice.passivePreview ?? '',
+      };
+    }
+
+    if (choice.kind === 'synergy' && choice.synergyId) {
+      const syn = SYNERGIES[choice.synergyId];
+      const bKey = choice.branchKey === 'B' ? 'B' : 'A';
+      const title = choice.branchKey
+        ? trBranchName(choice.synergyId, bKey, choice.title)
+        : trSynergyName(choice.synergyId, syn.name);
+      const description = choice.branchKey
+        ? trBranchDesc(choice.synergyId, bKey, choice.description)
+        : trSynergyDesc(choice.synergyId, syn.description);
+      const subtitle =
+        choice.branchRole === 'BOSS'
+          ? 'Ветка B · Босс'
+          : choice.branchRole === 'TEAM'
+          ? 'Ветка B · Команда'
+          : 'Ветка A · Рой';
+      return {
+        title,
+        subtitle,
+        description,
+        passivePreview: choice.passivePreview ?? '',
+      };
+    }
+
+    if (choice.kind === 'ability' && choice.abilityId) {
+      const ab = ABILITIES[choice.abilityId];
+      const title = trAbilityName(choice.abilityId, ab.name);
+      const description = trAbilityDesc(choice.abilityId, ab.description);
+      const nextLv = choice.nextLevel ?? 1;
+      const subtitle = choice.isNew ? 'Новая способность • Ур. 1' : `Ур. ${nextLv - 1} → Ур. ${nextLv}`;
+      let passivePreview = choice.passivePreview ?? '';
+      if (nextLv === 5) {
+        passivePreview = trAbilityPassive(choice.abilityId, 'lv5', passivePreview);
+      } else if (nextLv === 10) {
+        passivePreview = trAbilityPassive(choice.abilityId, 'lv10', passivePreview);
+      }
+      return { title, subtitle, description, passivePreview };
+    }
+
+    if (choice.kind === 'overcharge') {
+      const baseName = choice.synergyId
+        ? trSynergyName(choice.synergyId, choice.title)
+        : choice.abilityId
+        ? trAbilityName(choice.abilityId, choice.title)
+        : choice.title;
+      const nextStar = choice.nextLevel ?? 1;
+      return {
+        title: `${baseName} ★${nextStar}`,
+        subtitle: `Перегрузка ★${nextStar}`,
+        description: `×${OVERCHARGE_MULT.toFixed(2)} урона для этого оружия (всего ×${Math.pow(
+          OVERCHARGE_MULT,
+          nextStar
+        ).toFixed(2)}).`,
+        passivePreview: choice.passivePreview ?? '',
+      };
+    }
+
+    return {
+      title: 'Бесконечное мастерство',
+      subtitle: choice.subtitle,
+      description: choice.description,
+      passivePreview: choice.passivePreview ?? '',
+    };
+  }
+
   private renderLevelUpModal(choices: readonly LevelUpChoice[]): void {
+    const ru = isRu();
     const queued = this.game.getPendingLevelUps();
     const rerollsLeft = this.game.getRerollsLeft();
     const isEvolutionFork =
@@ -2408,18 +2651,21 @@ export class UIManager {
 
     const queuePill =
       queued > 0
-        ? `<span class="px-pill" style="background:var(--butter)">+${queued} MORE QUEUED</span>`
+        ? `<span class="px-pill" style="background:var(--butter)">${
+            ru ? `+${queued} В ОЧЕРЕДИ` : `+${queued} MORE QUEUED`
+          }</span>`
         : '';
 
     const rerollBtnHtml =
       rerollsLeft > 0
         ? `<button type="button" class="px-btn px-btn-lavender modal-reroll-btn" data-modal-reroll>
-             REROLL CHOICES (${rerollsLeft}) [R]
+             ${ru ? `ПЕРЕБРОС (${rerollsLeft}) [R]` : `REROLL CHOICES (${rerollsLeft}) [R]`}
            </button>`
         : '';
 
     const cardsHtml = choices
       .map((choice, idx) => {
+        const loc = this.localizeChoice(choice);
         const isSynergy = choice.kind === 'synergy' && choice.synergyId;
         const isMilestone = choice.nextLevel === 5 || choice.nextLevel === 10;
 
@@ -2434,34 +2680,41 @@ export class UIManager {
           const abA = ABILITIES[reqA];
           const abB = ABILITIES[reqB];
           const role = choice.branchRole ?? 'SWARM';
+          const roleLabel = ru
+            ? role === 'BOSS'
+              ? 'БОСС'
+              : role === 'TEAM'
+              ? 'КОМАНДА'
+              : 'РОЙ'
+            : role;
           badgeHtml = `
             <span class="choice-badge-group">
-              <span class="branch-role-badge role-${role.toLowerCase()}">${role}</span>
-              <span class="px-pill" style="background:var(--butter)">★ EVOLUTION</span>
+              <span class="branch-role-badge role-${role.toLowerCase()}">${roleLabel}</span>
+              <span class="px-pill" style="background:var(--butter)">${ru ? '★ СЛИЯНИЕ' : '★ EVOLUTION'}</span>
             </span>
           `;
           recipeHtml = `
             <div class="choice-synergy-recipe">
-              <img class="pixel-art" src="${this.game.sprites.iconUrls[abA.iconId]}" alt="${escapeHtml(abA.name)}" />
+              <img class="pixel-art" src="${this.game.sprites.iconUrls[abA.iconId]}" alt="${escapeHtml(trAbilityName(reqA, abA.name))}" />
               <span>+</span>
-              <img class="pixel-art" src="${this.game.sprites.iconUrls[abB.iconId]}" alt="${escapeHtml(abB.name)}" />
+              <img class="pixel-art" src="${this.game.sprites.iconUrls[abB.iconId]}" alt="${escapeHtml(trAbilityName(reqB, abB.name))}" />
               <span>=</span>
-              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(syn.name)}" />
+              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(trSynergyName(syn.id, syn.name))}" />
             </div>
           `;
         } else if (choice.kind === 'ability' && choice.abilityId) {
           const ab = ABILITIES[choice.abilityId];
           iconUrl = this.game.sprites.iconUrls[ab.iconId];
-          let badgeText = choice.subtitle;
+          let badgeText = loc.subtitle;
           let badgeBg = 'var(--cream-dark)';
           if (choice.isNew) {
-            badgeText = 'NEW • LV 1';
+            badgeText = ru ? 'НОВОЕ • УР. 1' : 'NEW • LV 1';
             badgeBg = 'var(--mint)';
           } else if (choice.nextLevel === 10) {
-            badgeText = 'MAX • LV 10';
+            badgeText = ru ? 'МАКС • УР. 10' : 'MAX • LV 10';
             badgeBg = 'var(--butter)';
           } else if (choice.nextLevel === 5) {
-            badgeText = 'MILESTONE • LV 5';
+            badgeText = ru ? 'ВЕХА • УР. 5' : 'MILESTONE • LV 5';
             badgeBg = 'var(--baby-blue)';
           }
           badgeHtml = `<span class="px-pill" style="background:${badgeBg}">${escapeHtml(badgeText)}</span>`;
@@ -2473,27 +2726,29 @@ export class UIManager {
             const partnerLv = this.game.getAbilityLevel(partnerId);
             recipeHtml = `
               <div class="choice-recipe-hint ${partnerLv > 0 ? 'partner-owned' : ''}">
-                <span class="choice-recipe-hint-tag">FUSES W/</span>
-                <img class="pixel-art" src="${this.game.sprites.iconUrls[partner.iconId]}" alt="${escapeHtml(partner.name)}" />
-                <span class="choice-recipe-hint-text">${escapeHtml(partner.name)} → ${escapeHtml(pairSyn.name)}</span>
+                <span class="choice-recipe-hint-tag">${ru ? 'СЛИЯНИЕ С' : 'FUSES W/'}</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[partner.iconId]}" alt="${escapeHtml(trAbilityName(partnerId, partner.name))}" />
+                <span class="choice-recipe-hint-text">${escapeHtml(trAbilityName(partnerId, partner.name))} → ${escapeHtml(trSynergyName(pairSyn.id, pairSyn.name))}</span>
               </div>
             `;
           }
         } else if (choice.kind === 'overcharge') {
           // Cake Stack Overcharge: endless ×1.06 per-weapon damage tiers
           iconUrl = this.game.sprites.iconUrls[choice.iconId];
-          badgeHtml = `<span class="px-pill" style="background:var(--lavender)">★ OVERCHARGE ${escapeHtml(
-            `★${choice.nextLevel ?? 1}`
-          )}</span>`;
+          badgeHtml = `<span class="px-pill" style="background:var(--lavender)">${
+            ru ? '★ ПЕРЕГРУЗКА' : '★ OVERCHARGE'
+          } ${escapeHtml(`★${choice.nextLevel ?? 1}`)}</span>`;
         } else {
           // Endless Mastery fallback
           iconUrl = this.game.sprites.iconUrls.ascended_relic;
-          badgeHtml = `<span class="px-pill" style="background:var(--peach)">ENDLESS MASTERY</span>`;
+          badgeHtml = `<span class="px-pill" style="background:var(--peach)">${
+            ru ? 'МАСТЕРСТВО' : 'ENDLESS MASTERY'
+          }</span>`;
         }
 
-        const passiveHtml = choice.passivePreview
+        const passiveHtml = loc.passivePreview
           ? `<div class="choice-passive-box ${isSynergy ? 'synergy-bonus' : isMilestone ? 'milestone' : ''}">
-              ${isMilestone ? '★ ' : ''}${escapeHtml(choice.passivePreview)}
+              ${isMilestone ? '★ ' : ''}${escapeHtml(loc.passivePreview)}
             </div>`
           : '';
 
@@ -2511,17 +2766,17 @@ export class UIManager {
 
             <div class="choice-icon-row">
               <div class="choice-icon-frame" style="background:${choice.color}">
-                <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(choice.title)}" />
+                <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(loc.title)}" />
               </div>
               <div class="choice-title-wrap">
-                <h3 class="choice-title">${escapeHtml(choice.title)}</h3>
-                <div class="choice-subtitle">${escapeHtml(choice.subtitle)}</div>
+                <h3 class="choice-title">${escapeHtml(loc.title)}</h3>
+                <div class="choice-subtitle">${escapeHtml(loc.subtitle)}</div>
               </div>
             </div>
 
             ${recipeHtml}
 
-            <p class="choice-desc">${escapeHtml(choice.description)}</p>
+            <p class="choice-desc">${escapeHtml(loc.description)}</p>
 
             ${passiveHtml}
           </button>
@@ -2536,12 +2791,20 @@ export class UIManager {
         <div class="modal-header-center">
           <h2 class="modal-banner">${
             isEvolutionFork
-              ? 'SYNERGY EVOLUTION! — CHOOSE YOUR PATH'
+              ? ru
+                ? 'ЭВОЛЮЦИЯ СЛИЯНИЯ! — ВЫБЕРИТЕ ВЕТКУ'
+                : 'SYNERGY EVOLUTION! — CHOOSE YOUR PATH'
+              : ru
+              ? `НОВЫЙ УРОВЕНЬ! — УР. ${this.game.player.level}`
               : `LEVEL UP! — LV ${this.game.player.level}`
           }</h2>
           <p class="modal-sub">${
             isEvolutionFork
-              ? 'Pick 1 of 2 tactical evolution branches (SWARM wave clear vs BOSS / TEAM)'
+              ? ru
+                ? 'Выберите 1 из 2 тактических веток (РОЙ для толпы или БОСС / КОМАНДА)'
+                : 'Pick 1 of 2 tactical evolution branches (SWARM wave clear vs BOSS / TEAM)'
+              : ru
+              ? `Выберите 1 улучшение (занято ${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} слотов)`
               : `Choose 1 upgrade (${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} active slots used)`
           }</p>
           <div class="modal-header-pills">
@@ -2578,34 +2841,45 @@ export class UIManager {
   }
 
   private renderArtifactModal(choices: readonly ArtifactDef[]): void {
+    const ru = isRu();
     const chestDataUrl = this.game.sprites.pickups.chest.toDataURL();
 
     const cardsHtml = choices
       .map((art, idx) => {
         const iconUrl = this.game.sprites.iconUrls[art.iconId];
+        const artName = trArtifactName(art.id, art.name);
+        const artDesc = trArtifactDesc(art.id, art.description);
         return `
           <button type="button" class="choice-card artifact-card" data-artifact-idx="${idx}">
             <div class="choice-top-row">
               <span class="px-pill" style="background:var(--butter)">
-                ${art.isFallback ? 'ASCENDED FEAST' : 'BOSS ARTIFACT'}
+                ${
+                  art.isFallback
+                    ? ru
+                      ? 'ВОЗНЕСЁННЫЙ ПИР'
+                      : 'ASCENDED FEAST'
+                    : ru
+                    ? 'АРТЕФАКТ БОССА'
+                    : 'BOSS ARTIFACT'
+                }
               </span>
               <span class="choice-key-hint">[${idx + 1}]</span>
             </div>
 
             <div class="choice-icon-row">
               <div class="choice-icon-frame" style="background:${art.color}">
-                <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(art.name)}" />
+                <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(artName)}" />
               </div>
               <div class="choice-title-wrap">
-                <h3 class="choice-title">${escapeHtml(art.name)}</h3>
-                <div class="choice-subtitle">Shared Artifact Pool (16 Total)</div>
+                <h3 class="choice-title">${escapeHtml(artName)}</h3>
+                <div class="choice-subtitle">${ru ? 'Общий пул артефактов (всего 16)' : 'Shared Artifact Pool (16 Total)'}</div>
               </div>
             </div>
 
-            <p class="choice-desc">${escapeHtml(art.description)}</p>
+            <p class="choice-desc">${escapeHtml(artDesc)}</p>
 
             <div class="choice-passive-box milestone">
-              ★ ${escapeHtml(art.passive.label)}
+              ★ ${escapeHtml(artDesc)}
             </div>
           </button>
         `;
@@ -2618,8 +2892,8 @@ export class UIManager {
       <div class="modal-card">
         <div class="modal-header-center">
           <img class="pixel-art" src="${chestDataUrl}" width="44" height="44" alt="Boss Chest" />
-          <h2 class="modal-banner">BOSS CHEST OPENED!</h2>
-          <p class="modal-sub">Select a permanent Artifact for this run</p>
+          <h2 class="modal-banner">${ru ? 'СУНДУК БОССА ОТКРЫТ!' : 'BOSS CHEST OPENED!'}</h2>
+          <p class="modal-sub">${ru ? 'Выберите постоянный артефакт на этот забег' : 'Select a permanent Artifact for this run'}</p>
         </div>
 
         <div class="choices-grid ${colsClass}">
@@ -2655,12 +2929,18 @@ export class UIManager {
   /** Pastel flavor chips (e.g. `TOASTY`, `FIZZY`) for cards, recipes and tooltips. */
   private renderFlavorChipsHtml(flavors: readonly FlavorTag[], compact = false): string {
     if (flavors.length === 0) return '';
+    const ru = isRu();
     return `<span class="flavor-chip-group">${flavors
       .map((f) => {
         const meta = FLAVORS[f];
+        const fName = trFlavorName(f, meta.name);
+        const fBlurb = trFlavorBlurb(f, meta.blurb);
+        const tip = ru
+          ? `Вкус «${fName}»: ${fBlurb}. Усиливается бонусом +% к вкусу «${fName}».`
+          : `${meta.name} flavor: ${meta.blurb}. Boosted by +% ${meta.name} Damage.`;
         return `<span class="flavor-chip ${compact ? 'compact' : ''}" style="background:${meta.color}" title="${escapeHtml(
-          `${meta.name} flavor: ${meta.blurb}. Boosted by +% ${meta.name} Damage.`
-        )}">${escapeHtml(compact ? meta.name.slice(0, 1) : meta.name.toUpperCase())}</span>`;
+          tip
+        )}">${escapeHtml(compact ? fName.slice(0, 1).toUpperCase() : fName.toUpperCase())}</span>`;
       })
       .join('')}</span>`;
   }
@@ -2681,6 +2961,7 @@ export class UIManager {
     stats: ReturnType<GameEngine['getComputedStats']>,
     hpState: { hp: number }
   ): string {
+    const ru = isRu();
     const cake = this.game.getCakeStackView();
     const classMult = CLASSES[heroId].baseStats.baseDamageMult ?? 1;
     const increase = cake.sweetnessMult / classMult - 1;
@@ -2703,65 +2984,116 @@ export class UIManager {
     const signedPct = (v: number): string => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
 
     type Row = [label: string, value: string, hint: string, emphasis?: 'total' | 'sub'];
-    const damageRows: Row[] = [
-      ['Sugar (flat / hit)', `+${formatBig(cake.sugar)}`, "Added to every hit × each ability's Sugar Ratio"],
-      ['Damage Increase', signedPct(increase), 'Additive Sweetness %: passives, artifacts, fusion bonuses'],
-    ];
+    const heroName = trHeroName(heroId, CLASSES[heroId].name);
+    const damageRows: Row[] = ru
+      ? [
+          ['Сахар (плоск./удар)', `+${formatBig(cake.sugar)}`, 'Добавляется к каждому удару × коэффициент способности'],
+          ['Прирост урона', signedPct(increase), 'Сумма Сладости %: пассивки, артефакты, бонусы слияний'],
+        ]
+      : [
+          ['Sugar (flat / hit)', `+${formatBig(cake.sugar)}`, "Added to every hit × each ability's Sugar Ratio"],
+          ['Damage Increase', signedPct(increase), 'Additive Sweetness %: passives, artifacts, fusion bonuses'],
+        ];
     if (Math.abs(classMult - 1) > 0.001) {
-      damageRows.push(['Class Modifier', formatMult(classMult), `${CLASSES[heroId].name} role damage`]);
+      damageRows.push(
+        ru
+          ? ['Модификатор класса', formatMult(classMult), `Урон роли: ${heroName}`]
+          : ['Class Modifier', formatMult(classMult), `${heroName} role damage`]
+      );
     }
-    damageRows.push(
-      ['Damage Amp', formatMult(ampMult), 'Multiplies everything: Fusions × Golden Spoons × Sweet Streak'],
-      ['· Fusions', `${formatMult(fusionMult)} (${cake.fusionTiers})`, `×${FUSION_TIER_MULT.toFixed(2)} per active fusion`, 'sub'],
-      ['· Golden Spoons', `${formatMult(spoonMult)} (${cake.goldenSpoons})`, `×${GOLDEN_SPOON_MULT.toFixed(2)} per boss killed`, 'sub'],
-      ['· Sweet Streak', formatMult(streakMult), '+1% per 10 recent kills (max +60%)', 'sub'],
-      ['Crit Chance', `${Math.round(critChance * 100)}%`, 'Past 100% rolls Double-Dip (crit²), past 200% Triple-Dip (crit³)'],
-      ['Crit Damage', formatMult(critMult), critChance >= 1 ? `Double-Dip ×${tierMult(2).toFixed(2)}` : 'Damage on crit'],
-      ['Boss Damage', formatMult(cake.bossDamageMult), 'Class role multiplier vs bosses (Ranger also vs elites)'],
-      ['Melt', `+${meltPerStatus}%/status`, 'Chill, freeze, burn, stun + armor shred amplify ALL party damage'],
-      ['Total Multiplier', formatMult(totalMult), 'Increase × Class × Amp × average crit (before Sugar & Flavor)', 'total']
-    );
+    if (ru) {
+      damageRows.push(
+        ['Усиление урона', formatMult(ampMult), 'Умножает всё: Слияния × Золотые ложки × Сладкая серия'],
+        ['· Слияния', `${formatMult(fusionMult)} (${cake.fusionTiers})`, `×${FUSION_TIER_MULT.toFixed(2)} за каждое слияние`, 'sub'],
+        ['· Золотые ложки', `${formatMult(spoonMult)} (${cake.goldenSpoons})`, `×${GOLDEN_SPOON_MULT.toFixed(2)} за каждого босса`, 'sub'],
+        ['· Сладкая серия', formatMult(streakMult), '+1% за 10 недавних убийств (макс. +60%)', 'sub'],
+        ['Шанс крита', `${Math.round(critChance * 100)}%`, '>100% — Двойной крит (крит²), >200% — Тройной крит (крит³)'],
+        ['Крит. урон', formatMult(critMult), critChance >= 1 ? `Двойной крит ×${tierMult(2).toFixed(2)}` : 'Урон при крите'],
+        ['Урон по боссам', formatMult(cake.bossDamageMult), 'Бонус класса по боссам (Следопыт также по элите)'],
+        ['Таяние', `+${meltPerStatus}%/статус`, 'Замедление, заморозка, ожог, оглушение + срез брони усиливают ВЕСЬ урон команды'],
+        ['Итоговый множитель', formatMult(totalMult), 'Прирост × Класс × Усиление × средний крит (до Сахара и Вкусов)', 'total']
+      );
+    } else {
+      damageRows.push(
+        ['Damage Amp', formatMult(ampMult), 'Multiplies everything: Fusions × Golden Spoons × Sweet Streak'],
+        ['· Fusions', `${formatMult(fusionMult)} (${cake.fusionTiers})`, `×${FUSION_TIER_MULT.toFixed(2)} per active fusion`, 'sub'],
+        ['· Golden Spoons', `${formatMult(spoonMult)} (${cake.goldenSpoons})`, `×${GOLDEN_SPOON_MULT.toFixed(2)} per boss killed`, 'sub'],
+        ['· Sweet Streak', formatMult(streakMult), '+1% per 10 recent kills (max +60%)', 'sub'],
+        ['Crit Chance', `${Math.round(critChance * 100)}%`, 'Past 100% rolls Double-Dip (crit²), past 200% Triple-Dip (crit³)'],
+        ['Crit Damage', formatMult(critMult), critChance >= 1 ? `Double-Dip ×${tierMult(2).toFixed(2)}` : 'Damage on crit'],
+        ['Boss Damage', formatMult(cake.bossDamageMult), 'Class role multiplier vs bosses (Ranger also vs elites)'],
+        ['Melt', `+${meltPerStatus}%/status`, 'Chill, freeze, burn, stun + armor shred amplify ALL party damage'],
+        ['Total Multiplier', formatMult(totalMult), 'Increase × Class × Amp × average crit (before Sugar & Flavor)', 'total']
+      );
+    }
 
     const flavorChips = FLAVOR_LIST.map((f) => {
       const meta = FLAVORS[f];
+      const fName = trFlavorName(f, meta.name);
+      const fBlurb = trFlavorBlurb(f, meta.blurb);
       const pct = Math.round((cake.flavorPools[f] ?? 0) * 100);
       return `<span class="cake-flavor-chip ${pct > 0 ? '' : 'empty'}" style="background:${meta.color}" title="${escapeHtml(
-        `${meta.name}: ${meta.blurb}`
-      )}">${escapeHtml(meta.name)} +${pct}%</span>`;
+        `${fName}: ${fBlurb}`
+      )}">${escapeHtml(fName)} +${pct}%</span>`;
     }).join('');
 
     const cdr = 1 - stats.cooldownMult;
-    const offenseRows: Row[] = [
-      ['Cooldown', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Faster casts (floor ×0.42)'],
-      ['Area', formatPercent(stats.areaMult), 'Size of zones, explosions, arcs'],
-      ['+Projectiles', `+${stats.projectileBonus}`, 'Extra projectiles per cast (max +1)'],
-      ['+Pierce', `+${stats.pierceBonus}`, 'Extra enemies pierced'],
-      ['Knockback', formatPercent(stats.knockbackMult), 'Push strength'],
-    ];
-    const defenseRows: Row[] = [
-      ['Max HP', `${hpState.hp} / ${Math.round(stats.maxHp)}`, 'Current / maximum health'],
-      ['HP Regen', `${stats.hpRegen.toFixed(1)}/s`, 'Health per second'],
-      ['Armor', formatPercent(stats.armor), 'Reduces all damage taken'],
-      ['Contact Resist', formatPercent(stats.contactDamageResist), 'Reduces body-contact damage'],
-    ];
+    const offenseRows: Row[] = ru
+      ? [
+          ['Перезарядка', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Ускорение атак (минимум ×0.42)'],
+          ['Область', formatPercent(stats.areaMult), 'Размер зон, взрывов и дуг'],
+          ['+Снаряды', `+${stats.projectileBonus}`, 'Доп. снаряды за выстрел (макс. +1)'],
+          ['+Пробитие', `+${stats.pierceBonus}`, 'Доп. пробиваемые враги'],
+          ['Отбрасывание', formatPercent(stats.knockbackMult), 'Сила отталкивания'],
+        ]
+      : [
+          ['Cooldown', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Faster casts (floor ×0.42)'],
+          ['Area', formatPercent(stats.areaMult), 'Size of zones, explosions, arcs'],
+          ['+Projectiles', `+${stats.projectileBonus}`, 'Extra projectiles per cast (max +1)'],
+          ['+Pierce', `+${stats.pierceBonus}`, 'Extra enemies pierced'],
+          ['Knockback', formatPercent(stats.knockbackMult), 'Push strength'],
+        ];
+    const defenseRows: Row[] = ru
+      ? [
+          ['Макс. HP', `${hpState.hp} / ${Math.round(stats.maxHp)}`, 'Текущее / максимальное здоровье'],
+          ['Регенерация', `${stats.hpRegen.toFixed(1)}/с`, 'Здоровье в секунду'],
+          ['Броня', formatPercent(stats.armor), 'Снижает весь получаемый урон'],
+          ['Защ. от контакта', formatPercent(stats.contactDamageResist), 'Снижает урон от касания врагов'],
+        ]
+      : [
+          ['Max HP', `${hpState.hp} / ${Math.round(stats.maxHp)}`, 'Current / maximum health'],
+          ['HP Regen', `${stats.hpRegen.toFixed(1)}/s`, 'Health per second'],
+          ['Armor', formatPercent(stats.armor), 'Reduces all damage taken'],
+          ['Contact Resist', formatPercent(stats.contactDamageResist), 'Reduces body-contact damage'],
+        ];
     if (stats.flatDamageReduction > 0) {
-      defenseRows.push(['Flat Reduction', `-${stats.flatDamageReduction}`, 'Subtracted from every hit']);
+      defenseRows.push(
+        ru
+          ? ['Плоск. защита', `-${stats.flatDamageReduction}`, 'Вычитается из каждого удара']
+          : ['Flat Reduction', `-${stats.flatDamageReduction}`, 'Subtracted from every hit']
+      );
     }
     const special = [
-      stats.hasWhippedMirageBell ? '6th Echo' : '',
-      stats.hasRetributionAegis ? 'Aegis' : '',
-      stats.hasSourLemonBattery ? 'Arc 15%' : '',
-      stats.hasMarshmallowCushion ? 'Cushion' : '',
-      stats.bonusRerolls > 0 ? `+${stats.bonusRerolls} Reroll` : '',
+      stats.hasWhippedMirageBell ? (ru ? 'Эхо 6-го' : '6th Echo') : '',
+      stats.hasRetributionAegis ? (ru ? 'Эгида' : 'Aegis') : '',
+      stats.hasSourLemonBattery ? (ru ? 'Молния 15%' : 'Arc 15%') : '',
+      stats.hasMarshmallowCushion ? (ru ? 'Подушка' : 'Cushion') : '',
+      stats.bonusRerolls > 0 ? (ru ? `+${stats.bonusRerolls} переброс` : `+${stats.bonusRerolls} Reroll`) : '',
     ]
       .filter(Boolean)
       .join(', ');
-    const utilityRows: Row[] = [
-      ['Move Speed', `${Math.round(stats.moveSpeed)}`, 'Pixels per second'],
-      ['Pickup', `${Math.round(stats.pickupRadius)}px`, 'XP gem pickup radius'],
-      ['XP Gain', formatPercent(stats.xpGainMult), 'XP from gems'],
-    ];
-    if (special) utilityRows.push(['Special', special, 'Artifact effects']);
+    const utilityRows: Row[] = ru
+      ? [
+          ['Скорость', `${Math.round(stats.moveSpeed)}`, 'Пикселей в секунду'],
+          ['Подбор', `${Math.round(stats.pickupRadius)}px`, 'Радиус подбора опыта'],
+          ['Опыт', formatPercent(stats.xpGainMult), 'Множитель опыта'],
+        ]
+      : [
+          ['Move Speed', `${Math.round(stats.moveSpeed)}`, 'Pixels per second'],
+          ['Pickup', `${Math.round(stats.pickupRadius)}px`, 'XP gem pickup radius'],
+          ['XP Gain', formatPercent(stats.xpGainMult), 'XP from gems'],
+        ];
+    if (special) utilityRows.push([ru ? 'Особое' : 'Special', special, ru ? 'Эффекты артефактов' : 'Artifact effects']);
 
     const renderRows = (rows: Row[]): string =>
       rows
@@ -2784,21 +3116,25 @@ export class UIManager {
 
     return `
       <h3 class="pause-section-title">
-        <span>Stats</span>
-        <span class="px-pill" style="background:var(--butter)" title="Damage Increase × Class × Damage Amp × average crit">DMG ${escapeHtml(
-          formatMult(totalMult)
-        )}</span>
+        <span>${ru ? 'Характеристики' : 'Stats'}</span>
+        <span class="px-pill" style="background:var(--butter)" title="${
+          ru
+            ? 'Прирост урона × Класс × Усиление × средний крит'
+            : 'Damage Increase × Class × Damage Amp × average crit'
+        }">${ru ? 'УРОН' : 'DMG'} ${escapeHtml(formatMult(totalMult))}</span>
       </h3>
       <div class="stat-sheet">
         ${group(
-          'Damage',
+          ru ? 'Урон' : 'Damage',
           damageRows,
-          `<div class="sheet-row sheet-flavors"><span class="sheet-label">Flavor Damage</span><span class="cake-flavor-chips">${flavorChips}</span></div>`
+          `<div class="sheet-row sheet-flavors"><span class="sheet-label">${
+            ru ? 'Урон вкусов' : 'Flavor Damage'
+          }</span><span class="cake-flavor-chips">${flavorChips}</span></div>`
         )}
         <div class="sheet-side">
-          ${group('Offense', offenseRows)}
-          ${group('Defense', defenseRows)}
-          ${group('Utility', utilityRows)}
+          ${group(ru ? 'Атака' : 'Offense', offenseRows)}
+          ${group(ru ? 'Защита' : 'Defense', defenseRows)}
+          ${group(ru ? 'Утилита' : 'Utility', utilityRows)}
         </div>
       </div>
     `;
