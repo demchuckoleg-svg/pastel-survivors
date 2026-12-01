@@ -2768,7 +2768,7 @@ export class GameSimulation {
       const baseHordeAngle = this.rng.next() * Math.PI * 2;
       for (let pack = 0; pack < packCount; pack++) {
         const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-        const hordeCount = Math.round((16 + Math.floor(this.rng.next() * 9)) * spawnDensityMult(minutes)); // ×1.5..×2.5 density
+        const hordeCount = Math.round((16 + Math.floor(this.rng.next() * 9)) * spawnDensityMult(minutes)); // × base horde density
         const hordeAngle =
           baseHordeAngle + (pack * Math.PI * 2) / packCount + (this.rng.next() - 0.5) * 0.45;
         const hordeDist = spawnRadius + 40 + this.rng.next() * 35;

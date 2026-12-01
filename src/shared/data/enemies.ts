@@ -385,15 +385,17 @@ export function xpNeeded(level: number): number {
 
 /**
  * Base horde density: every regular spawn source (continuous waves, swarm packs, candy
- * hordes) spawns more bodies, ramping from ×1.5 at the start to ×2.5 by minute 8 so a fresh
- * Lv 1 hero isn't buried. Each regular enemy's XP is scaled by `BASE_XP_DENSITY_EFFICIENCY /
- * density` (a bit below 1/density, since AoE clears dense packs more efficiently), so leveling
- * pace stays about the same while the screen is far busier.
+ * hordes) spawns more bodies, ramping from ×1.0 at the start to ×2.5 by minute 8. Starting at
+ * ×1.0 keeps the opening 30 s survivable for a Lv 1-3 squishy hero (at ×1.5 the sim bot's Mage
+ * died at ~0:25 in 9 of 10 seeds). Each regular enemy's XP is scaled by
+ * `BASE_XP_DENSITY_EFFICIENCY / density`; at 1.0 the sim's level-by-minute curve matches the
+ * pre-density game (0.9 left heroes 2-4 levels behind at minutes 5-8, since a crowd also
+ * makes gems harder to collect), so the screen is far busier without slowing leveling.
  */
-export const BASE_SPAWN_DENSITY_START = 1.5;
+export const BASE_SPAWN_DENSITY_START = 1.0;
 export const BASE_SPAWN_DENSITY_MULT = 2.5;
 export const BASE_SPAWN_DENSITY_RAMP_MIN = 8;
-export const BASE_XP_DENSITY_EFFICIENCY = 0.9;
+export const BASE_XP_DENSITY_EFFICIENCY = 1.0;
 
 /** Horde density multiplier at elapsed time `t` (in minutes). */
 export function spawnDensityMult(t: number): number {
