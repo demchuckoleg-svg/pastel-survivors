@@ -11,7 +11,7 @@ export const RU_HEROES: Record<
       'Мастер контроля толпы и урона по площади: стягивает врагов Вихрем сладкой ваты, оглушает Ледяной бурей и бьёт Кислыми молниями (ниже урон по одиночным боссам).',
   },
   ranger: {
-    name: 'Следопыт',
+    name: 'Стрелок',
     title: 'Охотник на боссов',
     description:
       'Меткий стрелок с пробивающими Леденцовыми стрелами и Мятным фокусом: огромный крит и бонус по боссам и элите (+35%), но меньше урона по площади.',
@@ -166,3 +166,23 @@ export const RU_FLAVORS: Record<FlavorTag, { name: string; blurb: string }> = {
     blurb: 'Моти, ириски, фадж, лакрица и тяжёлые леденцы',
   },
 };
+
+export const RU_BOSS_ATTACKS: Record<string, string> = {
+  'Royal Leap Slam': 'Королевский прыжок',
+  'Syrup Nova': 'Сиропная нова',
+  'Mochi Split': 'Разделение моти',
+  'Petal Spiral': 'Спираль лепестков',
+  'Dusk Ray': 'Сумеречный луч',
+  'Wisteria Waltz': 'Вальс глицинии',
+  'Warden Charge': 'Рывок стража',
+  'Porcelain Prism': 'Фарфоровая призма',
+  'Aegis Judgment': 'Приговор Эгиды',
+  'Mint Crumb Slam': 'Мятный удар',
+  'Frosting Dash': 'Глазурный рывок',
+  'Rose Petal Spiral': 'Розовая спираль',
+  'Glaze Laser Tether': 'Глазурный лазер',
+  'Velvet Enclosure': 'Бархатная ловушка',
+  'Cocoa Starfall': 'Какао-звездопад',
+  'Espresso Sweep': 'Эспрессо-размах',
+};
+

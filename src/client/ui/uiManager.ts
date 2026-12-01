@@ -78,14 +78,20 @@ import {
   trAbilityPassive,
   trArtifactDesc,
   trArtifactName,
+  trBossAttack,
+  trBossName,
+  trBossTitle,
   trBranchDesc,
   trBranchName,
+  trCoopError,
   trFlavorBlurb,
   trFlavorName,
   trHeroDesc,
   trHeroName,
   trHeroRole,
   trHeroTitle,
+  trPassiveSourceName,
+  trStatLabel,
   trSynergyDesc,
   trSynergyName,
 } from '../i18n';
@@ -412,15 +418,15 @@ export class UIManager {
     this.syncStateVisibility('gameover');
   }
 
-  public handleCoopError(_code: string, message: string): void {
-    this.coopErrorText = message;
+  public handleCoopError(code: string, message: string): void {
+    this.coopErrorText = trCoopError(code, message);
     if (this.game.getState() === 'menu') {
       this.renderMainMenu();
     }
   }
 
   public handleCoopReconnectFailed(reason: string): void {
-    this.coopErrorText = reason;
+    this.coopErrorText = trCoopError('RECONNECT_FAILED', reason);
     this.coopRoomState = null;
     this.coopUpgradeState = null;
     this.game.leaveCoopRoom();
@@ -662,6 +668,10 @@ export class UIManager {
       const next: Language = getLanguage() === 'ru' ? 'en' : 'ru';
       setLanguage(next);
       setLanguagePreference(next);
+      this.updateAimButtons(this.game.input.getAimMode());
+      this.updateMuteButtons(this.game.audio.isMuted());
+      this.updateGraphicsButtons(this.game.getGraphicsQuality());
+      this.resetHudCaches();
       this.game.audio.unlock();
       this.game.audio.playClick();
       this.renderMainMenu();
@@ -773,7 +783,7 @@ export class UIManager {
                 data-coop-join
                 ${isConnecting ? 'disabled' : ''}
               >
-                ${isConnecting ? '...' : 'JOIN ROOM'}
+                ${isConnecting ? '...' : ru ? 'ВОЙТИ' : 'JOIN ROOM'}
               </button>
             </div>
           </div>
@@ -781,11 +791,11 @@ export class UIManager {
 
         <details class="coop-server-details" ${this.coopServerPanelOpen ? 'open' : ''} data-coop-server-details>
           <summary class="coop-server-summary">
-            <span>Server URL Override (Optional / Mobile Testing)</span>
-            <span class="px-pill">${this.coopServerOverride ? 'CUSTOM' : 'DEFAULT'}</span>
+            <span>${ru ? 'Свой URL сервера (необязательно)' : 'Server URL Override (Optional / Mobile Testing)'}</span>
+            <span class="px-pill">${this.coopServerOverride ? (ru ? 'СВОЙ' : 'CUSTOM') : ru ? 'ПО УМОЛЧАНИЮ' : 'DEFAULT'}</span>
           </summary>
           <div class="coop-server-body">
-            <div class="coop-server-default-hint">Default: <code>${escapeHtml(defaultUrl)}</code></div>
+            <div class="coop-server-default-hint">${ru ? 'По умолчанию:' : 'Default:'} <code>${escapeHtml(defaultUrl)}</code></div>
             <div class="coop-server-input-row">
               <input
                 type="url"
@@ -795,7 +805,7 @@ export class UIManager {
                 spellcheck="false"
                 data-coop-server-input
               />
-              <button type="button" class="px-btn" data-coop-server-reset>RESET</button>
+              <button type="button" class="px-btn" data-coop-server-reset>${ru ? 'СБРОС' : 'RESET'}</button>
             </div>
           </div>
         </details>
@@ -891,6 +901,7 @@ export class UIManager {
   }
 
   private renderCoopLobbyView(): void {
+    const ru = isRu();
     const room = this.coopRoomState ?? this.game.getCoopRoomState();
     if (!room) {
       this.menuView = 'coop_menu';
@@ -913,12 +924,14 @@ export class UIManager {
       const player = room.players.find((p) => p.slotId === slotNum);
       if (player) {
         const cls = CLASSES[player.heroId];
+        const heroName = trHeroName(cls.id, cls.name);
+        const heroTitle = trHeroTitle(cls.id, cls.title);
         const isMe = player.playerId === myPlayerId;
         const readyBadge = player.ready
-          ? `<span class="lobby-ready-badge ready">✓ READY</span>`
+          ? `<span class="lobby-ready-badge ready">${ru ? '✓ ГОТОВ' : '✓ READY'}</span>`
           : player.isHost && isSoloTestStart
-          ? `<span class="lobby-ready-badge host-solo">READY TO TEST</span>`
-          : `<span class="lobby-ready-badge waiting">NOT READY</span>`;
+          ? `<span class="lobby-ready-badge host-solo">${ru ? 'ГОТОВ К ТЕСТУ' : 'READY TO TEST'}</span>`
+          : `<span class="lobby-ready-badge waiting">${ru ? 'НЕ ГОТОВ' : 'NOT READY'}</span>`;
 
         slotsHtml.push(`
           <div class="lobby-slot filled ${isMe ? 'is-me' : ''} ${player.ready ? 'is-ready' : ''}">
@@ -928,10 +941,10 @@ export class UIManager {
             <div class="lobby-slot-info">
               <div class="lobby-slot-name-row">
                 <span class="lobby-slot-name">${escapeHtml(player.name)}</span>
-                ${isMe ? '<span class="px-pill lobby-you-pill">YOU</span>' : ''}
-                ${player.isHost ? '<span class="px-pill lobby-host-pill">★ HOST</span>' : ''}
+                ${isMe ? `<span class="px-pill lobby-you-pill">${ru ? 'ВЫ' : 'YOU'}</span>` : ''}
+                ${player.isHost ? `<span class="px-pill lobby-host-pill">${ru ? '★ ХОСТ' : '★ HOST'}</span>` : ''}
               </div>
-              <div class="lobby-slot-class">${escapeHtml(cls.name)} — ${escapeHtml(cls.title)}</div>
+              <div class="lobby-slot-class">${escapeHtml(heroName)} — ${escapeHtml(heroTitle)}</div>
               <div class="lobby-slot-status-row">
                 ${readyBadge}
                 ${!player.connected ? '<span class="px-pill" style="background:var(--coral)">DC</span>' : ''}
@@ -943,7 +956,7 @@ export class UIManager {
         slotsHtml.push(`
           <div class="lobby-slot empty">
             <div class="lobby-slot-empty-num">P${slotNum}</div>
-            <div class="lobby-slot-empty-text">WAITING FOR PLAYER...</div>
+            <div class="lobby-slot-empty-text">${ru ? 'ОЖИДАНИЕ ИГРОКА...' : 'WAITING FOR PLAYER...'}</div>
           </div>
         `);
       }
@@ -959,7 +972,7 @@ export class UIManager {
           style="--hero-accent:${cls.accentColor}"
         >
           <canvas class="coop-hero-pill-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
-          <span>${escapeHtml(cls.name)}</span>
+          <span>${escapeHtml(trHeroName(cls.id, cls.name))}</span>
         </button>
       `;
     }).join('');
@@ -972,20 +985,20 @@ export class UIManager {
             class="px-btn ${room.paceMode === 'coop_pace' ? 'px-btn-primary' : ''}"
             data-lobby-pace="coop_pace"
           >
-            CO-OP 20M
+            ${ru ? 'КООП 20М' : 'CO-OP 20M'}
           </button>
           <button
             type="button"
             class="px-btn ${room.paceMode === 'standard' ? 'px-btn-blue' : ''}"
             data-lobby-pace="standard"
           >
-            STANDARD 30M
+            ${ru ? 'СТАНДАРТ 30М' : 'STANDARD 30M'}
           </button>
         </div>
       `
       : `
         <span class="px-pill" style="background:${room.paceMode === 'coop_pace' ? 'var(--mint)' : 'var(--baby-blue)'}">
-          PACE: ${room.paceMode === 'coop_pace' ? 'CO-OP 20M' : 'STANDARD 30M'}
+          ${ru ? 'ТЕМП:' : 'PACE:'} ${room.paceMode === 'coop_pace' ? (ru ? 'КООП 20М' : 'CO-OP 20M') : ru ? 'СТАНДАРТ 30М' : 'STANDARD 30M'}
         </span>
       `;
 
@@ -993,18 +1006,18 @@ export class UIManager {
       <div class="modal-card subview-compact-card">
         <div class="menu-header">
           <div class="subview-title-row">
-            <button type="button" class="px-btn px-btn-coral" data-lobby-leave>← LEAVE</button>
+            <button type="button" class="px-btn px-btn-coral" data-lobby-leave>← ${ru ? 'ВЫЙТИ' : 'LEAVE'}</button>
             <div class="menu-title-block">
-              <h1 class="menu-title">CO-OP LOBBY</h1>
-              <p class="menu-subtitle">${room.players.length}/${MAX_ROOM_PLAYERS} Players Joined</p>
+              <h1 class="menu-title">${ru ? 'ЛОББИ КООПА' : 'CO-OP LOBBY'}</h1>
+              <p class="menu-subtitle">${room.players.length}/${MAX_ROOM_PLAYERS} ${ru ? 'игроков в комнате' : 'Players Joined'}</p>
             </div>
           </div>
 
           <div class="lobby-code-card">
-            <span class="lobby-code-label">ROOM CODE</span>
+            <span class="lobby-code-label">${ru ? 'КОД КОМНАТЫ' : 'ROOM CODE'}</span>
             <span class="lobby-code-value">${escapeHtml(room.roomCode)}</span>
             <button type="button" class="px-btn px-btn-butter lobby-copy-btn" data-lobby-copy>
-              ${this.coopCodeCopied ? '✓ COPIED!' : 'COPY CODE'}
+              ${this.coopCodeCopied ? (ru ? '✓ СКОПИРОВАНО!' : '✓ COPIED!') : ru ? 'КОПИРОВАТЬ' : 'COPY CODE'}
             </button>
           </div>
         </div>
@@ -1021,14 +1034,14 @@ export class UIManager {
 
         <div class="lobby-controls-bar">
           <div class="lobby-control-group">
-            <span class="coop-field-label">YOUR HERO</span>
+            <span class="coop-field-label">${ru ? 'ВАШ ГЕРОЙ' : 'YOUR HERO'}</span>
             <div class="coop-hero-strip">
               ${classPickerHtml}
             </div>
           </div>
 
           <div class="lobby-control-group">
-            <span class="coop-field-label">MATCH PACE</span>
+            <span class="coop-field-label">${ru ? 'ТЕМП МАТЧА' : 'MATCH PACE'}</span>
             ${paceHtml}
           </div>
         </div>
@@ -1039,7 +1052,7 @@ export class UIManager {
             class="px-btn ${myReady ? 'px-btn-primary' : 'px-btn-butter'} lobby-action-btn"
             data-lobby-ready
           >
-            ${myReady ? '✓ READY (TAP TO UNREADY)' : 'READY UP'}
+            ${myReady ? (ru ? '✓ ГОТОВ (НАЖМИТЕ ДЛЯ ОТМЕНЫ)' : '✓ READY (TAP TO UNREADY)') : ru ? 'ГОТОВ' : 'READY UP'}
           </button>
 
           ${
@@ -1051,17 +1064,17 @@ export class UIManager {
               data-lobby-start
               ${canStartMatch ? '' : 'disabled'}
             >
-              ${isSoloTestStart ? 'START SOLO CO-OP TEST' : 'START MATCH'}
+              ${isSoloTestStart ? (ru ? 'НАЧАТЬ СОЛО-ТЕСТ КООПА' : 'START SOLO CO-OP TEST') : ru ? 'НАЧАТЬ МАТЧ' : 'START MATCH'}
             </button>
           `
-              : `<div class="lobby-wait-note">Waiting for Host to start the match...</div>`
+              : `<div class="lobby-wait-note">${ru ? 'Ожидание, пока хост начнёт матч...' : 'Waiting for Host to start the match...'}</div>`
           }
         </div>
         ${
           isHost && !canStartMatch
-            ? `<div class="lobby-hint-line">All joined teammates must click Ready before starting.</div>`
+            ? `<div class="lobby-hint-line">${ru ? 'Все союзники должны нажать «Готов» перед началом.' : 'All joined teammates must click Ready before starting.'}</div>`
             : isHost && isSoloTestStart
-            ? `<div class="lobby-hint-line">Share code <strong>${escapeHtml(room.roomCode)}</strong> for up to 4 players, or start now for 1-player online testing.</div>`
+            ? `<div class="lobby-hint-line">${ru ? `Поделитесь кодом <strong>${escapeHtml(room.roomCode)}</strong> (до 4 игроков) или начните сейчас для 1-игрового теста.` : `Share code <strong>${escapeHtml(room.roomCode)}</strong> for up to 4 players, or start now for 1-player online testing.`}</div>`
             : ''
         }
       </div>
@@ -1147,21 +1160,31 @@ export class UIManager {
   }
 
   private renderSynergyBranchesHtml(syn: SynergyDef, activeBranchId?: EvolutionBranchId): string {
+    const ru = isRu();
     const [branchA, branchB] = getEvolutionBranchesForSynergy(syn.id);
     return `
       <div class="syn-branches-grid">
         ${[branchA, branchB]
           .map((br) => {
             const isPicked = activeBranchId === br.id;
+            const bName = trBranchName(syn.id, br.branch, br.name);
+            const bDesc = trBranchDesc(syn.id, br.branch, br.description);
+            const roleLabel = ru
+              ? br.role === 'SWARM'
+                ? 'РОЙ'
+                : br.role === 'BOSS'
+                ? 'БОСС'
+                : 'КОМАНДА'
+              : br.role;
             return `
               <div class="syn-branch-card ${isPicked ? 'active-branch' : ''}">
                 <div class="syn-branch-header">
-                  <span class="syn-branch-letter">PATH ${br.branch}</span>
-                  <span class="branch-role-badge role-${br.role.toLowerCase()}">${br.role}</span>
-                  <span class="syn-branch-name">${escapeHtml(br.name)}</span>
+                  <span class="syn-branch-letter">${ru ? 'ВЕТКА' : 'PATH'} ${br.branch}</span>
+                  <span class="branch-role-badge role-${br.role.toLowerCase()}">${roleLabel}</span>
+                  <span class="syn-branch-name">${escapeHtml(bName)}</span>
                 </div>
-                <div class="syn-branch-desc">${escapeHtml(br.description)}</div>
-                <div class="syn-branch-passive">★ ${escapeHtml(br.bonusPassive.label)}</div>
+                <div class="syn-branch-desc">${escapeHtml(bDesc)}</div>
+                <div class="syn-branch-passive">★ ${escapeHtml(trStatLabel(br.bonusPassive.label))}</div>
               </div>
             `;
           })
@@ -1171,16 +1194,25 @@ export class UIManager {
   }
 
   private renderAbilityDetailHtml(heroId: HeroId): string {
+    const ru = isRu();
     const cls = CLASSES[heroId];
     if (!this.selectedAbilityDetail) {
       return `
         <div class="ability-detail-hint">
-          Tap any ability icon above to inspect its description, Lv 5 / Lv 10 passives, and branching synergies.
+          ${
+            ru
+              ? 'Нажмите на любую иконку способности выше, чтобы увидеть её описание, пассивки 5/10 ур. и ветки слияний.'
+              : 'Tap any ability icon above to inspect its description, Lv 5 / Lv 10 passives, and branching synergies.'
+          }
         </div>
       `;
     }
 
     const ab = getAbilityDef(this.selectedAbilityDetail);
+    const abName = trAbilityName(ab.id, ab.name);
+    const abDesc = trAbilityDesc(ab.id, ab.description);
+    const abLv5 = trAbilityPassive(ab.id, 'lv5', ab.lv5Passive.label);
+    const abLv10 = trAbilityPassive(ab.id, 'lv10', ab.lv10Passive.label);
     const abIcon = this.game.sprites.iconUrls[ab.iconId];
     const classSynergies = getSynergiesForClass(cls.id);
     const matchingSynergies = classSynergies.filter((s) => s.requires.includes(ab.id));
@@ -1189,22 +1221,24 @@ export class UIManager {
       .map((syn) => {
         const partnerId = syn.requires[0] === ab.id ? syn.requires[1] : syn.requires[0];
         const partner = getAbilityDef(partnerId);
+        const partnerName = trAbilityName(partner.id, partner.name);
+        const synName = trSynergyName(syn.id, syn.name);
         return `
           <div class="ability-detail-synergy-row">
             <div class="ability-detail-syn-formula">
               <span class="syn-part owned">
-                <img class="pixel-art" src="${abIcon}" alt="${escapeHtml(ab.name)}" />
-                <span>${escapeHtml(ab.name)}</span>
+                <img class="pixel-art" src="${abIcon}" alt="${escapeHtml(abName)}" />
+                <span>${escapeHtml(abName)}</span>
               </span>
               <span class="syn-op">+</span>
               <span class="syn-part">
-                <img class="pixel-art" src="${this.game.sprites.iconUrls[partner.iconId]}" alt="${escapeHtml(partner.name)}" />
-                <span>${escapeHtml(partner.name)}</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[partner.iconId]}" alt="${escapeHtml(partnerName)}" />
+                <span>${escapeHtml(partnerName)}</span>
               </span>
               <span class="syn-op">=</span>
               <span class="syn-part result">
-                <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(syn.name)}" />
-                <span>${escapeHtml(syn.name)}</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(synName)}" />
+                <span>${escapeHtml(synName)}</span>
               </span>
             </div>
             ${this.renderSynergyBranchesHtml(syn)}
@@ -1217,47 +1251,54 @@ export class UIManager {
       <div class="ability-detail-panel" data-ability-detail-panel>
         <div class="ability-detail-header">
           <div class="ability-detail-icon-box" style="background:${ab.color}">
-            <img class="pixel-art" src="${abIcon}" alt="${escapeHtml(ab.name)}" />
+            <img class="pixel-art" src="${abIcon}" alt="${escapeHtml(abName)}" />
           </div>
           <div class="ability-detail-heading">
             <div class="ability-detail-title-row">
-              <h4>${escapeHtml(ab.name)}</h4>
-              ${ab.id === cls.startingAbilityId ? '<span class="px-pill" style="background:var(--butter)">SIGNATURE</span>' : ''}
+              <h4>${escapeHtml(abName)}</h4>
+              ${ab.id === cls.startingAbilityId ? `<span class="px-pill" style="background:var(--butter)">${ru ? 'СТАРТОВАЯ' : 'SIGNATURE'}</span>` : ''}
               ${this.renderFlavorChipsHtml([ABILITY_FLAVORS[ab.id]])}
               ${
                 ab.behavior === 'passive'
                   ? ''
-                  : `<span class="px-pill" title="Share of your Sugar (flat per-hit damage) this ability adds to each hit">SUGAR ×${getSugarRatio(
-                      ab
-                    ).toFixed(2)}</span>`
+                  : `<span class="px-pill" title="${
+                      ru
+                        ? 'Доля вашего Сахара (плоского урона за удар), добавляемая к каждому попаданию'
+                        : 'Share of your Sugar (flat per-hit damage) this ability adds to each hit'
+                    }">${ru ? 'САХАР' : 'SUGAR'} ×${getSugarRatio(ab).toFixed(2)}</span>`
               }
             </div>
-            <p class="ability-detail-desc">${escapeHtml(ab.description)}</p>
+            <p class="ability-detail-desc">${escapeHtml(abDesc)}</p>
           </div>
         </div>
 
         <div class="ability-detail-passives">
           <div class="ability-passive-pill">
-            <span class="ability-passive-lv">LV 5 PASSIVE</span>
-            <span>${escapeHtml(ab.lv5Passive.label)}</span>
+            <span class="ability-passive-lv">${ru ? 'ПАССИВКА УР. 5' : 'LV 5 PASSIVE'}</span>
+            <span>${escapeHtml(abLv5)}</span>
           </div>
           <div class="ability-passive-pill">
-            <span class="ability-passive-lv">LV 10 PASSIVE</span>
-            <span>${escapeHtml(ab.lv10Passive.label)}</span>
+            <span class="ability-passive-lv">${ru ? 'ПАССИВКА УР. 10' : 'LV 10 PASSIVE'}</span>
+            <span>${escapeHtml(abLv10)}</span>
           </div>
         </div>
 
         <div class="ability-detail-synergies">
-          <div class="ability-detail-section-label">Possible Synergies (Lv 10 + Lv 10)</div>
-          ${synergiesHtml || '<div class="ability-detail-syn-desc">No synergies available.</div>'}
+          <div class="ability-detail-section-label">${ru ? 'Возможные слияния (Ур. 10 + Ур. 10)' : 'Possible Synergies (Lv 10 + Lv 10)'}</div>
+          ${synergiesHtml || `<div class="ability-detail-syn-desc">${ru ? 'Слияния недоступны.' : 'No synergies available.'}</div>`}
         </div>
       </div>
     `;
   }
 
   private renderHeroDetailModalHtml(heroId: HeroId): string {
+    const ru = isRu();
     const cls = CLASSES[heroId];
+    const heroName = trHeroName(cls.id, cls.name);
+    const heroTitle = trHeroTitle(cls.id, cls.title);
     const sig = getAbilityDef(cls.startingAbilityId);
+    const sigName = trAbilityName(sig.id, sig.name);
+    const sigDesc = trAbilityDesc(sig.id, sig.description);
     const sigIcon = this.game.sprites.iconUrls[sig.iconId];
     const best = getBestRun(cls.id);
     const armorPct = Math.round(cls.baseStats.armor * 100);
@@ -1266,11 +1307,16 @@ export class UIManager {
 
     const bestSummary =
       best.runsPlayed > 0
-        ? `Best: ${formatTime(best.bestTimeSec)} • LV ${best.bestLevel} • ${best.bestKills} Kills • ${best.bestBosses} Bosses`
+        ? ru
+          ? `Рекорд: ${formatTime(best.bestTimeSec)} • Ур. ${best.bestLevel} • ${best.bestKills} убийств • ${best.bestBosses} боссов`
+          : `Best: ${formatTime(best.bestTimeSec)} • LV ${best.bestLevel} • ${best.bestKills} Kills • ${best.bestBosses} Bosses`
+        : ru
+        ? 'Забегов пока нет'
         : 'No runs recorded yet';
 
     const abilityTilesHtml = classAbilities
       .map((ab) => {
+        const abName = trAbilityName(ab.id, ab.name);
         const iconUrl = this.game.sprites.iconUrls[ab.iconId];
         const isSelected = this.selectedAbilityDetail === ab.id;
         const isSig = ab.id === cls.startingAbilityId;
@@ -1279,12 +1325,12 @@ export class UIManager {
             type="button"
             class="hero-ability-tile ${isSelected ? 'selected' : ''} ${isSig ? 'signature' : ''}"
             data-inspect-ability="${ab.id}"
-            title="${escapeHtml(ab.name)}"
+            title="${escapeHtml(abName)}"
           >
-            ${isSig ? '<span class="hero-ability-sig-dot" title="Signature Ability">★</span>' : ''}
+            ${isSig ? `<span class="hero-ability-sig-dot" title="${ru ? 'Стартовая способность' : 'Signature Ability'}">★</span>` : ''}
             ${this.renderFlavorPipsHtml([ABILITY_FLAVORS[ab.id]])}
-            <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(ab.name)}" />
-            <span class="hero-ability-tile-name">${escapeHtml(ab.name)}</span>
+            <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(abName)}" />
+            <span class="hero-ability-tile-name">${escapeHtml(abName)}</span>
           </button>
         `;
       })
@@ -1300,40 +1346,40 @@ export class UIManager {
               </div>
               <div class="class-name-wrap">
                 <div class="class-name-row">
-                  <h2 class="class-name">${escapeHtml(cls.name)}</h2>
+                  <h2 class="class-name">${escapeHtml(heroName)}</h2>
                   ${heroRoleBadgeHtml(cls.id)}
                 </div>
-                <div class="class-title">${escapeHtml(cls.title)}</div>
+                <div class="class-title">${escapeHtml(heroTitle)}</div>
                 <div class="hero-detail-best-line">${bestSummary}</div>
               </div>
             </div>
-            <button type="button" class="px-btn" data-close-hero-detail>✕ CLOSE</button>
+            <button type="button" class="px-btn" data-close-hero-detail>✕ ${ru ? 'ЗАКРЫТЬ' : 'CLOSE'}</button>
           </div>
 
           <p class="class-desc">${escapeHtml(trHeroDesc(cls.id, cls.description))}</p>
-          <div class="hero-role-summary-pill">${escapeHtml(cls.roleSummary)}</div>
+          ${ru ? '' : `<div class="hero-role-summary-pill">${escapeHtml(cls.roleSummary)}</div>`}
 
           <div class="class-stats-grid">
             <div class="class-stat-pill"><span>HP</span><span>${cls.baseStats.maxHp}</span></div>
-            <div class="class-stat-pill"><span>SPD</span><span>${cls.baseStats.moveSpeed}</span></div>
-            <div class="class-stat-pill"><span>PCK</span><span>${cls.baseStats.pickupRadius}</span></div>
-            <div class="class-stat-pill"><span>ARM</span><span>${armorPct}%</span></div>
-            <div class="class-stat-pill"><span>CRIT</span><span>${critPct}%</span></div>
-            <div class="class-stat-pill"><span>REGEN</span><span>${cls.baseStats.hpRegen}/s</span></div>
+            <div class="class-stat-pill"><span>${ru ? 'СКОР' : 'SPD'}</span><span>${cls.baseStats.moveSpeed}</span></div>
+            <div class="class-stat-pill"><span>${ru ? 'СБОР' : 'PCK'}</span><span>${cls.baseStats.pickupRadius}</span></div>
+            <div class="class-stat-pill"><span>${ru ? 'БРОН' : 'ARM'}</span><span>${armorPct}%</span></div>
+            <div class="class-stat-pill"><span>${ru ? 'КРИТ' : 'CRIT'}</span><span>${critPct}%</span></div>
+            <div class="class-stat-pill"><span>${ru ? 'РЕГЕН' : 'REGEN'}</span><span>${cls.baseStats.hpRegen}/${ru ? 'с' : 's'}</span></div>
           </div>
 
           <div class="class-sig-box">
-            <img class="pixel-art" src="${sigIcon}" alt="${escapeHtml(sig.name)}" />
+            <img class="pixel-art" src="${sigIcon}" alt="${escapeHtml(sigName)}" />
             <div class="class-sig-text">
-              <span class="class-sig-label">Signature Starting Ability</span>
-              <span class="class-sig-name">${escapeHtml(sig.name)} — <span style="font-weight:600;color:var(--text-muted)">${escapeHtml(sig.description)}</span></span>
+              <span class="class-sig-label">${ru ? 'Стартовая способность' : 'Signature Starting Ability'}</span>
+              <span class="class-sig-name">${escapeHtml(sigName)} — <span style="font-weight:600;color:var(--text-muted)">${escapeHtml(sigDesc)}</span></span>
             </div>
           </div>
 
           <div class="hero-abilities-section">
             <div class="hero-abilities-header">
-              <span>Abilities</span>
-              <span class="px-pill">${classAbilities.length} ABILITIES</span>
+              <span>${ru ? 'Способности' : 'Abilities'}</span>
+              <span class="px-pill">${classAbilities.length} ${ru ? 'СПОСОБНОСТЕЙ' : 'ABILITIES'}</span>
             </div>
             <div class="hero-abilities-grid">
               ${abilityTilesHtml}
@@ -1344,9 +1390,9 @@ export class UIManager {
           </div>
 
           <div class="hero-detail-footer">
-            <button type="button" class="px-btn" data-close-hero-detail>BACK</button>
+            <button type="button" class="px-btn" data-close-hero-detail>${ru ? 'НАЗАД' : 'BACK'}</button>
             <button type="button" class="px-btn px-btn-primary hero-detail-play-btn" data-start-hero="${cls.id}">
-              PLAY ${escapeHtml(cls.name.toUpperCase())}
+              ${ru ? 'ИГРАТЬ:' : 'PLAY'} ${escapeHtml(heroName.toUpperCase())}
             </button>
           </div>
         </div>
@@ -1517,11 +1563,13 @@ export class UIManager {
   }
 
   private renderRecordsView(): void {
+    const ru = isRu();
     const allRuns = getAllBestRuns();
     const totalRuns = CLASS_LIST.reduce((acc, cls) => acc + allRuns[cls.id].runsPlayed, 0);
 
     const rowsHtml = CLASS_LIST.map((cls) => {
       const rec = allRuns[cls.id];
+      const heroName = trHeroName(cls.id, cls.name);
       return `
         <div class="record-card">
           <div class="class-card-top">
@@ -1529,15 +1577,15 @@ export class UIManager {
               <canvas class="class-preview-canvas pixel-art" width="32" height="32" data-hero-preview="${cls.id}"></canvas>
             </div>
             <div class="class-name-wrap">
-              <h2 class="class-name">${escapeHtml(cls.name)}</h2>
-              <div class="class-title">${rec.runsPlayed} ${rec.runsPlayed === 1 ? 'Run' : 'Runs'} Played</div>
+              <h2 class="class-name">${escapeHtml(heroName)}</h2>
+              <div class="class-title">${ru ? `Забегов: ${rec.runsPlayed}` : `${rec.runsPlayed} ${rec.runsPlayed === 1 ? 'Run' : 'Runs'} Played`}</div>
             </div>
           </div>
           <div class="record-stats-grid">
-            <div class="stat-row"><span class="stat-label">Best Time</span><span class="stat-val">${formatTime(rec.bestTimeSec)}</span></div>
-            <div class="stat-row"><span class="stat-label">Best Level</span><span class="stat-val">LV ${rec.bestLevel}</span></div>
-            <div class="stat-row"><span class="stat-label">Most Kills</span><span class="stat-val">${rec.bestKills}</span></div>
-            <div class="stat-row"><span class="stat-label">Bosses Slain</span><span class="stat-val">${rec.bestBosses}</span></div>
+            <div class="stat-row"><span class="stat-label">${ru ? 'Лучшее время' : 'Best Time'}</span><span class="stat-val">${formatTime(rec.bestTimeSec)}</span></div>
+            <div class="stat-row"><span class="stat-label">${ru ? 'Макс. уровень' : 'Best Level'}</span><span class="stat-val">${ru ? 'Ур.' : 'LV'} ${rec.bestLevel}</span></div>
+            <div class="stat-row"><span class="stat-label">${ru ? 'Макс. убийств' : 'Most Kills'}</span><span class="stat-val">${rec.bestKills}</span></div>
+            <div class="stat-row"><span class="stat-label">${ru ? 'Боссов повержено' : 'Bosses Slain'}</span><span class="stat-val">${rec.bestBosses}</span></div>
           </div>
         </div>
       `;
@@ -1547,10 +1595,14 @@ export class UIManager {
       <div class="modal-card">
         <div class="menu-header">
           <div class="subview-title-row">
-            <button type="button" class="px-btn" data-menu-back>← BACK</button>
+            <button type="button" class="px-btn" data-menu-back>← ${ru ? 'НАЗАД' : 'BACK'}</button>
             <div class="menu-title-block">
-              <h1 class="menu-title">BEST RECORDS</h1>
-              <p class="menu-subtitle">Personal bests saved locally (${totalRuns} total ${totalRuns === 1 ? 'run' : 'runs'})</p>
+              <h1 class="menu-title">${ru ? 'ЛИЧНЫЕ РЕКОРДЫ' : 'BEST RECORDS'}</h1>
+              <p class="menu-subtitle">${
+                ru
+                  ? `Лучшие забеги сохраняются локально (всего забегов: ${totalRuns})`
+                  : `Personal bests saved locally (${totalRuns} total ${totalRuns === 1 ? 'run' : 'runs'})`
+              }</p>
             </div>
           </div>
         </div>
@@ -1655,6 +1707,10 @@ export class UIManager {
       const next: Language = getLanguage() === 'ru' ? 'en' : 'ru';
       setLanguage(next);
       setLanguagePreference(next);
+      this.updateAimButtons(this.game.input.getAimMode());
+      this.updateMuteButtons(this.game.audio.isMuted());
+      this.updateGraphicsButtons(this.game.getGraphicsQuality());
+      this.resetHudCaches();
       this.game.audio.unlock();
       this.game.audio.playClick();
       this.renderMainMenu();
@@ -1952,6 +2008,37 @@ export class UIManager {
 
     this.updateAimButtons(this.game.input.getAimMode());
     this.updateMuteButtons(this.game.audio.isMuted());
+    this.syncHudStaticLabels();
+  }
+
+  private syncHudStaticLabels(): void {
+    const ru = isRu();
+    if (this.hudSpoonPill) {
+      this.hudSpoonPill.title = ru
+        ? `Золотые ложки: каждый побеждённый босс даёт всей команде постоянный множитель урона ×${GOLDEN_SPOON_MULT.toFixed(2)}`
+        : `Golden Spoons: every boss kill grants the whole party a permanent ×${GOLDEN_SPOON_MULT.toFixed(2)} damage tier`;
+    }
+    if (this.hudStreakPill) {
+      this.hudStreakPill.title = ru
+        ? 'Сладкая серия: +1% урона за каждые 10 недавних убийств (макс. +60%)'
+        : 'Sweet Streak: +1% damage per 10 recent kills (max +60%)';
+    }
+    if (this.hudAimBtn) {
+      this.hudAimBtn.title = ru ? 'Переключить прицеливание (M)' : 'Toggle Aim Mode (M)';
+    }
+    if (this.hudMuteBtn) {
+      this.hudMuteBtn.title = ru ? 'Вкл/Выкл звук' : 'Toggle Sound';
+    }
+    if (this.hudPauseBtn) {
+      this.hudPauseBtn.title = ru ? 'Пауза / Сборка (ESC / P)' : 'Pause / Build (ESC / P)';
+    }
+  }
+
+  private formatFusionProgressLabel(fp: ReturnType<GameEngine['getFusionProgress']>): string {
+    if (!isRu()) return fp.label;
+    if (fp.active >= fp.max) return `СЛИЯНИЯ ${fp.active}/${fp.max} МАКС`;
+    if (fp.nextLevel !== null) return `СЛИЯНИЯ ${fp.active}/${fp.unlocked} (СЛЕД. УР.${fp.nextLevel})`;
+    return `СЛИЯНИЯ ${fp.active}/${fp.unlocked}`;
   }
 
   private resetHudCaches(): void {
@@ -1971,60 +2058,74 @@ export class UIManager {
     this.lastHudHeroFrame = -1;
     this.lastHudHeroId = null;
     this.lastBossSpriteKey = '';
+    this.syncHudStaticLabels();
   }
 
   private updateAimButtons(mode: AimMode): void {
+    const ru = isRu();
     const isMouse = mode === 'mouse';
-    this.hudAimBtn.textContent = isMouse ? 'MOUSE' : 'AUTO';
+    this.hudAimBtn.textContent = isMouse ? (ru ? 'МЫШЬ' : 'MOUSE') : ru ? 'АВТО' : 'AUTO';
     this.hudAimBtn.classList.toggle('active-mouse', isMouse);
+
+    const aimText = isMouse
+      ? t('hud.aimMouse', 'AIM: MOUSE')
+      : t('hud.aimAuto', 'AIM: AUTO');
 
     const menuAim = this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-aim]');
     if (menuAim) {
-      menuAim.textContent = `AIM: ${isMouse ? 'MOUSE' : 'AUTO'}`;
+      menuAim.textContent = aimText;
       menuAim.classList.toggle('px-btn-blue', isMouse);
     }
 
     const pauseAim = this.pauseLayer.querySelector<HTMLButtonElement>('[data-pause-aim]');
     if (pauseAim) {
-      pauseAim.textContent = `AIM: ${isMouse ? 'MOUSE' : 'AUTO'}`;
+      pauseAim.textContent = aimText;
       pauseAim.classList.toggle('px-btn-blue', isMouse);
     }
   }
 
   private updateMuteButtons(muted: boolean): void {
-    this.hudMuteBtn.textContent = muted ? 'MUTE' : 'SFX';
+    const ru = isRu();
+    this.hudMuteBtn.textContent = muted ? (ru ? 'ТИХО' : 'MUTE') : ru ? 'ЗВУК' : 'SFX';
     this.hudMuteBtn.classList.toggle('muted', muted);
+
+    const muteText = muted
+      ? t('settings.soundOff', 'SFX: OFF')
+      : t('settings.soundOn', 'SFX: ON');
 
     const menuMute = this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-mute]');
     if (menuMute) {
-      menuMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+      menuMute.textContent = muteText;
       menuMute.classList.toggle('px-btn-coral', muted);
       menuMute.classList.toggle('px-btn-butter', !muted);
     }
 
     const pauseMute = this.pauseLayer.querySelector<HTMLButtonElement>('[data-pause-mute]');
     if (pauseMute) {
-      pauseMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+      pauseMute.textContent = muteText;
       pauseMute.classList.toggle('px-btn-coral', muted);
       pauseMute.classList.toggle('px-btn-butter', !muted);
     }
   }
 
   private formatTeammateEffectsLabel(mode: TeammateEffectsMode): string {
+    if (isRu()) {
+      return mode === 'full' ? 'ПОЛНЫЕ' : mode === 'dimmed' ? 'ПРИГЛУШ.' : 'ВЫКЛ';
+    }
     return mode === 'full' ? 'FULL' : mode === 'dimmed' ? 'DIMMED' : 'OFF';
   }
 
   private updateTeammateEffectsButton(mode: TeammateEffectsMode): void {
     const btn = this.pauseLayer.querySelector<HTMLButtonElement>('[data-pause-teammate-fx]');
     if (!btn) return;
-    btn.textContent = `TEAMMATE EFFECTS: ${this.formatTeammateEffectsLabel(mode)}`;
+    btn.textContent = `${isRu() ? 'ЭФФЕКТЫ СОЮЗНИКОВ' : 'TEAMMATE EFFECTS'}: ${this.formatTeammateEffectsLabel(mode)}`;
     btn.classList.toggle('px-btn-mint', mode === 'full');
     btn.classList.toggle('px-btn-lavender', mode === 'dimmed');
     btn.classList.toggle('px-btn-coral', mode === 'off');
   }
 
   private updateGraphicsButtons(quality: GraphicsQuality): void {
-    const label = `GRAPHICS: ${formatGraphicsLabel(quality)}`;
+    const label = `${t('settings.graphicsShort', 'GRAPHICS')}: ${formatGraphicsLabel(quality)}`;
     const btns = [
       this.pauseLayer.querySelector<HTMLButtonElement>('[data-pause-graphics]'),
       this.menuLayer.querySelector<HTMLButtonElement>('[data-menu-graphics]'),
@@ -2039,6 +2140,7 @@ export class UIManager {
   }
 
   private updateHud(force = false): void {
+    const ru = isRu();
     const isCoop = this.game.isCoopMode();
     const heroId = this.game.getLocalHeroId();
     const level = this.game.getLocalLevel();
@@ -2049,7 +2151,7 @@ export class UIManager {
     if (force || level !== this.lastLevel || xpPctRounded !== this.lastXpRatio) {
       this.lastLevel = level;
       this.lastXpRatio = xpPctRounded;
-      this.hudLevelBadge.textContent = `LV ${level}`;
+      this.hudLevelBadge.textContent = `${ru ? 'УР.' : 'LV'} ${level}`;
       this.hudXpFill.style.width = `${xpPctRounded}%`;
       this.hudXpText.textContent = `${Math.floor(xpState.xp)} / ${xpState.xpToNext} XP`;
     }
@@ -2064,7 +2166,7 @@ export class UIManager {
       this.hudSpoonPill.classList.toggle('hidden', spoons <= 0);
       this.hudSpoonText.innerHTML = `×${spoons} · ${formatMult(
         Math.pow(GOLDEN_SPOON_MULT, spoons)
-      )}<span class="hud-pill-long"> DMG</span>`;
+      )}<span class="hud-pill-long"> ${ru ? 'УРН' : 'DMG'}</span>`;
       if (gained) {
         this.hudSpoonPill.classList.remove('is-new');
         void this.hudSpoonPill.offsetWidth;
@@ -2078,7 +2180,7 @@ export class UIManager {
       this.lastStreakPct = streakPct;
       this.hudStreakPill.classList.toggle('hidden', streakPct <= 0);
       this.hudStreakPill.classList.toggle('is-maxed', streakPct >= 60);
-      this.hudStreakPill.innerHTML = `<span class="hud-pill-long">SWEET </span>STREAK ${formatMult(
+      this.hudStreakPill.innerHTML = `<span class="hud-pill-long">${ru ? 'СЛАДКАЯ ' : 'SWEET '}</span>${ru ? 'СЕРИЯ' : 'STREAK'} ${formatMult(
         1 + streakPct / 100
       )}`;
     }
@@ -2089,10 +2191,12 @@ export class UIManager {
     if (force || hpKey !== this.lastHpKey) {
       this.lastHpKey = hpKey;
       const ratio = hpState.downed ? 0 : Math.max(0, Math.min(1, hpState.hpPct / 100));
-      this.hudHeroName.textContent = CLASSES[heroId].name.toUpperCase();
+      this.hudHeroName.textContent = trHeroName(heroId, CLASSES[heroId].name).toUpperCase();
       this.hudHpNumbers.textContent = hpState.downed
         ? hpState.revivePct > 0
-          ? `REV ${hpState.revivePct}%`
+          ? `${ru ? 'ПОДЪЁМ' : 'REV'} ${hpState.revivePct}%`
+          : ru
+          ? 'ПАЛ'
           : 'DOWNED'
         : `${hpState.hp}/${hpState.maxHp}`;
       this.hudHpFill.style.width = `${Math.round(ratio * 100)}%`;
@@ -2132,17 +2236,17 @@ export class UIManager {
         this.hudSquadList.classList.toggle('hidden', teammates.length === 0);
         if (teammates.length > 0) {
           this.hudSquadList.innerHTML = teammates
-            .map((t) => {
-              const isDowned = (t.stateFlags & WirePlayerFlag.DOWNED) !== 0;
-              const isUpgrading = (t.stateFlags & WirePlayerFlag.UPGRADING) !== 0;
-              const isDc = (t.stateFlags & WirePlayerFlag.DISCONNECTED) !== 0;
-              const cls = CLASSES[t.classId];
-              const fillPct = isDowned ? t.revivePct : Math.max(0, Math.min(100, t.hpPct));
-              const fillClass = isDowned ? 'reviving' : t.hpPct <= 35 ? 'low' : '';
+            .map((tm) => {
+              const isDowned = (tm.stateFlags & WirePlayerFlag.DOWNED) !== 0;
+              const isUpgrading = (tm.stateFlags & WirePlayerFlag.UPGRADING) !== 0;
+              const isDc = (tm.stateFlags & WirePlayerFlag.DISCONNECTED) !== 0;
+              const cls = CLASSES[tm.classId];
+              const fillPct = isDowned ? tm.revivePct : Math.max(0, Math.min(100, tm.hpPct));
+              const fillClass = isDowned ? 'reviving' : tm.hpPct <= 35 ? 'low' : '';
               const statusPill = isDowned
-                ? `<span class="squad-status downed">${t.revivePct > 0 ? `${t.revivePct}%` : 'GHOST'}</span>`
+                ? `<span class="squad-status downed">${tm.revivePct > 0 ? `${tm.revivePct}%` : ru ? 'ПРИЗРАК' : 'GHOST'}</span>`
                 : isUpgrading
-                ? `<span class="squad-status upgrading" title="Choosing Upgrade">▲</span>`
+                ? `<span class="squad-status upgrading" title="${ru ? 'Выбирает улучшение' : 'Choosing Upgrade'}">▲</span>`
                 : isDc
                 ? `<span class="squad-status dc">DC</span>`
                 : '';
@@ -2150,12 +2254,12 @@ export class UIManager {
               return `
                 <div class="hud-squad-row ${isDowned ? 'downed' : ''}">
                   <div class="squad-icon-box" style="background:${cls.accentColor}">
-                    <img class="pixel-art" src="${this.heroIconUrls[t.classId]}" alt="${escapeHtml(cls.name)}" />
+                    <img class="pixel-art" src="${this.heroIconUrls[tm.classId]}" alt="${escapeHtml(trHeroName(tm.classId, cls.name))}" />
                   </div>
                   <div class="squad-info">
                     <div class="squad-top">
-                      <span class="squad-name">${escapeHtml(t.name.slice(0, 10))}</span>
-                      <span class="squad-lv">L${t.level}</span>
+                      <span class="squad-name">${escapeHtml(tm.name.slice(0, 10))}</span>
+                      <span class="squad-lv">${ru ? 'У' : 'L'}${tm.level}</span>
                       ${statusPill}
                     </div>
                     <div class="squad-hp-track">
@@ -2180,6 +2284,7 @@ export class UIManager {
         this.hudCoopMeta.textContent = metaText;
       }
 
+      this.hudReconnectBadge.textContent = ru ? 'ПЕРЕПОДКЛЮЧЕНИЕ...' : 'RECONNECTING...';
       this.hudReconnectBadge.classList.toggle(
         'hidden',
         this.game.getCoopConnectionState() !== 'reconnecting'
@@ -2204,7 +2309,7 @@ export class UIManager {
     const kills = this.game.getKills();
     if (force || kills !== this.lastKillsCount) {
       this.lastKillsCount = kills;
-      this.hudKills.textContent = `${kills} KILLS`;
+      this.hudKills.textContent = `${kills} ${ru ? 'УБИЙСТВ' : 'KILLS'}`;
     }
 
     // Boss HP Bar & Next Boss countdown
@@ -2216,8 +2321,10 @@ export class UIManager {
     }
 
     const nextBossText = bossInfo
-      ? `BOSS ACTIVE`
-      : `NEXT BOSS ${formatTime(this.game.getNextBossCountdownSec())}`;
+      ? ru
+        ? 'БОСС АКТИВЕН'
+        : 'BOSS ACTIVE'
+      : `${ru ? 'БОСС ЧЕРЕЗ' : 'NEXT BOSS'} ${formatTime(this.game.getNextBossCountdownSec())}`;
     if (force || nextBossText !== this.lastNextBossText) {
       this.lastNextBossText = nextBossText;
       this.hudNextBoss.textContent = nextBossText;
@@ -2229,10 +2336,13 @@ export class UIManager {
       const bossKey = `${bossInfo.enemyId}:${hpInt}/${maxInt}:${bossInfo.enraged}:${bossInfo.currentAttackName ?? ''}`;
       if (force || bossKey !== this.lastBossKey) {
         this.lastBossKey = bossKey;
-        const cycleLabel = bossInfo.cycle > 1 ? ` (Cycle ${bossInfo.cycle})` : '';
-        this.hudBossName.textContent = `${bossInfo.name} — ${bossInfo.title}${cycleLabel}`;
+        const cycleLabel = bossInfo.cycle > 1 ? ` (${ru ? 'Цикл' : 'Cycle'} ${bossInfo.cycle})` : '';
+        const bossName = trBossName(bossInfo.bossId, bossInfo.name);
+        const bossTitle = trBossTitle(bossInfo.bossId, bossInfo.title);
+        this.hudBossName.textContent = `${bossName} — ${bossTitle}${cycleLabel}`;
+        this.hudBossEnraged.textContent = ru ? 'ЯРОСТЬ' : 'ENRAGED';
         this.hudBossEnraged.classList.toggle('hidden', !bossInfo.enraged);
-        this.hudBossAttack.textContent = bossInfo.currentAttackName ?? '';
+        this.hudBossAttack.textContent = bossInfo.currentAttackName ? trBossAttack(bossInfo.currentAttackName) : '';
         const pct = Math.max(0, Math.min(100, (bossInfo.hp / maxInt) * 100));
         this.hudBossFill.style.width = `${pct.toFixed(1)}%`;
         this.hudBossFill.style.backgroundColor = bossInfo.accentColor;
@@ -2269,32 +2379,49 @@ export class UIManager {
         if (fSlot) {
           const syn = SYNERGIES[fSlot.id as SynergyId];
           const branch = getEvolutionBranchDef(fSlot.branchId ?? syn.id);
+          const bName = trBranchName(syn.id, branch.branch, branch.name);
+          const sName = trSynergyName(syn.id, syn.name);
           const iconUrl = this.game.sprites.iconUrls[syn.iconId];
           fusionSlotHtml.push(`
-            <div class="hud-fusion-slot filled" title="${escapeHtml(branch.name)} (${escapeHtml(branch.role)}) — ${escapeHtml(syn.name)}${
-              (fSlot.overcharge ?? 0) > 0 ? ` · Overcharge ★${fSlot.overcharge}` : ''
+            <div class="hud-fusion-slot filled" title="${escapeHtml(bName)} (${escapeHtml(branch.role)}) — ${escapeHtml(sName)}${
+              (fSlot.overcharge ?? 0) > 0 ? ` · ${ru ? 'Перегрузка' : 'Overcharge'} ★${fSlot.overcharge}` : ''
             }">
-              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(branch.name)}" />
+              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(bName)}" />
               ${this.renderFlavorPipsHtml(getFusionFlavors(syn.requires))}
               <span class="hud-slot-lv syn">★${(fSlot.overcharge ?? 0) > 0 ? fSlot.overcharge : ''}</span>
             </div>
           `);
         } else if (i < fp.unlocked) {
           fusionSlotHtml.push(
-            `<div class="hud-fusion-slot open" title="Fusion Slot ${i + 1} Ready — max 2 paired abilities to evolve">◇</div>`
+            `<div class="hud-fusion-slot open" title="${
+              ru
+                ? `Слот слияния ${i + 1} открыт — прокачайте пару способностей до 10 ур.`
+                : `Fusion Slot ${i + 1} Ready — max 2 paired abilities to evolve`
+            }">◇</div>`
           );
         } else {
           const unlockLv = FUSION_UNLOCK_LEVELS[i] ?? 75;
           fusionSlotHtml.push(
-            `<div class="hud-fusion-slot locked" title="Fusion Slot ${i + 1} unlocks at Level ${unlockLv}">L${unlockLv}</div>`
+            `<div class="hud-fusion-slot locked" title="${
+              ru
+                ? `Слот слияния ${i + 1} откроется на ${unlockLv} ур.`
+                : `Fusion Slot ${i + 1} unlocks at Level ${unlockLv}`
+            }">${ru ? 'У' : 'L'}${unlockLv}</div>`
           );
         }
       }
       this.hudFusionBar.classList.toggle('is-capped', fp.active >= fp.max);
       this.hudFusionBar.classList.toggle('has-open', fp.active < fp.unlocked);
+      const fusionLabel = ru
+        ? fp.active >= fp.max
+          ? `СЛИЯНИЯ ${fp.active}/${fp.max} МАКС`
+          : fp.nextLevel !== null
+          ? `СЛИЯНИЯ ${fp.active}/${fp.unlocked} (СЛЕД. УР.${fp.nextLevel})`
+          : `СЛИЯНИЯ ${fp.active}/${fp.unlocked}`
+        : fp.label;
       this.hudFusionBar.innerHTML = `
         <div class="hud-fusion-slots">${fusionSlotHtml.join('')}</div>
-        <span class="hud-fusion-text">${escapeHtml(fp.label)}</span>
+        <span class="hud-fusion-text">${escapeHtml(fusionLabel)}</span>
       `;
     }
 
@@ -2307,29 +2434,31 @@ export class UIManager {
       for (let i = 0; i < MAX_ACTIVE_ABILITY_SLOTS; i++) {
         const slot = slots[i];
         if (!slot) {
-          htmlParts.push(`<div class="hud-ability-slot empty" title="Empty Ability Slot"></div>`);
+          htmlParts.push(`<div class="hud-ability-slot empty" title="${ru ? 'Пустой слот способности' : 'Empty Ability Slot'}"></div>`);
           continue;
         }
         if (slot.kind === 'synergy') {
           const syn = SYNERGIES[slot.id as keyof typeof SYNERGIES];
+          const sName = trSynergyName(syn.id, syn.name);
           const iconUrl = this.game.sprites.iconUrls[syn.iconId];
           htmlParts.push(`
-            <div class="hud-ability-slot synergy" title="${escapeHtml(syn.name)} (Evolved Synergy)">
-              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(syn.name)}" />
+            <div class="hud-ability-slot synergy" title="${escapeHtml(sName)} (${ru ? 'Слияние' : 'Evolved Synergy'})">
+              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(sName)}" />
               <span class="hud-slot-lv syn">★</span>
             </div>
           `);
         } else {
           const ab = ABILITIES[slot.id as keyof typeof ABILITIES];
+          const abName = trAbilityName(ab.id, ab.name);
           const iconUrl = this.game.sprites.iconUrls[ab.iconId];
           const isMax = slot.level >= MAX_ABILITY_LEVEL;
           const oc = slot.overcharge ?? 0;
-          const lvText = isMax ? (oc > 0 ? `★${oc}` : 'MAX') : `L${slot.level}`;
+          const lvText = isMax ? (oc > 0 ? `★${oc}` : ru ? 'МАКС' : 'MAX') : `${ru ? 'У' : 'L'}${slot.level}`;
           htmlParts.push(`
-            <div class="hud-ability-slot" title="${escapeHtml(ab.name)} (Lv ${slot.level}/${MAX_ABILITY_LEVEL}${
-              oc > 0 ? ` · Overcharge ★${oc}` : ''
+            <div class="hud-ability-slot" title="${escapeHtml(abName)} (${ru ? 'Ур.' : 'Lv'} ${slot.level}/${MAX_ABILITY_LEVEL}${
+              oc > 0 ? ` · ${ru ? 'Перегрузка' : 'Overcharge'} ★${oc}` : ''
             })">
-              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(ab.name)}" />
+              <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(abName)}" />
               ${this.renderFlavorPipsHtml([ABILITY_FLAVORS[ab.id]])}
               <span class="hud-slot-lv ${isMax ? 'max' : ''}">${lvText}</span>
             </div>
@@ -2349,10 +2478,12 @@ export class UIManager {
         this.hudArtifactsStrip.innerHTML = artifacts
           .map((artId) => {
             const def = getArtifactDef(artId);
+            const artName = trArtifactName(def.id, def.name);
+            const artDesc = trArtifactDesc(def.id, def.description);
             const iconUrl = this.game.sprites.iconUrls[def.iconId];
             return `
-              <div class="hud-artifact-chip" style="background:${def.color}" title="${escapeHtml(def.name)}: ${escapeHtml(def.description)}">
-                <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(def.name)}" />
+              <div class="hud-artifact-chip" style="background:${def.color}" title="${escapeHtml(artName)}: ${escapeHtml(artDesc)}">
+                <img class="pixel-art" src="${iconUrl}" alt="${escapeHtml(artName)}" />
               </div>
             `;
           })
@@ -2458,6 +2589,9 @@ export class UIManager {
               : choice.shortTitle;
             displayTitle = base;
             displayTag = `★${choice.nextLevel ?? 1}`;
+          } else if (choice.kind === 'mastery') {
+            displayTitle = trPassiveSourceName(choice.shortTitle);
+            displayTag = trStatLabel(choice.shortTag);
           }
         }
 
@@ -2521,7 +2655,7 @@ export class UIManager {
           <span class="live-upgrade-source-pill ${
             up.source === 'boss_chest' || isEvolutionFork ? 'chest' : ''
           }">${sourceTag}</span>
-          <span class="live-fusion-pill">${escapeHtml(this.game.getFusionProgress().label)}</span>
+          <span class="live-fusion-pill">${escapeHtml(this.formatFusionProgressLabel(this.game.getFusionProgress()))}</span>
           ${rerollBtnHtml}
           ${overflowBadgeHtml}
         </div>
@@ -2597,7 +2731,7 @@ export class UIManager {
         title,
         subtitle,
         description,
-        passivePreview: choice.passivePreview ?? '',
+        passivePreview: trStatLabel(choice.passivePreview ?? ''),
       };
     }
 
@@ -2612,6 +2746,8 @@ export class UIManager {
         passivePreview = trAbilityPassive(choice.abilityId, 'lv5', passivePreview);
       } else if (nextLv === 10) {
         passivePreview = trAbilityPassive(choice.abilityId, 'lv10', passivePreview);
+      } else {
+        passivePreview = trStatLabel(passivePreview);
       }
       return { title, subtitle, description, passivePreview };
     }
@@ -2630,15 +2766,15 @@ export class UIManager {
           OVERCHARGE_MULT,
           nextStar
         ).toFixed(2)}).`,
-        passivePreview: choice.passivePreview ?? '',
+        passivePreview: trStatLabel(choice.passivePreview ?? ''),
       };
     }
 
     return {
-      title: 'Бесконечное мастерство',
-      subtitle: choice.subtitle,
-      description: choice.description,
-      passivePreview: choice.passivePreview ?? '',
+      title: trPassiveSourceName(choice.title),
+      subtitle: 'БЕСКОНЕЧНОЕ МАСТЕРСТВО',
+      description: trStatLabel(choice.description),
+      passivePreview: trStatLabel(choice.passivePreview ?? ''),
     };
   }
 
@@ -2808,7 +2944,7 @@ export class UIManager {
               : `Choose 1 upgrade (${this.game.getActiveSlots().length}/${MAX_ACTIVE_ABILITY_SLOTS} active slots used)`
           }</p>
           <div class="modal-header-pills">
-            <span class="px-pill fusion-progress-pill">${escapeHtml(this.game.getFusionProgress().label)}</span>
+            <span class="px-pill fusion-progress-pill">${escapeHtml(this.formatFusionProgressLabel(this.game.getFusionProgress()))}</span>
             ${queuePill}
             ${rerollBtnHtml}
           </div>
@@ -3009,7 +3145,7 @@ export class UIManager {
         ['· Сладкая серия', formatMult(streakMult), '+1% за 10 недавних убийств (макс. +60%)', 'sub'],
         ['Шанс крита', `${Math.round(critChance * 100)}%`, '>100% — Двойной крит (крит²), >200% — Тройной крит (крит³)'],
         ['Крит. урон', formatMult(critMult), critChance >= 1 ? `Двойной крит ×${tierMult(2).toFixed(2)}` : 'Урон при крите'],
-        ['Урон по боссам', formatMult(cake.bossDamageMult), 'Бонус класса по боссам (Следопыт также по элите)'],
+        ['Урон по боссам', formatMult(cake.bossDamageMult), 'Бонус класса по боссам (Стрелок также по элите)'],
         ['Таяние', `+${meltPerStatus}%/статус`, 'Замедление, заморозка, ожог, оглушение + срез брони усиливают ВЕСЬ урон команды'],
         ['Итоговый множитель', formatMult(totalMult), 'Прирост × Класс × Усиление × средний крит (до Сахара и Вкусов)', 'total']
       );
@@ -3141,11 +3277,13 @@ export class UIManager {
   }
 
   private renderPauseModal(): void {
+    const ru = isRu();
     const isCoop = this.game.isCoopMode();
     const heroId = this.game.getLocalHeroId();
     const level = this.game.getLocalLevel();
     const hpState = this.game.getLocalHp();
     const classDef = CLASSES[heroId];
+    const heroName = trHeroName(heroId, classDef.name);
     const stats = this.game.getComputedStats();
     const passives = this.game.getGlobalPassives();
     const synergies = getSynergiesForClass(heroId);
@@ -3169,28 +3307,36 @@ export class UIManager {
         ? passives
             .map((p) => {
               const tagMap: Record<typeof p.sourceType, { text: string; cls: string }> = {
-                ability_lv5: { text: 'LV 5', cls: 'lv5' },
-                ability_lv10: { text: 'LV 10', cls: 'lv10' },
-                synergy: { text: 'SYN', cls: 'synergy' },
-                artifact: { text: 'ART', cls: 'artifact' },
-                mastery: { text: 'MST', cls: 'mastery' },
+                ability_lv5: { text: ru ? 'УР. 5' : 'LV 5', cls: 'lv5' },
+                ability_lv10: { text: ru ? 'УР. 10' : 'LV 10', cls: 'lv10' },
+                synergy: { text: ru ? 'СЛИЯН.' : 'SYN', cls: 'synergy' },
+                artifact: { text: ru ? 'АРТ.' : 'ART', cls: 'artifact' },
+                mastery: { text: ru ? 'МАСТ.' : 'MST', cls: 'mastery' },
               };
               const tag = tagMap[p.sourceType];
               return `
                 <div class="passive-item">
-                  <span><strong>${escapeHtml(p.sourceName)}:</strong> ${escapeHtml(p.label)}</span>
+                  <span><strong>${escapeHtml(trPassiveSourceName(p.sourceName))}:</strong> ${escapeHtml(trStatLabel(p.label))}</span>
                   <span class="passive-tag ${tag.cls}">${tag.text}</span>
                 </div>
               `;
             })
             .join('')
-        : `<div class="class-best-empty">Reach Ability Lv 5 / Lv 10 or collect Boss Artifacts to accumulate permanent global passives.</div>`;
+        : `<div class="class-best-empty">${
+            ru
+              ? 'Прокачайте способности до 5 / 10 ур. или соберите артефакты боссов, чтобы накопить постоянные пассивки.'
+              : 'Reach Ability Lv 5 / Lv 10 or collect Boss Artifacts to accumulate permanent global passives.'
+          }</div>`;
 
     const synergyRowsHtml = synergies
       .map((syn) => {
         const [reqA, reqB] = syn.requires;
         const abA = ABILITIES[reqA];
         const abB = ABILITIES[reqB];
+        const abAName = trAbilityName(abA.id, abA.name);
+        const abBName = trAbilityName(abB.id, abB.name);
+        const synName = trSynergyName(syn.id, syn.name);
+        const synDesc = trSynergyDesc(syn.id, syn.description);
         const lvA = this.game.getAbilityLevel(reqA);
         const lvB = this.game.getAbilityLevel(reqB);
         const isUnlocked = ownedSynergies.has(syn.id);
@@ -3199,11 +3345,19 @@ export class UIManager {
 
         const rowClass = isUnlocked ? 'unlocked' : isReady ? 'ready' : '';
         const statusText = isUnlocked
-          ? 'EVOLVED ★'
+          ? ru
+            ? 'СОБРАНО ★'
+            : 'EVOLVED ★'
           : isReady
-          ? 'READY ON LV UP!'
+          ? ru
+            ? 'ГОТОВО НА УРОВНЕ!'
+            : 'READY ON LV UP!'
           : inProgress
-          ? 'IN PROGRESS'
+          ? ru
+            ? 'В ПРОЦЕССЕ'
+            : 'IN PROGRESS'
+          : ru
+          ? 'ЗАКРЫТО'
           : 'LOCKED';
         const statusClass = isUnlocked
           ? 'unlocked'
@@ -3220,22 +3374,22 @@ export class UIManager {
           <div class="synergy-ref-row ${rowClass}">
             <div class="synergy-formula">
               <span class="syn-part ${partAClass}">
-                <img class="pixel-art" src="${this.game.sprites.iconUrls[abA.iconId]}" alt="${escapeHtml(abA.name)}" />
-                <span>${escapeHtml(abA.name)} (${lvA}/${MAX_ABILITY_LEVEL})</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[abA.iconId]}" alt="${escapeHtml(abAName)}" />
+                <span>${escapeHtml(abAName)} (${lvA}/${MAX_ABILITY_LEVEL})</span>
               </span>
               <span class="syn-op">+</span>
               <span class="syn-part ${partBClass}">
-                <img class="pixel-art" src="${this.game.sprites.iconUrls[abB.iconId]}" alt="${escapeHtml(abB.name)}" />
-                <span>${escapeHtml(abB.name)} (${lvB}/${MAX_ABILITY_LEVEL})</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[abB.iconId]}" alt="${escapeHtml(abBName)}" />
+                <span>${escapeHtml(abBName)} (${lvB}/${MAX_ABILITY_LEVEL})</span>
               </span>
               <span class="syn-op">=</span>
               <span class="syn-part result">
-                <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(syn.name)}" />
-                <span>${escapeHtml(syn.name)}</span>
+                <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(synName)}" />
+                <span>${escapeHtml(synName)}</span>
               </span>
             </div>
             <div class="syn-meta-row">
-              <span>${escapeHtml(syn.description)}</span>
+              <span>${escapeHtml(synDesc)}</span>
               ${this.renderFlavorChipsHtml(getFusionFlavors(syn.requires))}
               <span class="syn-status-badge ${statusClass}">${statusText}</span>
             </div>
@@ -3250,32 +3404,43 @@ export class UIManager {
 
     this.pauseLayer.classList.toggle('coop-live-pause', isCoop);
 
+    const fp = this.game.getFusionProgress();
+    const fpLabel = ru
+      ? fp.active >= fp.max
+        ? `СЛИЯНИЯ ${fp.active}/${fp.max} МАКС`
+        : fp.nextLevel !== null
+        ? `СЛИЯНИЯ ${fp.active}/${fp.unlocked} (СЛЕД. УР.${fp.nextLevel})`
+        : `СЛИЯНИЯ ${fp.active}/${fp.unlocked}`
+      : fp.label;
+
     this.pauseLayer.innerHTML = `
       <div class="modal-card ${isCoop ? 'coop-live-pause-card' : ''}">
         <div class="pause-header">
           <div class="pause-title-group">
-            <h2 class="modal-banner">${isCoop ? 'BUILD & RECIPES' : 'PAUSED'}</h2>
+            <h2 class="modal-banner">${isCoop ? (ru ? 'СБОРКА И РЕЦЕПТЫ' : 'BUILD & RECIPES') : ru ? 'ПАУЗА' : 'PAUSED'}</h2>
             ${
               isCoop
-                ? `<span class="live-match-badge" title="Co-op matches never pause while viewing recipes">● LIVE MATCH</span>`
+                ? `<span class="live-match-badge" title="${
+                    ru ? 'В коопе матч не ставится на паузу при просмотре рецептов' : 'Co-op matches never pause while viewing recipes'
+                  }">● ${ru ? 'ИГРА ИДЁТ' : 'LIVE MATCH'}</span>`
                 : ''
             }
             <span class="px-pill" style="background:${classDef.accentColor}">
-              ${escapeHtml(classDef.name.toUpperCase())} • LV ${level} • ${formatTime(this.game.getElapsedRunSec())}
+              ${escapeHtml(heroName.toUpperCase())} • ${ru ? 'УР.' : 'LV'} ${level} • ${formatTime(this.game.getElapsedRunSec())}
             </span>
           </div>
           <div class="pause-actions">
-            <button type="button" class="px-btn px-btn-primary" data-pause-resume>${isCoop ? 'CLOSE' : 'RESUME'}</button>
+            <button type="button" class="px-btn px-btn-primary" data-pause-resume>${isCoop ? (ru ? 'ЗАКРЫТЬ' : 'CLOSE') : ru ? 'ПРОДОЛЖИТЬ' : 'RESUME'}</button>
             ${
               isCoop
-                ? `<button type="button" class="px-btn px-btn-coral" data-pause-menu>LEAVE MATCH</button>`
+                ? `<button type="button" class="px-btn px-btn-coral" data-pause-menu>${ru ? 'ПОКИНУТЬ МАТЧ' : 'LEAVE MATCH'}</button>`
                 : `
-                  <button type="button" class="px-btn px-btn-peach" data-pause-restart>RESTART</button>
-                  <button type="button" class="px-btn" data-pause-menu>MAIN MENU</button>
+                  <button type="button" class="px-btn px-btn-peach" data-pause-restart>${ru ? 'ЗАНОВО' : 'RESTART'}</button>
+                  <button type="button" class="px-btn" data-pause-menu>${ru ? 'В МЕНЮ' : 'MAIN MENU'}</button>
                 `
             }
             <button type="button" class="px-btn ${aimMode === 'mouse' ? 'px-btn-blue' : ''}" data-pause-aim>
-              AIM: ${aimMode === 'mouse' ? 'MOUSE' : 'AUTO'}
+              ${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}
             </button>
             <button type="button" class="px-btn ${
               teammateFx === 'full'
@@ -3283,30 +3448,40 @@ export class UIManager {
                 : teammateFx === 'dimmed'
                 ? 'px-btn-lavender'
                 : 'px-btn-coral'
-            }" data-pause-teammate-fx title="Toggle Co-op Teammate Projectile & Ability Opacity (Full / Dimmed / Off)">
-              TEAMMATE EFFECTS: ${this.formatTeammateEffectsLabel(teammateFx)}
+            }" data-pause-teammate-fx title="${
+              ru
+                ? 'Прозрачность эффектов и снарядов союзников (Полные / Приглуш. / Выкл)'
+                : 'Toggle Co-op Teammate Projectile & Ability Opacity (Full / Dimmed / Off)'
+            }">
+              ${ru ? 'ЭФФЕКТЫ СОЮЗНИКОВ' : 'TEAMMATE EFFECTS'}: ${this.formatTeammateEffectsLabel(teammateFx)}
             </button>
-            <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-pause-graphics title="Toggle Canvas Graphics Tier (Low / Medium / High)">
-              GRAPHICS: ${formatGraphicsLabel(graphics)}
+            <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-pause-graphics title="${
+              ru ? 'Качество графики (Низк. / Средн. / Высок.)' : 'Toggle Canvas Graphics Tier (Low / Medium / High)'
+            }">
+              ${t('settings.graphicsShort', 'GRAPHICS')}: ${formatGraphicsLabel(graphics)}
             </button>
             <button type="button" class="px-btn ${muted ? 'px-btn-coral' : 'px-btn-butter'}" data-pause-mute>
-              ${muted ? 'SFX: OFF' : 'SFX: ON'}
+              ${muted ? t('settings.soundOff', 'SFX: OFF') : t('settings.soundOn', 'SFX: ON')}
             </button>
           </div>
         </div>
 
         ${
           isCoop
-            ? `<div class="live-match-warning">Co-op stays LIVE while this menu is open — watch out for bosses & waves! Press ESC / P to close quickly.</div>`
+            ? `<div class="live-match-warning">${
+                ru
+                  ? 'В коопе игра НЕ ставится на паузу — следите за боссами и волнами! Нажмите ESC / P, чтобы быстро закрыть.'
+                  : 'Co-op stays LIVE while this menu is open — watch out for bosses & waves! Press ESC / P to close quickly.'
+              }</div>`
             : ''
         }
 
         <div class="pause-tabs">
           <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'stats' ? 'active' : ''}" data-pause-tab="stats">
-            STATS & PASSIVES
+            ${ru ? 'СТАТЫ И ПАССИВКИ' : 'STATS & PASSIVES'}
           </button>
           <button type="button" class="px-btn pause-tab-btn ${this.pauseTab === 'synergies' ? 'active' : ''}" data-pause-tab="synergies">
-            FUSIONS (${this.game.getFusionProgress().active}/${this.game.getFusionProgress().max})
+            ${ru ? 'СЛИЯНИЯ' : 'FUSIONS'} (${fp.active}/${fp.max})
           </button>
         </div>
 
@@ -3315,7 +3490,7 @@ export class UIManager {
             ${statSheetHtml}
 
             <h3 class="pause-section-title" style="margin-top:4px">
-              <span>Owned Artifacts</span>
+              <span>${ru ? 'Собранные артефакты' : 'Owned Artifacts'}</span>
               <span class="px-pill">${this.game.getOwnedArtifacts().length}/16</span>
             </h3>
             <div class="pause-artifacts-bar">
@@ -3325,20 +3500,26 @@ export class UIManager {
                       .getOwnedArtifacts()
                       .map((artId) => {
                         const art = getArtifactDef(artId);
+                        const artName = trArtifactName(art.id, art.name);
+                        const artDesc = trArtifactDesc(art.id, art.description);
                         return `
-                          <div class="hud-artifact-chip" style="background:${art.color}" title="${escapeHtml(art.name)}: ${escapeHtml(art.description)}">
-                            <img class="pixel-art" src="${this.game.sprites.iconUrls[art.iconId]}" alt="${escapeHtml(art.name)}" />
+                          <div class="hud-artifact-chip" style="background:${art.color}" title="${escapeHtml(artName)}: ${escapeHtml(artDesc)}">
+                            <img class="pixel-art" src="${this.game.sprites.iconUrls[art.iconId]}" alt="${escapeHtml(artName)}" />
                           </div>
                         `;
                       })
                       .join('')
-                  : '<span class="pause-artifacts-empty">Defeat bosses & open chests to collect Artifacts.</span>'
+                  : `<span class="pause-artifacts-empty">${
+                      ru
+                        ? 'Побеждайте боссов и открывайте сундуки, чтобы собирать артефакты.'
+                        : 'Defeat bosses & open chests to collect Artifacts.'
+                    }</span>`
               }
             </div>
 
             <h3 class="pause-section-title" style="margin-top:4px">
-              <span>Global Passives</span>
-              <span class="px-pill">${passives.length} ACTIVE</span>
+              <span>${ru ? 'Глобальные пассивки' : 'Global Passives'}</span>
+              <span class="px-pill">${passives.length} ${ru ? 'АКТИВНО' : 'ACTIVE'}</span>
             </h3>
             <div class="passives-list">
               ${passivesHtml}
@@ -3347,8 +3528,8 @@ export class UIManager {
 
           <div class="pause-section ${synHiddenMobile}" data-pause-panel="synergies">
             <h3 class="pause-section-title">
-              <span>${escapeHtml(classDef.name)} Fusion Recipes (${synergies.length} Paths • Max 3/Run)</span>
-              <span class="px-pill fusion-progress-pill">${escapeHtml(this.game.getFusionProgress().label)}</span>
+              <span>${escapeHtml(heroName)} — ${ru ? `Рецепты слияний (${synergies.length} веток • Макс. 3/забег)` : `Fusion Recipes (${synergies.length} Paths • Max 3/Run)`}</span>
+              <span class="px-pill fusion-progress-pill">${escapeHtml(fpLabel)}</span>
             </h3>
             <div class="synergy-ref-list">
               ${synergyRowsHtml}
@@ -3361,16 +3542,16 @@ export class UIManager {
             ? `
         <div class="debug-bar">
           <h3 class="pause-section-title">
-            <span>Debug Tools</span>
-            <span style="font-size:10px;color:var(--text-muted)">Instant Boss & Progression Testing</span>
+            <span>${ru ? 'Инструменты отладки' : 'Debug Tools'}</span>
+            <span style="font-size:10px;color:var(--text-muted)">${ru ? 'Мгновенный спавн боссов и тест прогрессии' : 'Instant Boss & Progression Testing'}</span>
           </h3>
           <div class="debug-buttons">
-            <button type="button" class="px-btn px-btn-peach" data-debug-boss="king_mochi">Spawn King Mochi</button>
-            <button type="button" class="px-btn px-btn-mint" data-debug-boss="twin_macaron_mint">Spawn Twin Macarons</button>
-            <button type="button" class="px-btn px-btn-lavender" data-debug-boss="lady_wisteria">Spawn Lady Wisteria</button>
-            <button type="button" class="px-btn px-btn-peach" data-debug-boss="countess_tiramisu">Spawn Countess Tiramisu</button>
-            <button type="button" class="px-btn px-btn-blue" data-debug-boss="aegis">Spawn Aegis</button>
-            <button type="button" class="px-btn px-btn-butter" data-debug-levels="5">+5 Levels</button>
+            <button type="button" class="px-btn px-btn-peach" data-debug-boss="king_mochi">${ru ? 'Спавн: Король Моти' : 'Spawn King Mochi'}</button>
+            <button type="button" class="px-btn px-btn-mint" data-debug-boss="twin_macaron_mint">${ru ? 'Спавн: Близнецы Макарон' : 'Spawn Twin Macarons'}</button>
+            <button type="button" class="px-btn px-btn-lavender" data-debug-boss="lady_wisteria">${ru ? 'Спавн: Леди Глициния' : 'Spawn Lady Wisteria'}</button>
+            <button type="button" class="px-btn px-btn-peach" data-debug-boss="countess_tiramisu">${ru ? 'Спавн: Графиня Тирамису' : 'Spawn Countess Tiramisu'}</button>
+            <button type="button" class="px-btn px-btn-blue" data-debug-boss="aegis">${ru ? 'Спавн: Эгида' : 'Spawn Aegis'}</button>
+            <button type="button" class="px-btn px-btn-butter" data-debug-levels="5">${ru ? '+5 уровней' : '+5 Levels'}</button>
           </div>
         </div>
         `
@@ -3385,27 +3566,43 @@ export class UIManager {
             <h3 class="pause-confirm-title">
               ${
                 this.pauseConfirmAction === 'restart'
-                  ? 'RESTART RUN?'
+                  ? ru
+                    ? 'НАЧАТЬ ЗАБЕГ ЗАНОВО?'
+                    : 'RESTART RUN?'
                   : isCoop
-                  ? 'LEAVE CO-OP MATCH?'
+                  ? ru
+                    ? 'ПОКИНУТЬ КООП-МАТЧ?'
+                    : 'LEAVE CO-OP MATCH?'
+                  : ru
+                  ? 'ВЫЙТИ В ГЛАВНОЕ МЕНЮ?'
                   : 'EXIT TO MAIN MENU?'
               }
             </h3>
             <p class="pause-confirm-text">
               ${
                 isCoop
-                  ? 'Disconnect from your squad and return to the Main Menu?'
+                  ? ru
+                    ? 'Отключиться от отряда и вернуться в главное меню?'
+                    : 'Disconnect from your squad and return to the Main Menu?'
+                  : ru
+                  ? 'Завершить текущий забег? Текущий прогресс будет потерян.'
                   : 'Abandon current run? Current progress will be lost.'
               }
             </p>
             <div class="pause-confirm-actions">
-              <button type="button" class="px-btn" data-pause-confirm-cancel>CANCEL</button>
+              <button type="button" class="px-btn" data-pause-confirm-cancel>${ru ? 'ОТМЕНА' : 'CANCEL'}</button>
               <button type="button" class="px-btn px-btn-coral" data-pause-confirm-yes>
                 ${
                   this.pauseConfirmAction === 'restart'
-                    ? 'CONFIRM RESTART'
+                    ? ru
+                      ? 'НАЧАТЬ ЗАНОВО'
+                      : 'CONFIRM RESTART'
                     : isCoop
-                    ? 'LEAVE MATCH'
+                    ? ru
+                      ? 'ПОКИНУТЬ МАТЧ'
+                      : 'LEAVE MATCH'
+                    : ru
+                    ? 'ВЫЙТИ В МЕНЮ'
                     : 'EXIT TO MENU'
                 }
               </button>
@@ -3523,8 +3720,11 @@ export class UIManager {
   // ==========================================================================
 
   private renderGameOverModal(summary: RunStatsSnapshot): void {
+    const ru = isRu();
     const heroId = this.game.player.heroId;
     const classDef = CLASSES[heroId];
+    const heroName = trHeroName(heroId, classDef.name);
+    const heroTitle = trHeroTitle(heroId, classDef.title);
     const heroDataUrl = this.heroIconUrls[heroId];
     const nb = summary.newBests;
 
@@ -3532,19 +3732,21 @@ export class UIManager {
       .map((slot) => {
         if (slot.kind === 'synergy') {
           const syn = SYNERGIES[slot.id as keyof typeof SYNERGIES];
+          const sName = trSynergyName(syn.id, syn.name);
           return `
-            <div class="hud-ability-slot synergy" title="${escapeHtml(syn.name)}">
-              <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(syn.name)}" />
+            <div class="hud-ability-slot synergy" title="${escapeHtml(sName)}">
+              <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(sName)}" />
               <span class="hud-slot-lv syn">★</span>
             </div>
           `;
         }
         const ab = ABILITIES[slot.id as keyof typeof ABILITIES];
+        const abName = trAbilityName(ab.id, ab.name);
         return `
-          <div class="hud-ability-slot" title="${escapeHtml(ab.name)} Lv ${slot.level}">
-            <img class="pixel-art" src="${this.game.sprites.iconUrls[ab.iconId]}" alt="${escapeHtml(ab.name)}" />
+          <div class="hud-ability-slot" title="${escapeHtml(abName)} ${ru ? 'Ур.' : 'Lv'} ${slot.level}">
+            <img class="pixel-art" src="${this.game.sprites.iconUrls[ab.iconId]}" alt="${escapeHtml(abName)}" />
             <span class="hud-slot-lv ${slot.level >= MAX_ABILITY_LEVEL ? 'max' : ''}">
-              ${slot.level >= MAX_ABILITY_LEVEL ? 'MAX' : `L${slot.level}`}
+              ${slot.level >= MAX_ABILITY_LEVEL ? (ru ? 'МАКС' : 'MAX') : `${ru ? 'У' : 'L'}${slot.level}`}
             </span>
           </div>
         `;
@@ -3555,9 +3757,10 @@ export class UIManager {
       .getOwnedArtifacts()
       .map((artId) => {
         const art = getArtifactDef(artId);
+        const artName = trArtifactName(art.id, art.name);
         return `
-          <div class="hud-artifact-chip" style="background:${art.color}" title="${escapeHtml(art.name)}">
-            <img class="pixel-art" src="${this.game.sprites.iconUrls[art.iconId]}" alt="${escapeHtml(art.name)}" />
+          <div class="hud-artifact-chip" style="background:${art.color}" title="${escapeHtml(artName)}">
+            <img class="pixel-art" src="${this.game.sprites.iconUrls[art.iconId]}" alt="${escapeHtml(artName)}" />
           </div>
         `;
       })
@@ -3568,36 +3771,36 @@ export class UIManager {
         <div class="modal-header-center">
           <div class="gameover-hero-row">
             <div class="class-preview-box" style="background:${classDef.accentColor};width:56px;height:56px">
-              <img class="pixel-art" src="${heroDataUrl}" width="42" height="42" alt="${escapeHtml(classDef.name)}" />
+              <img class="pixel-art" src="${heroDataUrl}" width="42" height="42" alt="${escapeHtml(heroName)}" />
             </div>
             <div style="text-align:left">
-              <h2 class="modal-banner">RUN COMPLETE</h2>
-              <p class="modal-sub">${escapeHtml(classDef.name)} — ${escapeHtml(classDef.title)}</p>
+              <h2 class="modal-banner">${ru ? 'ЗАБЕГ ОКОНЧЕН' : 'RUN COMPLETE'}</h2>
+              <p class="modal-sub">${escapeHtml(heroName)} — ${escapeHtml(heroTitle)}</p>
             </div>
           </div>
-          ${nb?.any ? `<span class="new-best-badge">★ NEW PERSONAL RECORD! ★</span>` : ''}
+          ${nb?.any ? `<span class="new-best-badge">${ru ? '★ НОВЫЙ ЛИЧНЫЙ РЕКОРД! ★' : '★ NEW PERSONAL RECORD! ★'}</span>` : ''}
         </div>
 
         <div class="gameover-stats-grid">
           <div class="gameover-stat-tile">
-            <span class="gameover-stat-label">Time Survived</span>
+            <span class="gameover-stat-label">${ru ? 'Время' : 'Time Survived'}</span>
             <span class="gameover-stat-value">${formatTime(summary.elapsedRunSec)}</span>
-            ${nb?.time ? `<span class="new-best-badge">NEW BEST!</span>` : ''}
+            ${nb?.time ? `<span class="new-best-badge">${ru ? 'РЕКОРД!' : 'NEW BEST!'}</span>` : ''}
           </div>
           <div class="gameover-stat-tile">
-            <span class="gameover-stat-label">Level Reached</span>
-            <span class="gameover-stat-value">LV ${summary.level}</span>
-            ${nb?.level ? `<span class="new-best-badge">NEW BEST!</span>` : ''}
+            <span class="gameover-stat-label">${ru ? 'Уровень' : 'Level Reached'}</span>
+            <span class="gameover-stat-value">${ru ? 'УР.' : 'LV'} ${summary.level}</span>
+            ${nb?.level ? `<span class="new-best-badge">${ru ? 'РЕКОРД!' : 'NEW BEST!'}</span>` : ''}
           </div>
           <div class="gameover-stat-tile">
-            <span class="gameover-stat-label">Enemies Defeated</span>
+            <span class="gameover-stat-label">${ru ? 'Врагов повержено' : 'Enemies Defeated'}</span>
             <span class="gameover-stat-value">${summary.kills}</span>
-            ${nb?.kills ? `<span class="new-best-badge">NEW BEST!</span>` : ''}
+            ${nb?.kills ? `<span class="new-best-badge">${ru ? 'РЕКОРД!' : 'NEW BEST!'}</span>` : ''}
           </div>
           <div class="gameover-stat-tile">
-            <span class="gameover-stat-label">Bosses Slain</span>
+            <span class="gameover-stat-label">${ru ? 'Боссов повержено' : 'Bosses Slain'}</span>
             <span class="gameover-stat-value">${summary.bossesDefeated}</span>
-            ${nb?.bosses ? `<span class="new-best-badge">NEW BEST!</span>` : ''}
+            ${nb?.bosses ? `<span class="new-best-badge">${ru ? 'РЕКОРД!' : 'NEW BEST!'}</span>` : ''}
           </div>
         </div>
 
@@ -3607,8 +3810,8 @@ export class UIManager {
         </div>
 
         <div class="gameover-actions">
-          <button type="button" class="px-btn px-btn-primary" data-gameover-retry>PLAY AGAIN</button>
-          <button type="button" class="px-btn px-btn-lavender" data-gameover-menu>MAIN MENU</button>
+          <button type="button" class="px-btn px-btn-primary" data-gameover-retry>${ru ? 'ИГРАТЬ СНОВА' : 'PLAY AGAIN'}</button>
+          <button type="button" class="px-btn px-btn-lavender" data-gameover-menu>${ru ? 'ГЛАВНОЕ МЕНЮ' : 'MAIN MENU'}</button>
         </div>
       </div>
     `;
@@ -3628,22 +3831,24 @@ export class UIManager {
   }
 
   private renderCoopMatchEndModal(summary: CoopMatchEndSummary): void {
+    const ru = isRu();
     const mySlotId = this.game.net.getSlotId();
 
     const rosterHtml = summary.players
       .map((pl) => {
         const cls = CLASSES[pl.heroId];
+        const heroName = trHeroName(pl.heroId, cls.name);
         const isMe = pl.slotId === mySlotId;
         return `
           <div class="coop-summary-player ${isMe ? 'is-me' : ''}">
             <div class="squad-icon-box" style="background:${cls.accentColor}">
-              <img class="pixel-art" src="${this.heroIconUrls[pl.heroId]}" alt="${escapeHtml(cls.name)}" />
+              <img class="pixel-art" src="${this.heroIconUrls[pl.heroId]}" alt="${escapeHtml(heroName)}" />
             </div>
             <div class="coop-summary-player-meta">
               <div class="coop-summary-player-name">
-                ${escapeHtml(pl.name)} ${isMe ? '<span class="px-pill lobby-you-pill">YOU</span>' : ''}
+                ${escapeHtml(pl.name)} ${isMe ? `<span class="px-pill lobby-you-pill">${ru ? 'ВЫ' : 'YOU'}</span>` : ''}
               </div>
-              <div class="coop-summary-player-sub">${escapeHtml(cls.name)} • LV ${pl.level}</div>
+              <div class="coop-summary-player-sub">${escapeHtml(heroName)} • ${ru ? 'УР.' : 'LV'} ${pl.level}</div>
             </div>
           </div>
         `;
@@ -3654,19 +3859,21 @@ export class UIManager {
       .map((slot) => {
         if (slot.kind === 'synergy') {
           const syn = SYNERGIES[slot.id as keyof typeof SYNERGIES];
+          const sName = trSynergyName(syn.id, syn.name);
           return `
-            <div class="hud-ability-slot synergy" title="${escapeHtml(syn.name)}">
-              <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(syn.name)}" />
+            <div class="hud-ability-slot synergy" title="${escapeHtml(sName)}">
+              <img class="pixel-art" src="${this.game.sprites.iconUrls[syn.iconId]}" alt="${escapeHtml(sName)}" />
               <span class="hud-slot-lv syn">★</span>
             </div>
           `;
         }
         const ab = ABILITIES[slot.id as keyof typeof ABILITIES];
+        const abName = trAbilityName(ab.id, ab.name);
         return `
-          <div class="hud-ability-slot" title="${escapeHtml(ab.name)} Lv ${slot.level}">
-            <img class="pixel-art" src="${this.game.sprites.iconUrls[ab.iconId]}" alt="${escapeHtml(ab.name)}" />
+          <div class="hud-ability-slot" title="${escapeHtml(abName)} ${ru ? 'Ур.' : 'Lv'} ${slot.level}">
+            <img class="pixel-art" src="${this.game.sprites.iconUrls[ab.iconId]}" alt="${escapeHtml(abName)}" />
             <span class="hud-slot-lv ${slot.level >= MAX_ABILITY_LEVEL ? 'max' : ''}">
-              ${slot.level >= MAX_ABILITY_LEVEL ? 'MAX' : `L${slot.level}`}
+              ${slot.level >= MAX_ABILITY_LEVEL ? (ru ? 'МАКС' : 'MAX') : `${ru ? 'У' : 'L'}${slot.level}`}
             </span>
           </div>
         `;
@@ -3677,11 +3884,11 @@ export class UIManager {
       <div class="modal-card modal-card-narrow">
         <div class="modal-header-center">
           <span class="px-pill" style="background:${summary.victory ? 'var(--mint)' : 'var(--coral)'}">
-            ONLINE CO-OP MATCH
+            ${ru ? 'ОНЛАЙН КООП МАТЧ' : 'ONLINE CO-OP MATCH'}
           </span>
-          <h2 class="modal-banner">${summary.victory ? 'SQUAD VICTORY!' : 'SQUAD DEFEATED'}</h2>
+          <h2 class="modal-banner">${summary.victory ? (ru ? 'ПОБЕДА ОТРЯДА!' : 'SQUAD VICTORY!') : ru ? 'ОТРЯД ПАЛ' : 'SQUAD DEFEATED'}</h2>
           <p class="modal-sub">
-            ${formatTime(summary.elapsedRunSec)} • ${summary.kills} Kills • ${summary.bossesDefeated} Bosses Slain
+            ${formatTime(summary.elapsedRunSec)} • ${summary.kills} ${ru ? 'убийств' : 'Kills'} • ${summary.bossesDefeated} ${ru ? 'боссов' : 'Bosses Slain'}
           </p>
         </div>
 
@@ -3694,7 +3901,7 @@ export class UIManager {
         </div>
 
         <div class="gameover-actions">
-          <button type="button" class="px-btn px-btn-primary" data-coop-end-menu>MAIN MENU</button>
+          <button type="button" class="px-btn px-btn-primary" data-coop-end-menu>${ru ? 'ГЛАВНОЕ МЕНЮ' : 'MAIN MENU'}</button>
         </div>
       </div>
     `;
