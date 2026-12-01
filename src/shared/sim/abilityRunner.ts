@@ -3577,6 +3577,7 @@ export class AbilityRunner {
           pulseTimer: 0.08,
           fireTimer: 0.25,
           isAegisLantern: true,
+          visualBranch: branch.branch,
           reviveBoostMult: 2.5,
           soloReviveRate: 0.75,
         });
