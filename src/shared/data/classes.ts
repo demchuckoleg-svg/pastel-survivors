@@ -67,7 +67,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       critChance: 0.04,
       critMultiplier: 1.5,
       hpRegen: 0.5,
-      waferAegisIntervalSec: 7.0,
+      waferAegisIntervalSec: 8.0,
     },
     startingAbilityId: 'greatsword_cleave',
   },
