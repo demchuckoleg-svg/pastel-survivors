@@ -2492,8 +2492,8 @@ export class GameSimulation {
         if (p.waferAegisTimer <= 0) {
           p.waferAegisTimer = p.computedStats.waferAegisIntervalSec;
           const shieldAmt = Math.min(
-            Math.round(p.maxHp * 0.35),
-            Math.round(18 + p.level * 1.6)
+            Math.round(p.maxHp * 0.45),
+            Math.round(24 + p.level * 2.2)
           );
           p.shieldHp = Math.max(p.shieldHp, shieldAmt);
           p.shieldTimer = Math.max(p.shieldTimer, p.computedStats.waferAegisIntervalSec + 1.0);

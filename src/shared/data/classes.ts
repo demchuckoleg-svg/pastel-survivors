@@ -58,7 +58,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     roleSummary: 'TANK · Flat DR (-3), 25% Contact Resist, Periodic Wafer Aegis',
     accentColor: PALETTE.peach,
     baseStats: {
-      maxHp: 160,
+      maxHp: 180,
       moveSpeed: 114,
       pickupRadius: 70,
       armor: 0.2,
@@ -67,7 +67,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       critChance: 0.04,
       critMultiplier: 1.5,
       hpRegen: 0.5,
-      waferAegisIntervalSec: 8.0,
+      waferAegisIntervalSec: 7.0,
     },
     startingAbilityId: 'greatsword_cleave',
   },

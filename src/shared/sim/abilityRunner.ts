@@ -3722,7 +3722,8 @@ export class AbilityRunner {
             radius: isBossFork ? Math.max(36, area * 0.4) : Math.max(24, area * 0.28),
             maxRadius: isBossFork ? Math.max(52, area * 0.56) : Math.max(34, area * 0.38),
             color: branch.color,
-            damage: isBossFork ? damage * 1.45 : damage * 0.9,
+            // Swarm fork trimmed (0.9 -> 0.5): its 3 rebounding balls were 45-67% of Mochi's 40m damage.
+            damage: isBossFork ? damage * 1.45 : damage * 0.5,
             knockback: kb * 1.35,
             age: 0,
             maxLife: 2.3,
@@ -3781,7 +3782,8 @@ export class AbilityRunner {
             y: t.y,
             radius: Math.max(66, area * 1.15),
             color: branch.color,
-            damage: isBossFork ? damage * 2.1 : damage * 1.35,
+            // Swarm fork trimmed (1.35 -> 0.9): chain marks carried 55-99% of Mochi's damage when picked.
+            damage: isBossFork ? damage * 2.1 : damage * 0.9,
             knockback: kb,
             age: 0,
             fuseDuration: isBossFork ? 0.95 : 1.15,
