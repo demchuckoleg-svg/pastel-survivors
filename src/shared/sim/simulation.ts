@@ -1747,6 +1747,7 @@ export class GameSimulation {
       amount: dmg,
       isCrit,
       critTier,
+      sourceId: opts.sourceId,
       shattered,
       color: opts.color ?? PALETTE.cream,
       silent: opts.silent,
@@ -1811,6 +1812,7 @@ export class GameSimulation {
         pts.push({ x: t.x, y: t.y });
         this.damageEnemy(t, arcDmg, {
           playerId: attacker.id,
+          sourceId: 'sour_lemon_battery',
           color: PALETTE.butter,
           silent: true,
           isSecondaryProc: true,
@@ -2846,6 +2848,7 @@ export class GameSimulation {
           const tickDmg = Math.max(1, e.burnDps * 0.4);
           this.damageEnemy(e, tickDmg, {
             playerId: e.burnSourcePlayerId,
+            sourceId: 'burn',
             color: e.burnColor,
             silent: true,
           });
@@ -3448,6 +3451,7 @@ export class GameSimulation {
   // ==========================================================================
 
   private createCombatContext(player: PlayerState): CombatContext {
+    const runner = this.abilityRunners.get(player.id);
     return {
       player,
       stats: player.computedStats,
@@ -3457,7 +3461,11 @@ export class GameSimulation {
       viewportWidth: this.arenaWidth,
       viewportHeight: this.arenaHeight,
       damageEnemy: (enemy, rawDamage, opts = {}) =>
-        this.damageEnemy(enemy, rawDamage, { ...opts, playerId: player.id }),
+        this.damageEnemy(enemy, rawDamage, {
+          ...opts,
+          playerId: player.id,
+          sourceId: opts.sourceId ?? runner?.currentSourceId,
+        }),
       tauntNearbyEnemies: (x, y, radius, durationSec, toPoint) =>
         this.tauntNearbyEnemies(player.id, x, y, radius, durationSec, toPoint),
       healPlayer: (amount) => {

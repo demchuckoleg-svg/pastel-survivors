@@ -85,6 +85,8 @@ export type SimEvent =
       isCrit: boolean;
       /** Cake Stack crit tier: 0 normal, 1 crit, 2 Double-Dip, 3 Triple-Dip. */
       critTier?: number;
+      /** Ability / fusion branch / artifact / `burn` that dealt this hit (solo telemetry). */
+      sourceId?: string;
       shattered: boolean;
       color: string;
       silent?: boolean;

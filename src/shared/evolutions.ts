@@ -430,7 +430,8 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
       name: 'Gummy Swarm Volley',
       shortTag: 'SWARM · SEEKERS',
       color: PALETTE.mint,
-      description: '8 rapid-fire homing rounds pierce and retarget across entire waves.',
+      description:
+        '8 rapid-fire homing rounds pierce and hop across whole waves, losing a bit of punch with each hop. Weak against bosses.',
       evolvedSpec: {
         behavior: 'homing',
         summary: 'Streams 8 agile smart rounds that retarget after every pierce.',

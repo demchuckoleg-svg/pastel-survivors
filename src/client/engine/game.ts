@@ -83,6 +83,7 @@ import {
   type NetConnectionState,
 } from '../netClient';
 import { AudioManager } from './audio';
+import { RunTelemetry, downloadCsv, type TelemetrySnapshot, type TelemetryMeta } from './runTelemetry';
 import { CoopVfxSystem } from './coopVfx';
 import { InputManager } from './input';
 import { AbilityRenderer } from './renderer/abilityRenderer';
@@ -351,6 +352,7 @@ export class GameEngine {
   private readonly abilityRenderer = new AbilityRenderer();
   private readonly bossRenderer = new BossRenderer();
   private readonly coopVfx = new CoopVfxSystem();
+  private readonly telemetry = new RunTelemetry();
   private readonly callbacks: GameEngineCallbacks;
 
   private viewportWidth = 0;
@@ -956,6 +958,7 @@ export class GameEngine {
     this.bossAlertTimer = 0;
 
     this.sim.setArenaViewport(this.viewportWidth, this.viewportHeight);
+    this.telemetry.reset({ mode: 'solo', heroId, players: 1, build: '' });
     const events = this.sim.startRun(heroId);
     this.processSimEvents(events);
     this.syncStateCallback();
@@ -1268,6 +1271,7 @@ export class GameEngine {
             ev.playerId !== undefined && ev.playerId !== 0 && ev.playerId === selfSlotId;
           // Suppress floating damage numbers from teammates' hits to keep mobile FPS crisp
           if (isOwnHit) {
+            this.telemetry.recordDamage('coop_unknown', ev.amount, ev.isCrit);
             this.spawnFloatingText(
               ev.x + (Math.random() - 0.5) * 14,
               ev.y - 16,
@@ -1658,6 +1662,9 @@ export class GameEngine {
         }
 
         case 'DamageDealt': {
+          if (ev.playerId === DEFAULT_LOCAL_PLAYER_ID) {
+            this.telemetry.recordDamage(ev.sourceId, ev.amount, ev.isCrit);
+          }
           const critTier = ev.critTier ?? (ev.isCrit ? 1 : 0);
           this.spawnFloatingText(
             ev.x + (Math.random() - 0.5) * 14,
@@ -1720,6 +1727,7 @@ export class GameEngine {
         }
 
         case 'PlayerDamaged': {
+          this.telemetry.recordDamageTaken(ev.amount);
           this.audio.playPlayerHit();
           this.addScreenShake(5.5, 0.18);
           this.spawnFloatingText(ev.x, ev.y - 24, `-${ev.amount}`, PALETTE.coral, true);
@@ -2288,6 +2296,65 @@ export class GameEngine {
     this.updateParticles(dt);
     this.updateFloatingNumbers(dt);
     this.updateCameraToward(this.player.x, this.player.y, dt);
+    if (this.sim.getState() === 'playing') this.tickTelemetry();
+  }
+
+  // --------------------------------------------------------------------------
+  // Run telemetry (CSV balance export)
+  // --------------------------------------------------------------------------
+
+  private buildTelemetrySnapshot(): TelemetrySnapshot {
+    const view = this.getCakeStackView();
+    const hp = this.getLocalHp();
+    const coop = this.sessionMode === 'coop';
+    const world = this.coopWorld;
+    return {
+      elapsedSec: this.getElapsedRunSec(),
+      level: this.getLocalLevel(),
+      kills: this.getKills(),
+      aliveEnemies: coop ? world?.enemies.length ?? 0 : this.sim.enemies.length,
+      hp: hp.hp,
+      maxHp: hp.maxHp,
+      sugar: view.sugar,
+      sweetnessMult: view.sweetnessMult,
+      cakeTierMult: view.cakeTierMult,
+      fusions: view.fusionTiers,
+      goldenSpoons: view.goldenSpoons,
+      streakBonus: view.streakBonus,
+      critChance: view.critChance,
+      critMultiplier: view.critMultiplier,
+      bossesDefeated: this.getBossesDefeated(),
+      bossAlive: coop ? !!world?.boss : this.sim.enemies.some((e) => e.isBoss),
+    };
+  }
+
+  private buildTelemetryMeta(): TelemetryMeta {
+    const coop = this.sessionMode === 'coop';
+    return {
+      mode: coop ? 'coop' : 'solo',
+      heroId: this.getLocalHeroId(),
+      players: coop ? Math.max(1, this.coopWorld?.players.length ?? 1) : 1,
+      build: '',
+    };
+  }
+
+  private tickTelemetry(): void {
+    if (this.sessionMode === 'coop') {
+      const hp = this.getLocalHp();
+      this.telemetry.trackHp(hp.hp, hp.downed);
+    }
+    this.telemetry.tick(this.buildTelemetrySnapshot(), this.buildTelemetryMeta());
+  }
+
+  public hasRunTelemetry(): boolean {
+    return this.telemetry.hasData();
+  }
+
+  /** Downloads the current run's telemetry as CSV (pause menu / run-end screens). */
+  public downloadRunTelemetryCsv(): boolean {
+    if (!this.telemetry.hasData()) return false;
+    downloadCsv(this.telemetry.buildFilename(), this.telemetry.buildCsv(this.buildTelemetrySnapshot()));
+    return true;
   }
 
   private updateCoop(dt: number, nowMs: number): void {
@@ -2322,6 +2389,7 @@ export class GameEngine {
     // Sample 60 FPS interpolated world with gentle local prediction/reconciliation
     const moveSpeed = this.coopProgression.computedStats.moveSpeed;
     this.coopWorld = this.net.sampleInterpolatedWorld(nowMs, dt, move.x, move.y, moveSpeed);
+    if (this.coopWorld && this.coopState === 'playing') this.tickTelemetry();
 
     if (this.coopWorld) {
       const bossEnemy = this.coopWorld.boss

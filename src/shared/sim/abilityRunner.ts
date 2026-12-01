@@ -1,4 +1,4 @@
-import { ABILITIES, getAbilityStatsAtLevel } from '../data/abilities';
+import { ABILITIES, getAbilityStatsAtLevel, meteorAreaMult } from '../data/abilities';
 import {
   ABILITY_FLAVORS,
   bakeCakeStackIntoStats,
@@ -137,6 +137,10 @@ function assertNever(value: never): never {
   throw new Error(`Unhandled ability/synergy id: ${String(value)}`);
 }
 
+/** Gummy Swarm Volley (Smart Jellybeans SWARM): damage multiplier vs bosses & per-retarget decay. */
+const GUMMY_SWARM_BOSS_DAMAGE_MULT = 0.6;
+const GUMMY_SWARM_RETARGET_DECAY = 0.75;
+
 /** Toffee Twister (Caramel Cyclone SWARM) per-tick damage vs. the old single-pass tornado hit. */
 const TOFFEE_TWISTER_TICK_DAMAGE_MULT = 0.06;
 
@@ -160,6 +164,9 @@ export class AbilityRunner {
   private banners: ActiveRallyBanner[] = [];
   private counterStances: ActiveCounterStance[] = [];
   private delayedCasts: DelayedCast[] = [];
+
+  /** Source tag for damage dealt right now (read by the sim's damageEnemy for telemetry). */
+  public currentSourceId: string | undefined = undefined;
 
   private castCounter = 0;
   private knuckleToggle = 0;
@@ -217,6 +224,7 @@ export class AbilityRunner {
   public tryTriggerCounterStance(ctx: CombatContext): boolean {
     for (let i = this.counterStances.length - 1; i >= 0; i--) {
       const c = this.counterStances[i];
+      this.currentSourceId = c.sourceId;
       if (c.consumed) continue;
       c.consumed = true;
       this.counterStances.splice(i, 1);
@@ -233,6 +241,7 @@ export class AbilityRunner {
     let best = 0;
     for (let i = 0; i < this.banners.length; i++) {
       const b = this.banners[i];
+      this.currentSourceId = b.sourceId;
       if (b.drBonus <= best) continue;
       const dx = x - b.x;
       const dy = y - b.y;
@@ -250,6 +259,7 @@ export class AbilityRunner {
   public tryInterceptEnemyProjectile(x: number, y: number, projRadius: number): boolean {
     for (let i = 0; i < this.banners.length; i++) {
       const b = this.banners[i];
+      this.currentSourceId = b.sourceId;
       if (!b.interceptProjectiles) continue;
       const dx = x - b.x;
       const dy = y - b.y;
@@ -335,6 +345,7 @@ export class AbilityRunner {
     ctx: CombatContext,
     fusionSlots?: ActiveAbilitySlot[]
   ): void {
+    this.currentSourceId = undefined;
     // 1. Tick slot cooldowns and execute ready casts (main abilities + dedicated fusion slots)
     const tickSlotList = (list: ActiveAbilitySlot[]): void => {
       for (let i = 0; i < list.length; i++) {
@@ -357,6 +368,7 @@ export class AbilityRunner {
             );
             const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
             slot.cooldownTimer = effectiveCd;
+            this.currentSourceId = def.id;
             this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
               this.executeAbility(def.id, stats, runCtx, aimAngle)
             );
@@ -373,6 +385,7 @@ export class AbilityRunner {
             );
             const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
             slot.cooldownTimer = effectiveCd;
+            this.currentSourceId = branch.id;
             this.castWithMirageBell(ctx, branch.id, true, branch.color, (aimAngle, runCtx) =>
               this.executeSynergy(synId, branch, stats, runCtx, aimAngle)
             );
@@ -415,6 +428,8 @@ export class AbilityRunner {
     this.updateBanners(dt, ctx);
     this.updateCounterStances(dt, ctx);
 
+    this.currentSourceId = undefined;
+
     // 4. Reconcile authoritative projectile replication events (co-op server only)
     if (ctx.onProjectileSpawned && ctx.allocProjectileNetId) {
       this.reconcileReplicatedProjectiles(ctx);
@@ -431,6 +446,7 @@ export class AbilityRunner {
 
     for (let i = 0; i < this.projectiles.length; i++) {
       const proj = this.projectiles[i];
+      this.currentSourceId = proj.sourceId;
       if (proj.netId === undefined) {
         const netId = allocNetId();
         proj.netId = netId;
@@ -859,7 +875,7 @@ export class AbilityRunner {
             spriteId: 'fireball',
             x: tx,
             y: ty,
-            radius: area,
+            radius: stats.area * meteorAreaMult(ctx.stats.areaMult),
             color: PALETTE.peachDark,
             damage,
             knockback: kb,
@@ -868,7 +884,7 @@ export class AbilityRunner {
             impacted: false,
             lingerTime: stats.duration,
             screenShake: 3.4,
-            areaScale: ctx.stats.areaMult,
+            areaScale: meteorAreaMult(ctx.stats.areaMult),
           });
         }
         return;
@@ -2773,6 +2789,7 @@ export class AbilityRunner {
     }
     for (let i = orbitStart; i < this.orbits.length; i++) {
       const orb = this.orbits[i];
+      this.currentSourceId = orb.sourceId;
       orb.sourceId = branch.id;
       orb.color = branch.color;
     }
@@ -3078,7 +3095,7 @@ export class AbilityRunner {
             spriteId: 'fireball',
             x: mx,
             y: my,
-            radius: area,
+            radius: stats.area * meteorAreaMult(ctx.stats.areaMult),
             color: PALETTE.peachDark,
             damage,
             knockback: kb,
@@ -3088,7 +3105,7 @@ export class AbilityRunner {
             lingerTime: stats.duration,
             radialEarthSpikes: true,
             screenShake: 6.2,
-            areaScale: ctx.stats.areaMult,
+            areaScale: meteorAreaMult(ctx.stats.areaMult),
           });
         }
         return;
@@ -3098,7 +3115,10 @@ export class AbilityRunner {
       // RANGER SYNERGIES (5)
       // ----------------------------------------------------------------------
       case 'smart_bullets': {
-        // Rapid curving auto-lock rounds: rapid_homing, retarget_on_pierce, crit_precision
+        // Rapid curving auto-lock rounds: rapid_homing, retarget_on_pierce, crit_precision.
+        // SWARM (Gummy Swarm Volley): light gummy rounds bounce off bosses (×0.6) and lose 25% damage
+        // per retarget. BOSS (Hard Candy Hunters): +25% bonus crit and armor shred on hit.
+        const isSwarmFork = branch.branch !== 'B';
         const spread = Math.min(1.1, (count - 1) * 0.16);
         for (let i = 0; i < count; i++) {
           const angle =
@@ -3125,7 +3145,13 @@ export class AbilityRunner {
             hitIds: new Set(),
             turnRate: 11.5,
             retargetOnPierce: true,
-            bonusCritChance: 0.15,
+            ...(isSwarmFork
+              ? {
+                  bonusCritChance: 0.15,
+                  bossDamageMult: GUMMY_SWARM_BOSS_DAMAGE_MULT,
+                  retargetDamageDecay: GUMMY_SWARM_RETARGET_DECAY,
+                }
+              : { bonusCritChance: 0.25, armorShredDuration: 2.5, armorShredBonus: 0.2 }),
           });
         }
         return;
@@ -4288,6 +4314,7 @@ export class AbilityRunner {
 
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
+      this.currentSourceId = proj.sourceId;
       proj.age += dt;
       const expired = proj.age >= proj.maxLife;
 
@@ -4662,6 +4689,9 @@ export class AbilityRunner {
             proj.vx = Math.cos(na) * proj.speed;
             proj.vy = Math.sin(na) * proj.speed;
             proj.rotation = na;
+            if (proj.retargetDamageDecay) {
+              proj.damage *= proj.retargetDamageDecay;
+            }
           }
         }
 
@@ -4791,6 +4821,7 @@ export class AbilityRunner {
   private updateBeams(dt: number, ctx: CombatContext): void {
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const b = this.beams[i];
+      this.currentSourceId = b.sourceId;
       b.age += dt;
       if (b.age >= b.maxLife) {
         this.beams.splice(i, 1);
@@ -4896,6 +4927,7 @@ export class AbilityRunner {
   private updateNovas(dt: number, ctx: CombatContext): void {
     for (let i = this.novas.length - 1; i >= 0; i--) {
       const n = this.novas[i];
+      this.currentSourceId = n.sourceId;
       n.age += dt;
       if (n.age >= n.maxLife) {
         this.novas.splice(i, 1);
@@ -4950,6 +4982,7 @@ export class AbilityRunner {
 
     for (let i = this.orbits.length - 1; i >= 0; i--) {
       const orb = this.orbits[i];
+      this.currentSourceId = orb.sourceId;
       orb.age += dt;
       if (orb.age >= orb.maxLife) {
         this.orbits.splice(i, 1);
@@ -5087,6 +5120,7 @@ export class AbilityRunner {
     const p = ctx.player;
     for (let i = this.meleeArcs.length - 1; i >= 0; i--) {
       const arc = this.meleeArcs[i];
+      this.currentSourceId = arc.sourceId;
       arc.age += dt;
       if (arc.age >= arc.maxLife) {
         this.meleeArcs.splice(i, 1);
@@ -5168,6 +5202,7 @@ export class AbilityRunner {
   private updateStrikes(dt: number, ctx: CombatContext): void {
     for (let i = this.strikes.length - 1; i >= 0; i--) {
       const s = this.strikes[i];
+      this.currentSourceId = s.sourceId;
       s.elapsed += dt;
 
       if (!s.impacted && s.elapsed >= s.delay) {
@@ -5331,6 +5366,7 @@ export class AbilityRunner {
   private updateTurrets(dt: number, ctx: CombatContext): void {
     for (let i = this.turrets.length - 1; i >= 0; i--) {
       const t = this.turrets[i];
+      this.currentSourceId = t.sourceId;
       t.age += dt;
       if (t.age >= t.maxLife) {
         ctx.spawnParticles(t.x, t.y, t.color, 8, { speedMin: 35, speedMax: 95 });
@@ -5406,6 +5442,7 @@ export class AbilityRunner {
   private updateTrails(dt: number, ctx: CombatContext): void {
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const tr = this.trails[i];
+      this.currentSourceId = 'trail';
       tr.age += dt;
       if (tr.age >= tr.maxLife) {
         this.trails.splice(i, 1);
@@ -5447,6 +5484,7 @@ export class AbilityRunner {
   private updateZones(dt: number, ctx: CombatContext): void {
     for (let i = this.zones.length - 1; i >= 0; i--) {
       const z = this.zones[i];
+      this.currentSourceId = z.sourceId;
       z.age += dt;
       if (z.age >= z.maxLife) {
         this.zones.splice(i, 1);
@@ -5523,6 +5561,7 @@ export class AbilityRunner {
   private updateTotems(dt: number, ctx: CombatContext): void {
     for (let i = this.totems.length - 1; i >= 0; i--) {
       const t = this.totems[i];
+      this.currentSourceId = t.sourceId;
       t.age += dt;
       if (t.age >= t.maxLife) {
         this.totems.splice(i, 1);
@@ -5579,6 +5618,7 @@ export class AbilityRunner {
     const activePrisms: ActivePrismRelay[] = [];
     for (let i = this.prisms.length - 1; i >= 0; i--) {
       const pr = this.prisms[i];
+      this.currentSourceId = pr.sourceId;
       pr.age += dt;
       if (pr.age >= pr.maxLife) {
         this.prisms.splice(i, 1);
@@ -5701,6 +5741,7 @@ export class AbilityRunner {
 
     for (let i = this.marks.length - 1; i >= 0; i--) {
       const m = this.marks[i];
+      this.currentSourceId = m.sourceId;
       if (m.detonated) {
         m.lingerAge += dt;
         if (m.lingerAge >= 0.24) this.marks.splice(i, 1);
@@ -5781,6 +5822,7 @@ export class AbilityRunner {
 
     for (let i = this.tethers.length - 1; i >= 0; i--) {
       const t = this.tethers[i];
+      this.currentSourceId = t.sourceId;
       t.age += dt;
       const e2 = enemyById.get(t.toEnemyId);
       const e1 = t.fromPlayer ? null : t.fromEnemyId !== undefined ? enemyById.get(t.fromEnemyId) : null;
@@ -5873,6 +5915,7 @@ export class AbilityRunner {
   private updateTripwires(dt: number, ctx: CombatContext): void {
     for (let i = this.tripwires.length - 1; i >= 0; i--) {
       const tr = this.tripwires[i];
+      this.currentSourceId = tr.sourceId;
       tr.age += dt;
       for (const [eid, cd] of tr.hitCooldowns) {
         if (cd - dt <= 0) tr.hitCooldowns.delete(eid);
@@ -6041,6 +6084,7 @@ export class AbilityRunner {
 
     for (let i = this.boulders.length - 1; i >= 0; i--) {
       const b = this.boulders[i];
+      this.currentSourceId = b.sourceId;
       b.age += dt;
       b.rotation += dt * 7.5;
       for (const [eid, cd] of b.hitCooldowns) {
@@ -6159,6 +6203,7 @@ export class AbilityRunner {
     const p = ctx.player;
     for (let i = this.banners.length - 1; i >= 0; i--) {
       const b = this.banners[i];
+      this.currentSourceId = b.sourceId;
       b.age += dt;
       b.orbitAngle += dt * 3.8;
       if (b.age >= b.maxLife) {
@@ -6242,6 +6287,7 @@ export class AbilityRunner {
   private updateCounterStances(dt: number, ctx: CombatContext): void {
     for (let i = this.counterStances.length - 1; i >= 0; i--) {
       const c = this.counterStances[i];
+      this.currentSourceId = c.sourceId;
       if (c.consumed) {
         this.counterStances.splice(i, 1);
         continue;

@@ -2993,6 +2993,22 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   },
 };
 
+/**
+ * Meteor craters (Caramel Meteor, Cataclysm) are already wide by design, so the
+ * party "% Area" stat has diminishing returns on them: full value up to ×1.25,
+ * 40% of the excess beyond that, hard-capped at ×1.6. Without this, stacked area
+ * passives produced ~450px screen-filling craters by minute 12.
+ */
+export const METEOR_AREA_SOFTCAP_START = 1.25;
+export const METEOR_AREA_SOFTCAP_MAX = 1.6;
+export function meteorAreaMult(areaMult: number): number {
+  if (areaMult <= METEOR_AREA_SOFTCAP_START) return areaMult;
+  return Math.min(
+    METEOR_AREA_SOFTCAP_MAX,
+    METEOR_AREA_SOFTCAP_START + (areaMult - METEOR_AREA_SOFTCAP_START) * 0.4
+  );
+}
+
 export const ABILITY_LIST: readonly AbilityDef[] = Object.values(ABILITIES);
 
 export function getAbilityDef(id: AbilityId): AbilityDef {

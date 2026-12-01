@@ -3439,6 +3439,7 @@ export class UIManager {
                   <button type="button" class="px-btn" data-pause-menu>${ru ? 'В МЕНЮ' : 'MAIN MENU'}</button>
                 `
             }
+            ${this.renderRunCsvButtonHtml()}
             <button type="button" class="px-btn ${aimMode === 'mouse' ? 'px-btn-blue' : ''}" data-pause-aim>
               ${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}
             </button>
@@ -3623,6 +3624,8 @@ export class UIManager {
       this.game.resume();
     });
 
+    this.bindRunCsvButton(this.pauseLayer);
+
     this.pauseLayer.querySelector('[data-pause-restart]')?.addEventListener('click', () => {
       this.game.audio.unlock();
       this.game.audio.playClick();
@@ -3719,6 +3722,24 @@ export class UIManager {
   // 5. GAME OVER & CO-OP MATCH SUMMARY MODALS
   // ==========================================================================
 
+  /** "Download run CSV" button (balance telemetry, sampled every 10s). Hidden until data exists. */
+  private renderRunCsvButtonHtml(): string {
+    if (!this.game.hasRunTelemetry()) return '';
+    const label = isRu() ? 'СКАЧАТЬ CSV ЗАБЕГА' : 'DOWNLOAD RUN CSV';
+    const title = isRu()
+      ? 'Таблица баланса: каждые 10 с + урон по источникам'
+      : 'Balance log: one row per 10s + damage by source';
+    return `<button type="button" class="px-btn px-btn-butter" data-run-csv title="${title}">${label}</button>`;
+  }
+
+  private bindRunCsvButton(layer: HTMLElement): void {
+    layer.querySelector('[data-run-csv]')?.addEventListener('click', () => {
+      this.game.audio.unlock();
+      this.game.audio.playClick();
+      this.game.downloadRunTelemetryCsv();
+    });
+  }
+
   private renderGameOverModal(summary: RunStatsSnapshot): void {
     const ru = isRu();
     const heroId = this.game.player.heroId;
@@ -3812,9 +3833,12 @@ export class UIManager {
         <div class="gameover-actions">
           <button type="button" class="px-btn px-btn-primary" data-gameover-retry>${ru ? 'ИГРАТЬ СНОВА' : 'PLAY AGAIN'}</button>
           <button type="button" class="px-btn px-btn-lavender" data-gameover-menu>${ru ? 'ГЛАВНОЕ МЕНЮ' : 'MAIN MENU'}</button>
+          ${this.renderRunCsvButtonHtml()}
         </div>
       </div>
     `;
+
+    this.bindRunCsvButton(this.gameOverLayer);
 
     this.gameOverLayer.querySelector('[data-gameover-retry]')?.addEventListener('click', () => {
       this.game.audio.unlock();
@@ -3902,9 +3926,12 @@ export class UIManager {
 
         <div class="gameover-actions">
           <button type="button" class="px-btn px-btn-primary" data-coop-end-menu>${ru ? 'ГЛАВНОЕ МЕНЮ' : 'MAIN MENU'}</button>
+          ${this.renderRunCsvButtonHtml()}
         </div>
       </div>
     `;
+
+    this.bindRunCsvButton(this.gameOverLayer);
 
     this.gameOverLayer.querySelector('[data-coop-end-menu]')?.addEventListener('click', () => {
       this.game.audio.unlock();

@@ -398,13 +398,13 @@ export const ENEMY_HP_GEOMETRIC_RATE = 1.055;
 
 /**
  * Scaled solo enemy HP multiplier curve at elapsed time `t` (in minutes).
- * Roughly linear through the first 30 minutes (×4.7 at 10m, ×11 at 20m, ×19 at 30m) so
+ * Gently quadratic through the first 30 minutes (×5.5 at 10m, ×14 at 20m, ×26.5 at 30m) so
  * additive Sugar / Sweetness / Flavor growth keeps pace, then geometric (×1.055/min) in
  * endless play where multiplicative Cake Tiers (Golden Spoons, Overcharge) take over.
  */
 export function enemyHpMultiplier(t: number): number {
   const minutes = Math.max(0, t);
-  let mult = 1 + 0.25 * minutes + 0.012 * minutes * minutes;
+  let mult = 1 + 0.25 * minutes + 0.02 * minutes * minutes;
   if (minutes > ENEMY_HP_GEOMETRIC_START_MIN) {
     mult *= Math.pow(ENEMY_HP_GEOMETRIC_RATE, minutes - ENEMY_HP_GEOMETRIC_START_MIN);
   }

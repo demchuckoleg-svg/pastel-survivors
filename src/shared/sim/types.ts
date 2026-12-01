@@ -347,6 +347,8 @@ export interface EnemyProjectile {
 
 export interface DamageOptions {
   playerId?: PlayerId;
+  /** Ability / fusion / artifact / `burn` that dealt this hit (run telemetry & balance CSV). */
+  sourceId?: string;
   knockback?: number;
   sourceX?: number;
   sourceY?: number;
@@ -679,6 +681,8 @@ export interface ActiveProjectile {
   spiralOut?: boolean;
   /** Fraction (0..1) of the projectile's own movement applied to non-boss enemies inside `pullRadius`. */
   carryStrength?: number;
+  /** Multiplies this projectile's damage every time `retargetOnPierce` hops to a new target. */
+  retargetDamageDecay?: number;
   /** Damage of the `explosiveFinish` blast (defaults to `damage × 1.15`). */
   finishDamage?: number;
   dashChainCount?: number;

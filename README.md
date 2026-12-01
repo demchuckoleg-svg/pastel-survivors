@@ -32,7 +32,7 @@ hit = (Recipe + Sugar × sugarRatio)      // 1. ability-level damage + flat Suga
 | **Crit tiers** | Crit chance is uncapped up to 300%. Chance above 100% rolls pink Double-Dip / Triple-Dip crits. |
 | **Melt** | Each enemy status (chill/slow, freeze, burn, stun) adds +5%, or +15% with Caramelized Hourglass. Armor shred adds up to +60%. Melt amplifies damage from **all** players. |
 
-Enemy HP grows roughly linearly through 30 minutes. After that it grows geometrically (×1.055/min) to race the compounding Cake Tiers in endless play. Bosses use the same curve, sized by the party's average level against the expected level (clamped to 0.6×–1.4×). The Pause / Build menu shows a stat sheet with every damage layer, amplifier and your total damage multiplier.
+Enemy HP grows quadratically through 30 minutes (×5.5 at 10m, ×14 at 20m, ×26.5 at 30m). After that it grows geometrically (×1.055/min) to race the compounding Cake Tiers in endless play. Bosses use the same curve, sized by the party's average level against the expected level (clamped to 0.6×–1.4×). The Pause / Build menu shows a stat sheet with every damage layer, amplifier and your total damage multiplier.
 
 ## Development
 
@@ -55,6 +55,8 @@ npm run test:ws                                   # binary protocol + WebSocket 
 npm run sim:balance                               # headless balance harness (all heroes, 40 min, god mode)
 npm run sim:balance -- --heroes ranger,knight --minutes 60 --mode mortal --seed 7
 ```
+
+During any run, **Pause → DOWNLOAD RUN CSV** (also on the run-end screen) saves a balance log: one row every 10 seconds (level, kills/min, DPS, damage taken, every Cake Stack layer, enemy HP scale, top damage source) plus a damage-by-source table. The `balance-csv` skill in `.claude/skills/` explains how to read it.
 
 The balance harness runs the real `GameSimulation` with a simple kiting, gem-collecting bot. For each hero it prints level, kills/min, DPS, average and max hit, Cake Stack layers, fusion timings and boss kill times. The bot plays far worse than a human, so compare runs before and after a change rather than reading the absolute numbers.
 
