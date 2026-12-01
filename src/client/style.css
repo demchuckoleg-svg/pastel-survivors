@@ -1270,7 +1270,7 @@ canvas.pixel-art {
 }
 
 .pause-tabs {
-  display: none;
+  display: flex;
   gap: 6px;
 }
 
@@ -1286,8 +1286,13 @@ canvas.pixel-art {
 
 .pause-grid {
   display: grid;
-  grid-template-columns: minmax(260px, 0.95fr) minmax(320px, 1.25fr);
+  grid-template-columns: 1fr;
   gap: 14px;
+}
+
+/* Stats and Fusions sit behind tabs on every screen size; only the active panel shows. */
+.pause-panel-hidden {
+  display: none !important;
 }
 
 .pause-section {
@@ -1736,18 +1741,6 @@ canvas.pixel-art {
 
   .choices-grid {
     grid-template-columns: 1fr;
-  }
-
-  .pause-tabs {
-    display: flex;
-  }
-
-  .pause-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .pause-panel-hidden-mobile {
-    display: none !important;
   }
 
   .choice-key-hint {
