@@ -19,6 +19,7 @@ import type {
 } from '@shared/data/types';
 import {
   WireEnemyFlag,
+  WireHeroFlag,
   WirePlayerFlag,
   type BinaryCombatEvent,
   type MatchSummaryPlayer,
@@ -30,6 +31,7 @@ import {
 } from '@shared/protocol';
 import type { SimEvent } from '@shared/sim/events';
 import { tileHash } from '@shared/sim/math';
+import { HOP_DURATION_SEC, canFlick, getSoftSpotSide } from '@shared/sim/shinobi';
 import {
   buildComputedStats,
   ENDLESS_MASTERY_CARDS,
@@ -2634,6 +2636,7 @@ export class GameEngine {
     this.renderEnemyProjectiles(ctx);
 
     // Layer 6: Health bars, floating damage numbers, and HUD overlays
+    this.renderShinobiSoftSpots(ctx);
     this.renderSoloHealthBars(ctx);
     for (const runner of this.sim.abilityRunners.values()) {
       this.abilityRenderer.renderCompanionBars(runner.getRenderState(), ctx, toScreen);
@@ -3006,8 +3009,20 @@ export class GameEngine {
       const isAttacking = (this.heroAttackTimers.get(p.id) ?? 0) > 0;
       const walkStep = Math.floor(p.walkTime * 8) % 2;
       const heroFrame = isAttacking ? 3 : p.isMoving ? (walkStep === 0 ? 1 : 2) : 0;
-      const bobOffset = p.isMoving && walkStep === 1 ? -1 : 0;
+      const hopping = (p.heroFlags & WireHeroFlag.HOPPING) !== 0;
+      const shadowed = (p.heroFlags & WireHeroFlag.SHADOW) !== 0;
+      const bobOffset = (p.isMoving && walkStep === 1 ? -1 : 0) + (hopping ? -4 : 0);
       const classColor = CLASSES[p.classId].accentColor;
+      if (p.classId === 'shinobi') {
+        this.renderShinobiUnderlay(
+          ctx,
+          screen.x,
+          screen.y,
+          (p.heroFlags & WireHeroFlag.FLICK_READY) !== 0,
+          (p.heroFlags & WireHeroFlag.HIDDEN_BLADE) !== 0,
+          this.coopVisualTimeSec
+        );
+      }
 
       // Pixel-art ground shadow
       drawPixelShadow(ctx, 'medium', screen.x, screen.y + HERO_SHADOW_Y, 2.2 * HERO_SIZE, 0.85);
@@ -3027,6 +3042,8 @@ export class GameEngine {
       ctx.save();
       if (isDisconnected) {
         ctx.globalAlpha = 0.55;
+      } else if (shadowed) {
+        ctx.globalAlpha = 0.18;
       } else if (isInvuln) {
         ctx.globalAlpha = 0.58 + 0.36 * Math.sin(this.coopVisualTimeSec * 22);
       }
@@ -3044,6 +3061,9 @@ export class GameEngine {
       // Clear translucent pastel pixel shield ring while invulnerable
       if (isInvuln && !isDisconnected) {
         this.renderPlayerInvulnShield(ctx, screen.x, screen.y, this.coopVisualTimeSec);
+      }
+      if (p.classId === 'shinobi' && p.isLocal) {
+        this.renderShinobiComboLabel(ctx, screen.x, screen.y, p.combo);
       }
     }
   }
@@ -3836,9 +3856,19 @@ export class GameEngine {
     const isAttacking = (this.heroAttackTimers.get(p.id) ?? 0) > 0;
     const walkStep = Math.floor(p.walkTime * 8) % 2;
     const heroFrame = isAttacking ? 3 : p.isMoving ? (walkStep === 0 ? 1 : 2) : 0;
-    const bobOffset = p.isMoving && walkStep === 1 ? -1 : 0;
+    const sh = p.shinobi;
+    // Mochi Hop: a short arc while airborne
+    const hopLift =
+      sh && sh.hopTimer > 0
+        ? -Math.round(Math.sin((1 - sh.hopTimer / (sh.isFlickHop ? 0.16 : HOP_DURATION_SEC)) * Math.PI) * (sh.isFlickHop ? 4 : 6))
+        : 0;
+    const bobOffset = (p.isMoving && walkStep === 1 ? -1 : 0) + hopLift;
     const nowSec = this.sim.getElapsedRunSec();
     const allowFlash = this.graphicsQuality !== 'low';
+
+    if (sh) {
+      this.renderShinobiUnderlay(ctx, screen.x, screen.y, canFlick(sh), sh.hiddenBladeTimer > 0, nowSec);
+    }
 
     if (p.retributionBuffTimer > 0) {
       drawTintedPixelRing(ctx, this.sprites.vfx.novaRing, screen.x, screen.y, 26, PALETTE.coral, 0.42);
@@ -3848,7 +3878,11 @@ export class GameEngine {
     drawPixelShadow(ctx, 'medium', screen.x, screen.y + HERO_SHADOW_Y, 2.2 * HERO_SIZE, 0.85);
 
     ctx.save();
-    if (p.invulnTimer > 0) {
+    if (sh && sh.shadowTimer > 0) {
+      ctx.globalAlpha = 0.18;
+    } else if (sh && sh.iframeTimer > 0) {
+      ctx.globalAlpha = 0.45;
+    } else if (p.invulnTimer > 0) {
       const flickerFreq = p.invulnTimer < 0.6 ? 34 : 20;
       ctx.globalAlpha = 0.6 + 0.35 * Math.sin(nowSec * flickerFreq);
     }
@@ -3865,6 +3899,102 @@ export class GameEngine {
 
     if (p.invulnTimer > 0) {
       this.renderPlayerInvulnShield(ctx, screen.x, screen.y, nowSec, p.invulnTimer);
+    }
+    if (sh) {
+      this.renderShinobiComboLabel(ctx, screen.x, screen.y, sh.combo);
+    }
+  }
+
+  /** Shinobi: dashed periwinkle ring when Flick Hop is ready, butter glow during Hidden Blade. */
+  private renderShinobiUnderlay(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    sy: number,
+    flickReady: boolean,
+    hiddenBlade: boolean,
+    timeSec: number
+  ): void {
+    const vfx = this.sprites.vfx;
+    if (flickReady) {
+      drawTintedPixelRing(ctx, vfx.zoneRingDashed, sx, sy + HERO_RING_Y, Math.round(13 * HERO_SIZE), PALETTE.periwinkle, 0.7, timeSec * 2);
+    }
+    if (hiddenBlade) {
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 16);
+      drawTintedPixelRing(ctx, vfx.novaRing, sx, sy, 22 * HERO_SIZE + pulse * 2, PALETTE.butter, 0.55 + pulse * 0.3);
+    }
+  }
+
+  /** Shinobi Hop Combo counter floating above the hero (tiers at 10 / 25 / 50). */
+  private renderShinobiComboLabel(ctx: CanvasRenderingContext2D, sx: number, sy: number, combo: number): void {
+    if (combo < 3) return;
+    const c = Math.round(combo);
+    const color = c >= 50 ? PALETTE.butter : c >= 25 ? PALETTE.coral : c >= 10 ? PALETTE.periwinkle : PALETTE.cream;
+    ctx.save();
+    ctx.font = `bold ${c >= 50 ? 13 : 11}px ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = `${c} ${isRu() ? 'КОМБО' : 'COMBO'}`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = PALETTE.outline;
+    const y = Math.round(sy - 30 * HERO_SIZE);
+    ctx.strokeText(label, Math.round(sx), y);
+    ctx.fillStyle = color;
+    ctx.fillText(label, Math.round(sx), y);
+    ctx.restore();
+  }
+
+  /**
+   * Shinobi Soft Spots (solo, local Shinobi only): four pips around elites/bosses (hidden once
+   * broken, glowing ring while Exposed) and a small pip on the back of nearby moving mobs.
+   */
+  private renderShinobiSoftSpots(ctx: CanvasRenderingContext2D): void {
+    let ninja: PlayerState | undefined;
+    for (const p of this.sim.players.values()) {
+      if (p.shinobi && p.alive) {
+        ninja = p;
+        break;
+      }
+    }
+    if (!ninja) return;
+    const timeSec = this.sim.getElapsedRunSec();
+    const vfx = this.sprites.vfx;
+    for (const e of this.sim.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - ninja.x;
+      const dy = e.y - ninja.y;
+      if (e.isBoss || e.isElite) {
+        if (dx * dx + dy * dy > 700 * 700) continue;
+        const sc = this.worldToScreen(e.x, e.y);
+        if ((e.exposedTimer ?? 0) > 0) {
+          const pulse = 0.5 + 0.5 * Math.sin(timeSec * 12);
+          drawTintedPixelRing(ctx, vfx.novaRing, sc.x, sc.y, e.radius + 10 + pulse * 3, PALETTE.coral, 0.6);
+          continue;
+        }
+        const mask = e.softSpotMask ?? 0;
+        const mySide = getSoftSpotSide(e, ninja.x, ninja.y);
+        for (let side = 0; side < 4; side++) {
+          if (mask & (1 << side)) continue;
+          const a = (side * Math.PI) / 2;
+          const r = e.radius + 9;
+          const px = Math.round(sc.x + Math.cos(a) * r);
+          const py = Math.round(sc.y + Math.sin(a) * r);
+          const lit = side === mySide;
+          ctx.fillStyle = PALETTE.outline;
+          ctx.fillRect(px - 4, py - 4, 8, 8);
+          ctx.fillStyle = lit ? PALETTE.butter : PALETTE.rose;
+          ctx.fillRect(px - 3, py - 3, 6, 6);
+          ctx.fillStyle = PALETTE.white;
+          ctx.fillRect(px - 2, py - 2, 2, 2);
+        }
+      } else if (dx * dx + dy * dy < 240 * 240) {
+        const sp = Math.hypot(e.vx, e.vy);
+        if (sp < 4) continue;
+        const sc = this.worldToScreen(e.x - (e.vx / sp) * (e.radius + 3), e.y - (e.vy / sp) * (e.radius + 3));
+        ctx.fillStyle = PALETTE.outline;
+        ctx.fillRect(Math.round(sc.x) - 2, Math.round(sc.y) - 2, 4, 4);
+        ctx.fillStyle = PALETTE.rose;
+        ctx.fillRect(Math.round(sc.x) - 1, Math.round(sc.y) - 1, 2, 2);
+      }
     }
   }
 

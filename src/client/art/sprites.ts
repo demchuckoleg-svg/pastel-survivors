@@ -1,3 +1,4 @@
+import { PROJ_KUNAI, PROJ_SHURIKEN, SHINOBI_ICONS } from './shinobiSprites';
 import type {
   AbilityIconId,
   ArtifactIconId,
@@ -943,6 +944,7 @@ const DECOR_TUFT = [
 // ============================================================================
 
 const ICON_MATRICES: Record<IconId, string[]> = {
+  ...SHINOBI_ICONS,
   // --- MAGE ABILITIES (10) ---
   fireball: [
     '................',
@@ -4036,6 +4038,8 @@ export function initSprites(): SpriteAtlas {
     honeycomb: bakeMatrix(PROJ_HONEYCOMB),
     lychee_wave: bakeMatrix(PROJ_LYCHEE_WAVE),
     sesame: bakeMatrix(PROJ_SESAME),
+    kunai: bakeMatrix(PROJ_KUNAI),
+    shuriken: bakeMatrix(PROJ_SHURIKEN),
     enemy_orb: bakeMatrix(PROJ_ENEMY_ORB),
   };
 

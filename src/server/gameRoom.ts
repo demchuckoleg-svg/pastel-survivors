@@ -11,6 +11,7 @@ import {
   SERVER_FIXED_DT,
   SERVER_TICK_RATE,
   WireEnemyFlag,
+  WireHeroFlag,
   WirePlayerFlag,
   type BinaryCombatEvent,
   type LobbyPlayerInfo,
@@ -29,6 +30,7 @@ import { MAX_FUSION_SLOTS } from '../shared/data/classes';
 import type { HeroId } from '../shared/data/types';
 import type { SimEvent } from '../shared/sim/events';
 import { getUnlockedFusionSlots } from '../shared/sim/progression';
+import { canFlick } from '../shared/sim/shinobi';
 import { GameSimulation, type PlayerInitConfig } from '../shared/sim/simulation';
 import {
   EnemyStateFlag,
@@ -805,6 +807,13 @@ export class GameRoom {
         revivePct: Math.round(p.revivePct * 100),
         sugar: Math.round(p.computedStats.sugar),
         streakPct: Math.round(getSweetStreakBonus(p.sweetStreakKills) * 100),
+        combo: p.shinobi ? Math.round(p.shinobi.combo) : 0,
+        heroFlags: p.shinobi
+          ? (canFlick(p.shinobi) ? WireHeroFlag.FLICK_READY : 0) |
+            (p.shinobi.hiddenBladeTimer > 0 ? WireHeroFlag.HIDDEN_BLADE : 0) |
+            (p.shinobi.shadowTimer > 0 ? WireHeroFlag.SHADOW : 0) |
+            (p.shinobi.hopTimer > 0 ? WireHeroFlag.HOPPING : 0)
+          : 0,
       });
     }
 

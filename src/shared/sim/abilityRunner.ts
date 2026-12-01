@@ -19,6 +19,7 @@ import type {
   SynergyId,
 } from '../data/types';
 import { getBrawlerPunchMetrics, normalizeAngle, pointToSegmentDistSq } from './math';
+import type { ShinobiState } from './shinobi';
 import type { SpatialHash } from './spatialHash';
 import type {
   AbilityRenderState,
@@ -59,6 +60,9 @@ export interface CombatContext {
     facingLeft: boolean;
     hp: number;
     maxHp: number;
+    radius: number;
+    /** Shinobi-only hop / combo state. */
+    shinobi?: ShinobiState;
   };
   stats: ComputedPlayerStats;
   aimMode: AimMode;
@@ -134,6 +138,36 @@ const STANDARD_RANGED_MAX_RANGE = 900;
 const FALLOFF_START_DIST = 450;
 const MAX_RANGE_FALLOFF_PENALTY = 0.2; // up to -20% damage at viewport edge
 
+type ShinobiEventKind = 'pivot' | 'flick' | 'loop' | 'stop';
+type ShinobiTrigger =
+  | { kind: ShinobiEventKind }
+  | { kind: 'distance'; px: number }
+  | { kind: 'brush'; px: number }
+  | { kind: 'manual' };
+
+/** Move-triggered Shinobi abilities / fusion branches (anything absent auto-casts on cooldown). */
+const SHINOBI_TRIGGERS: Readonly<Record<string, ShinobiTrigger>> = {
+  crescent_slash: { kind: 'pivot' },
+  smoke_bomb: { kind: 'flick' },
+  shadow_clone: { kind: 'flick' },
+  shadow_strike: { kind: 'flick' },
+  caltrop_sprinkles: { kind: 'distance', px: 150 },
+  paper_bomb: { kind: 'stop' },
+  petal_storm: { kind: 'loop' },
+  death_mark: { kind: 'brush', px: 70 },
+  ink_snare: { kind: 'brush', px: 70 },
+  crescent_chain_dance_b: { kind: 'pivot' },
+  vanishing_act_a: { kind: 'flick' },
+  dango_shadow_army_a: { kind: 'flick' },
+  dango_shadow_army_b: { kind: 'flick' },
+  death_blossom_a: { kind: 'manual' },
+  death_blossom_b: { kind: 'manual' },
+  fortune_minefield_a: { kind: 'distance', px: 100 },
+  fortune_minefield_b: { kind: 'stop' },
+  sakura_snare_storm_a: { kind: 'loop' },
+  sakura_snare_storm_b: { kind: 'brush', px: 70 },
+};
+
 function assertNever(value: never): never {
   throw new Error(`Unhandled ability/synergy id: ${String(value)}`);
 }
@@ -199,6 +233,8 @@ export class AbilityRunner {
     this.knuckleToggle = 0;
     this.replicatedProjectiles.clear();
     this.seenNetIdsBuf.clear();
+    this.resetShinobi();
+    this.shRibbonLast.clear();
   }
 
   /**
@@ -347,6 +383,12 @@ export class AbilityRunner {
     fusionSlots?: ActiveAbilitySlot[]
   ): void {
     this.currentSourceId = undefined;
+    const isShinobi = ctx.player.shinobi !== undefined;
+    if (isShinobi) {
+      this.shSlots = slots;
+      this.shFusionSlots = fusionSlots ?? [];
+      this.trackShinobiMovement(dt, ctx);
+    }
     // 1. Tick slot cooldowns and execute ready casts (main abilities + dedicated fusion slots)
     const tickSlotList = (list: ActiveAbilitySlot[]): void => {
       for (let i = 0; i < list.length; i++) {
@@ -356,6 +398,13 @@ export class AbilityRunner {
           if (def.behavior === 'passive') continue;
         }
         slot.cooldownTimer -= dt;
+        if (isShinobi && slot.cooldownTimer <= 0) {
+          const trig = SHINOBI_TRIGGERS[slot.kind === 'ability' ? slot.id : (slot.branchId ?? slot.id)];
+          if (trig && !this.shinobiTriggerReady(slot, trig, ctx)) {
+            slot.cooldownTimer = 0;
+            continue;
+          }
+        }
         if (slot.cooldownTimer <= 0) {
           if (slot.kind === 'ability') {
             const def = ABILITIES[slot.id as AbilityId];
@@ -438,6 +487,1141 @@ export class AbilityRunner {
     // 4. Reconcile authoritative projectile replication events (co-op server only)
     if (ctx.onProjectileSpawned && ctx.allocProjectileNetId) {
       this.reconcileReplicatedProjectiles(ctx);
+    }
+  }
+
+  // ==========================================================================
+  // SHINOBI: movement trackers, move-triggered abilities & Shadow Waltz
+  // ==========================================================================
+
+  private shTime = 0;
+  private shPrevX = Number.NaN;
+  private shPrevY = Number.NaN;
+  private shSmoothSpeed = 0;
+  private shSprintTime = 0;
+  private shPeakSprint = 0;
+  private shTurnRate = 0;
+  private shPrevHopAngle: number | null = null;
+  private shWinding = 0;
+  private shLoopStart = 0;
+  private readonly shLoopPts: Array<{ x: number; y: number }> = [];
+  private readonly shSeq: Record<ShinobiEventKind, number> = { pivot: 0, flick: 0, loop: 0, stop: 0 };
+  private readonly shEvtTime: Record<ShinobiEventKind, number> = {
+    pivot: -99,
+    flick: -99,
+    loop: -99,
+    stop: -99,
+  };
+  private readonly shSeen = new Map<string, number>();
+  private readonly shDistAcc = new Map<string, number>();
+  private shPivotAngle = 0;
+  private readonly shFlick = { fromX: 0, fromY: 0, toX: 0, toY: 0, angle: 0 };
+  private readonly shLoop = { cx: 0, cy: 0, r: 0 };
+  private shStopPower = 1;
+  private shLastHopX = 0;
+  private shLastHopY = 0;
+
+  private resetShinobi(): void {
+    this.shTime = 0;
+    this.shPrevX = Number.NaN;
+    this.shPrevY = Number.NaN;
+    this.shSmoothSpeed = 0;
+    this.shSprintTime = 0;
+    this.shPeakSprint = 0;
+    this.shTurnRate = 0;
+    this.shPrevHopAngle = null;
+    this.shWinding = 0;
+    this.shLoopStart = 0;
+    this.shLoopPts.length = 0;
+    for (const k of Object.keys(this.shSeq) as ShinobiEventKind[]) {
+      this.shSeq[k] = 0;
+      this.shEvtTime[k] = -99;
+    }
+    this.shSeen.clear();
+    this.shDistAcc.clear();
+  }
+
+  private pushShinobiEvent(kind: ShinobiEventKind): void {
+    this.shSeq[kind]++;
+    this.shEvtTime[kind] = this.shTime;
+  }
+
+  /** Per-tick movement sampling: smoothed speed, travel distance, sprint → stop detection. */
+  private trackShinobiMovement(dt: number, ctx: CombatContext): void {
+    const p = ctx.player;
+    this.shTime += dt;
+    if (Number.isNaN(this.shPrevX)) {
+      this.shPrevX = p.x;
+      this.shPrevY = p.y;
+      this.shLastHopX = p.x;
+      this.shLastHopY = p.y;
+    }
+    const dist = Math.hypot(p.x - this.shPrevX, p.y - this.shPrevY);
+    this.shPrevX = p.x;
+    this.shPrevY = p.y;
+    if (dist > 400) return; // teleport / respawn
+    const inst = dt > 0 ? dist / dt : 0;
+    this.shSmoothSpeed += (inst - this.shSmoothSpeed) * Math.min(1, dt / 0.3);
+    for (const [k, v] of this.shDistAcc) this.shDistAcc.set(k, v + dist);
+
+    const base = Math.max(1, ctx.stats.moveSpeed);
+    if (this.shSmoothSpeed > base * 0.6) {
+      this.shSprintTime += dt;
+      this.shPeakSprint = Math.max(this.shPeakSprint, this.shSmoothSpeed);
+    } else if (this.shSmoothSpeed < base * 0.2) {
+      if (this.shSprintTime >= 0.5) {
+        this.shStopPower = Math.min(1.6, Math.max(0.8, this.shPeakSprint / base)) *
+          Math.min(1.25, 0.85 + this.shSprintTime * 0.15);
+        this.pushShinobiEvent('stop');
+      }
+      this.shSprintTime = 0;
+      this.shPeakSprint = 0;
+    }
+    this.shTurnRate *= Math.exp(-dt / 0.6);
+    if (this.shTime - this.shLoopStart > 6) {
+      this.shWinding = 0;
+      this.shLoopStart = this.shTime;
+      this.shLoopPts.length = 0;
+    }
+  }
+
+  /** 0..1 how hard the Shinobi is currently curving (Licorice Kusarigama). */
+  private getShinobiCurvature(): number {
+    return Math.min(1, this.shTurnRate / 2.2);
+  }
+
+  /** Damage multiplier from run speed: ~0.75 standing, ~1.1 at base speed, up to 1.6. */
+  private getShinobiSpeedMult(_ctx: CombatContext): number {
+    const ref = 200;
+    return Math.min(1.6, Math.max(0.75, 0.6 + 0.5 * (this.shSmoothSpeed / ref)));
+  }
+
+  private getShinobiHeading(ctx: CombatContext, fallback: number): number {
+    const sh = ctx.player.shinobi;
+    if (sh && this.shSmoothSpeed > 30) return sh.lastHopAngle;
+    return fallback;
+  }
+
+  public onShinobiFlick(ctx: CombatContext, fromX: number, fromY: number): void {
+    ctx.spawnParticles(fromX, fromY, PALETTE.periwinkle, 8, { speedMin: 40, speedMax: 120 });
+    this.trails.push({
+      kind: 'afterimage',
+      x: fromX,
+      y: fromY,
+      x2: fromX,
+      y2: fromY,
+      radius: 0,
+      color: PALETTE.periwinkle,
+      damage: 0,
+      knockback: 0,
+      age: 0,
+      maxLife: 0.35,
+      hitCooldowns: new Map(),
+      heroId: ctx.player.heroId,
+      facingLeft: ctx.player.facingLeft,
+    });
+  }
+
+  public onShinobiHopLanded(ctx: CombatContext, isFlick: boolean): void {
+    const sh = ctx.player.shinobi;
+    if (!sh) return;
+    const p = ctx.player;
+    const angle = sh.lastHopAngle;
+    if (this.shPrevHopAngle !== null) {
+      const d = normalizeAngle(angle - this.shPrevHopAngle);
+      if (Math.abs(d) >= Math.PI / 2) {
+        this.shPivotAngle = angle;
+        this.pushShinobiEvent('pivot');
+      }
+      this.shTurnRate += Math.abs(d);
+      // Loop detection: signed winding of the hop path; sign flips restart the loop
+      if (Math.abs(d) < Math.PI * 0.75) {
+        if (this.shWinding !== 0 && Math.sign(d) !== Math.sign(this.shWinding) && Math.abs(d) > 0.2) {
+          this.shWinding = 0;
+          this.shLoopStart = this.shTime;
+          this.shLoopPts.length = 0;
+        }
+        this.shWinding += d;
+        this.shLoopPts.push({ x: p.x, y: p.y });
+        if (Math.abs(this.shWinding) >= (300 * Math.PI) / 180 && this.shLoopPts.length >= 4) {
+          let cx = 0;
+          let cy = 0;
+          for (const pt of this.shLoopPts) {
+            cx += pt.x;
+            cy += pt.y;
+          }
+          cx /= this.shLoopPts.length;
+          cy /= this.shLoopPts.length;
+          let r = 0;
+          for (const pt of this.shLoopPts) r += Math.hypot(pt.x - cx, pt.y - cy);
+          r /= this.shLoopPts.length;
+          this.shLoop.cx = cx;
+          this.shLoop.cy = cy;
+          this.shLoop.r = Math.max(60, Math.min(260, r));
+          this.pushShinobiEvent('loop');
+          this.shWinding = 0;
+          this.shLoopStart = this.shTime;
+          this.shLoopPts.length = 0;
+        }
+      }
+    }
+    this.shPrevHopAngle = angle;
+
+    if (isFlick) {
+      this.shFlick.fromX = sh.flickFromX;
+      this.shFlick.fromY = sh.flickFromY;
+      this.shFlick.toX = p.x;
+      this.shFlick.toY = p.y;
+      this.shFlick.angle = angle;
+      this.pushShinobiEvent('flick');
+    }
+
+    // 50+ Hop Combo: every hop leaves a slashing afterimage along its path
+    if (sh.combo >= 50) {
+      const dmg = (10 + ctx.stats.sugar * 0.6) * ctx.stats.damageMult;
+      this.currentSourceId = 'shinobi_afterimage';
+      this.trails.push({
+        kind: 'damage_lane',
+        sourceId: 'shinobi_afterimage',
+        x: this.shLastHopX,
+        y: this.shLastHopY,
+        x2: p.x,
+        y2: p.y,
+        radius: 16,
+        color: PALETTE.periwinkle,
+        damage: dmg,
+        knockback: 0,
+        age: 0,
+        maxLife: 0.45,
+        hitCooldowns: new Map(),
+      });
+      this.trails.push({
+        kind: 'afterimage',
+        x: this.shLastHopX,
+        y: this.shLastHopY,
+        x2: this.shLastHopX,
+        y2: this.shLastHopY,
+        radius: 0,
+        color: PALETTE.periwinkle,
+        damage: 0,
+        knockback: 0,
+        age: 0,
+        maxLife: 0.3,
+        hitCooldowns: new Map(),
+        heroId: p.heroId,
+        facingLeft: p.facingLeft,
+      });
+    }
+    this.shLastHopX = p.x;
+    this.shLastHopY = p.y;
+  }
+
+  /** Bakes a slot's current per-cast stats (same path as the cooldown tick). */
+  private bakeSlotStats(ctx: CombatContext, slot: ActiveAbilitySlot): AbilityStats {
+    if (slot.kind === 'ability') {
+      const def = ABILITIES[slot.id as AbilityId];
+      return applyAbilityTempo(
+        bakeCakeStackIntoStats(
+          getAbilityStatsAtLevel(def, slot.level),
+          ctx.stats.sugar,
+          getSugarRatio(def),
+          getFlavorMult(ctx.stats.flavorPools, [ABILITY_FLAVORS[def.id]]),
+          slot.overcharge ?? 0
+        )
+      );
+    }
+    const synId = slot.id as SynergyId;
+    const branch = getEvolutionBranchDef(slot.branchId ?? synId);
+    const [partA, partB] = SYNERGIES[synId].requires;
+    return applyAbilityTempo(
+      bakeCakeStackIntoStats(
+        branch.evolvedSpec.stats,
+        ctx.stats.sugar,
+        getFusionSugarRatio(ABILITIES[partA], ABILITIES[partB], branch.id),
+        getFlavorMult(ctx.stats.flavorPools, getFusionFlavors([partA, partB])),
+        slot.overcharge ?? 0
+      )
+    );
+  }
+
+  private shSlots: ActiveAbilitySlot[] = [];
+  private shFusionSlots: ActiveAbilitySlot[] = [];
+
+  /** Perfect Dodge: Swiss Roll Swap swaps in a free log burst. */
+  public onShinobiPerfectDodge(ctx: CombatContext): void {
+    const slot = this.shSlots.find((s) => s.kind === 'ability' && s.id === 'kawarimi_log');
+    if (!slot) return;
+    const stats = this.bakeSlotStats(ctx, slot);
+    this.currentSourceId = 'kawarimi_log';
+    this.fireCounterShockwave(
+      {
+        sourceId: 'kawarimi_log',
+        variant: 'riposte',
+        color: PALETTE.peachDark,
+        radius: stats.area * ctx.stats.areaMult,
+        // Free log is a smaller burst than the real stance
+        damage: stats.damage * ctx.stats.damageMult * 0.4,
+        knockback: stats.knockback ?? 0,
+        age: 0,
+        maxLife: 0,
+        consumed: true,
+        stunDuration: 0.6,
+        healOnTrigger: 0,
+      },
+      ctx,
+      false
+    );
+    this.currentSourceId = undefined;
+  }
+
+  /**
+   * Sakura Mochi Blossom: Hundred Sprinkle Waltz (A, 50 combo) / Yuzu Requiem (B, Expose).
+   * Returns the untargetable duration (0 when not cast).
+   */
+  public tryShinobiShadowWaltz(ctx: CombatContext, exposedEnemy?: EnemyEntity): number {
+    const slot = this.shFusionSlots.find((s) => s.id === 'death_blossom');
+    if (!slot || slot.cooldownTimer > 0) return 0;
+    const isB = slot.branchId === 'death_blossom_b';
+    if (isB && !exposedEnemy) return 0;
+    if (!isB && (ctx.player.shinobi?.combo ?? 0) < 50) return 0;
+    const branch = getEvolutionBranchDef(slot.branchId ?? 'death_blossom');
+    const stats = this.bakeSlotStats(ctx, slot);
+    slot.cooldownTimer = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
+    const sh = ctx.player.shinobi;
+    if (sh && !isB) sh.combo = Math.max(0, sh.combo - 30);
+
+    const cuts = stats.count;
+    const dur = stats.duration;
+    const range = stats.area;
+    const dmg = stats.damage * ctx.stats.damageMult;
+    const sourceId = branch.id;
+    const color = branch.color;
+    ctx.onAbilityFired?.(sourceId, true, color, false, ctx.player.aimAngle);
+    ctx.spawnRingParticle(ctx.player.x, ctx.player.y, color, 40, 0.3);
+    let lastX = ctx.player.x;
+    let lastY = ctx.player.y;
+    let rr = 0;
+    for (let i = 0; i < cuts; i++) {
+      this.delayedCasts.push({
+        timer: 0.08 + (dur * 0.9 * i) / cuts,
+        action: () => {
+          const px = ctx.player.x;
+          const py = ctx.player.y;
+          let target: EnemyEntity | null = null;
+          if (isB && exposedEnemy && exposedEnemy.alive) {
+            target = exposedEnemy;
+          } else {
+            const list = ctx.spatialHash.queryRadius(px, py, range, this.queryBuf).filter((e) => e.alive);
+            if (list.length > 0) {
+              // Spread cuts round-robin: fewer foes → more cuts each
+              list.sort((a, b) => a.id - b.id);
+              target = list[rr++ % list.length];
+            }
+          }
+          if (!target) return;
+          this.currentSourceId = sourceId;
+          const bonus = isB ? Math.min(target.hp * 0.004, dmg * 6) : 0;
+          ctx.damageEnemy(target, dmg + bonus, {
+            sourceId,
+            color,
+            bonusCritChance: 0.25,
+            bonusCritMult: isB ? 0.3 : 0,
+            executeBelowPct: isB ? undefined : 0.25,
+            knockback: 0,
+          });
+          this.chainArcs.push({
+            points: [
+              { x: lastX, y: lastY },
+              { x: target.x, y: target.y },
+            ],
+            color,
+            age: 0,
+            maxLife: 0.18,
+            lineWidth: 3,
+          });
+          lastX = target.x;
+          lastY = target.y;
+          ctx.spawnParticles(target.x, target.y, color, 6, { speedMin: 60, speedMax: 180, shape: 'spark' });
+          this.currentSourceId = undefined;
+        },
+      });
+    }
+    return dur;
+  }
+
+  /**
+   * Move-triggered Shinobi slots wait at 0 cooldown until their move happens.
+   * Returns true when the slot may cast this tick.
+   */
+  private shinobiTriggerReady(slot: ActiveAbilitySlot, trigger: ShinobiTrigger, ctx: CombatContext): boolean {
+    const key = slot.kind + ':' + slot.id;
+    switch (trigger.kind) {
+      case 'manual':
+        return false;
+      case 'distance': {
+        const acc = this.shDistAcc.get(key);
+        if (acc === undefined) {
+          this.shDistAcc.set(key, 0);
+          return false;
+        }
+        if (acc < trigger.px) return false;
+        this.shDistAcc.set(key, 0);
+        return true;
+      }
+      case 'brush': {
+        const r = trigger.px + ctx.player.radius;
+        return ctx.spatialHash.findNearest(ctx.player.x, ctx.player.y, r, (e) => e.alive) !== null;
+      }
+      default: {
+        const ev = trigger.kind;
+        const seen = this.shSeen.get(key) ?? 0;
+        const seq = this.shSeq[ev];
+        this.shSeen.set(key, seq);
+        return seq > seen && this.shTime - this.shEvtTime[ev] <= 0.5;
+      }
+    }
+  }
+
+  private pushShinobiKunai(
+    _ctx: CombatContext,
+    sourceId: CombatSourceId,
+    x: number,
+    y: number,
+    angle: number,
+    speed: number,
+    damage: number,
+    pierce: number,
+    kb: number,
+    color: string,
+    extra?: Partial<ActiveProjectile>
+  ): void {
+    this.projectiles.push({
+      kind: 'linear',
+      sourceId,
+      spriteId: 'kunai',
+      color,
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      speed,
+      radius: 9,
+      damage,
+      knockback: kb,
+      pierceLeft: pierce,
+      age: 0,
+      maxLife: 1.25,
+      rotation: angle,
+      spinSpeed: 0,
+      scale: 1.8,
+      hitIds: new Set(),
+      ...extra,
+    });
+  }
+
+  private executeShinobiAbility(
+    id: AbilityId,
+    stats: AbilityStats,
+    ctx: CombatContext,
+    baseAngle: number,
+    damage: number,
+    area: number,
+    kb: number,
+    count: number,
+    pierce: number
+  ): void {
+    const p = ctx.player;
+    switch (id) {
+      case 'sakura_kunai': {
+        const heading = baseAngle;
+        const sm = this.getShinobiSpeedMult(ctx);
+        const spread = count > 1 ? Math.min(0.5, (count - 1) * 0.12) : 0;
+        for (let i = 0; i < count; i++) {
+          const a = count === 1 ? heading : heading - spread / 2 + (spread * i) / (count - 1);
+          this.pushShinobiKunai(ctx, 'sakura_kunai', p.x, p.y, a, stats.speed, damage * sm, pierce, kb, PALETTE.rose, {
+            maxLife: stats.duration,
+          });
+        }
+        return;
+      }
+
+      case 'slipstream_ribbon': {
+        this.dropShinobiRibbon(ctx, 'slipstream_ribbon', damage, Math.max(10, area), stats.duration, PALETTE.lavender);
+        return;
+      }
+
+      case 'licorice_kusarigama': {
+        const curve = this.getShinobiCurvature();
+        const whirls = Math.min(3, count);
+        for (let i = 0; i < whirls; i++) {
+          const spawn = (): void => {
+            this.meleeArcs.push({
+              sourceId: 'licorice_kusarigama',
+              visualKind: 'greatsword',
+              angle: baseAngle + i * Math.PI,
+              arcSpread: Math.PI * 2,
+              radius: area * (1 + 0.4 * curve),
+              color: PALETTE.slate,
+              damage: damage * (1 + 0.4 * curve),
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              maxTargets: 10,
+            });
+          };
+          if (i === 0) spawn();
+          else this.delayedCasts.push({ timer: i * 0.16, action: spawn });
+        }
+        return;
+      }
+
+      case 'crescent_slash': {
+        const angle = this.shPivotAngle;
+        for (let i = 0; i < Math.min(3, count); i++) {
+          const spawn = (): void => {
+            this.meleeArcs.push({
+              sourceId: 'crescent_slash',
+              visualKind: 'greatsword',
+              angle: angle + (i % 2 === 0 ? 0 : 0.35),
+              arcSpread: 2.3,
+              radius: area,
+              forwardOffset: 8,
+              color: PALETTE.coral,
+              damage,
+              knockback: kb,
+              age: 0,
+              maxLife: stats.duration,
+              hitIds: new Set(),
+              maxTargets: 8,
+              bonusCritChance: 0.15,
+            });
+          };
+          if (i === 0) spawn();
+          else this.delayedCasts.push({ timer: i * 0.1, action: spawn });
+        }
+        return;
+      }
+
+      case 'smoke_bomb': {
+        for (let i = 0; i < Math.min(2, count); i++) {
+          const x = i === 0 ? this.shFlick.fromX : this.shFlick.toX;
+          const y = i === 0 ? this.shFlick.fromY : this.shFlick.toY;
+          this.pushShinobiSmoke(ctx, 'smoke_bomb', x, y, area, damage, stats.duration, PALETTE.lavenderLight);
+        }
+        return;
+      }
+
+      case 'kawarimi_log': {
+        this.counterStances = this.counterStances.filter((c) => c.sourceId !== 'kawarimi_log');
+        this.counterStances.push({
+          sourceId: 'kawarimi_log',
+          variant: 'riposte',
+          color: PALETTE.peachDark,
+          radius: area,
+          damage,
+          knockback: kb,
+          age: 0,
+          maxLife: stats.duration,
+          consumed: false,
+          stunDuration: 0.6,
+          healOnTrigger: 0,
+        });
+        return;
+      }
+
+      case 'shadow_clone': {
+        this.spawnShinobiClones(ctx, 'shadow_clone', count, damage, stats, area, pierce, kb, false);
+        return;
+      }
+
+      case 'death_mark': {
+        this.markBrushedFoes(ctx, 'death_mark', count, damage, area, kb, 0.18, PALETTE.butterDark, false);
+        return;
+      }
+
+      case 'shadow_strike': {
+        const tx = this.shFlick.toX;
+        const ty = this.shFlick.toY;
+        const cands = ctx.spatialHash.queryRadius(tx, ty, 220, this.queryBuf).filter((e) => e.alive);
+        cands.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+        for (let i = 0; i < Math.min(count, cands.length); i++) {
+          const t = cands[i];
+          this.strikes.push({
+            sourceId: 'shadow_strike',
+            visualKind: 'earth_spike',
+            x: t.x,
+            y: t.y,
+            radius: area,
+            color: PALETTE.mintDark,
+            damage,
+            knockback: kb,
+            delay: 0.04 + i * 0.06,
+            elapsed: 0,
+            impacted: false,
+            lingerTime: stats.duration,
+            bonusCritChance: 0.2,
+          });
+          this.chainArcs.push({
+            points: [
+              { x: tx, y: ty },
+              { x: t.x, y: t.y },
+            ],
+            color: PALETTE.mintDark,
+            age: 0,
+            maxLife: 0.16,
+            lineWidth: 2,
+          });
+        }
+        return;
+      }
+
+      case 'caltrop_sprinkles': {
+        for (let i = 0; i < Math.min(3, count); i++) {
+          const off = (i - (count - 1) / 2) * area * 0.9;
+          const back = this.getShinobiHeading(ctx, baseAngle) + Math.PI;
+          const perp = back + Math.PI / 2;
+          this.zones.push({
+            sourceId: 'caltrop_sprinkles',
+            visualKind: 'syrup_ring',
+            x: p.x + Math.cos(back) * 24 + Math.cos(perp) * off,
+            y: p.y + Math.sin(back) * 24 + Math.sin(perp) * off,
+            radius: area,
+            color: PALETTE.rose,
+            ringColor: PALETTE.roseDark,
+            damage,
+            knockback: 0,
+            age: 0,
+            maxLife: stats.duration,
+            tickTimer: 0.05,
+            tickInterval: 0.4,
+            chillDuration: 0.6,
+            chillFactor: 0.6,
+          });
+        }
+        return;
+      }
+
+      case 'paper_bomb': {
+        const power = this.shStopPower;
+        for (let i = 0; i < Math.min(3, count); i++) {
+          const a = baseAngle + (i - (count - 1) / 2) * 0.9;
+          const ox = i === 0 && count === 1 ? 0 : Math.cos(a) * 34;
+          const oy = i === 0 && count === 1 ? 0 : Math.sin(a) * 34;
+          this.strikes.push({
+            sourceId: 'paper_bomb',
+            visualKind: 'meteor',
+            x: p.x + ox,
+            y: p.y + oy,
+            radius: area * Math.sqrt(power),
+            color: PALETTE.butter,
+            damage: damage * power,
+            knockback: kb,
+            delay: 0.45 + i * 0.08,
+            elapsed: 0,
+            impacted: false,
+            lingerTime: 0.3,
+            screenShake: 2,
+            areaScale: 0.6,
+          });
+        }
+        return;
+      }
+
+      case 'mint_wind_fan': {
+        const heading = baseAngle;
+        const sm = this.getShinobiSpeedMult(ctx);
+        const spd = stats.speed + this.shSmoothSpeed * 0.6;
+        for (let i = 0; i < count; i++) {
+          const a = heading + (i - (count - 1) / 2) * 0.4;
+          this.projectiles.push({
+            kind: 'boomerang',
+            sourceId: 'mint_wind_fan',
+            spriteId: 'shuriken',
+            color: PALETTE.mint,
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            speed: spd,
+            radius: Math.max(14, area),
+            damage: damage * Math.min(1.5, sm),
+            knockback: kb,
+            pierceLeft: 999,
+            age: 0,
+            maxLife: stats.duration,
+            rotation: a,
+            spinSpeed: 14,
+            scale: 2.2,
+            hitIds: new Set(),
+            hitCooldowns: new Map(),
+            originX: p.x,
+            originY: p.y,
+          });
+        }
+        return;
+      }
+
+      case 'petal_storm': {
+        const { cx, cy, r } = this.shLoop;
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * r * 0.85;
+          this.strikes.push({
+            sourceId: 'petal_storm',
+            visualKind: 'arrow_rain',
+            spriteId: 'kunai',
+            x: cx + Math.cos(a) * d,
+            y: cy + Math.sin(a) * d,
+            radius: area,
+            color: PALETTE.coralLight,
+            damage,
+            knockback: kb,
+            delay: 0.15 + i * 0.07,
+            elapsed: 0,
+            impacted: false,
+            lingerTime: 0.3,
+          });
+        }
+        ctx.spawnRingParticle(cx, cy, PALETTE.coralLight, r, 0.4);
+        return;
+      }
+
+      case 'ink_snare': {
+        this.snareBrushedFoes(ctx, 'ink_snare', count, damage, stats.duration, PALETTE.slateDark, false);
+        return;
+      }
+
+      case 'silent_steps':
+      case 'close_call':
+        return;
+
+      default:
+        return;
+    }
+  }
+
+  private dropShinobiRibbon(
+    ctx: CombatContext,
+    sourceId: CombatSourceId,
+    damage: number,
+    width: number,
+    life: number,
+    color: string,
+    chill?: boolean
+  ): void {
+    const p = ctx.player;
+    const key = 'ribbon:' + sourceId;
+    const last = this.shRibbonLast.get(key);
+    this.shRibbonLast.set(key, { x: p.x, y: p.y });
+    if (!last) return;
+    const d = Math.hypot(p.x - last.x, p.y - last.y);
+    if (d < 6 || d > 300) return;
+    this.trails.push({
+      kind: 'damage_lane',
+      sourceId,
+      x: last.x,
+      y: last.y,
+      x2: p.x,
+      y2: p.y,
+      radius: width,
+      color,
+      damage,
+      knockback: 0,
+      age: 0,
+      maxLife: life,
+      hitCooldowns: new Map(),
+      chillDuration: chill ? 0.8 : undefined,
+    });
+  }
+
+  private readonly shRibbonLast = new Map<string, { x: number; y: number }>();
+
+  private pushShinobiSmoke(
+    ctx: CombatContext,
+    sourceId: CombatSourceId,
+    x: number,
+    y: number,
+    area: number,
+    damage: number,
+    life: number,
+    color: string
+  ): void {
+    this.zones.push({
+      sourceId,
+      visualKind: 'healing_mist',
+      x,
+      y,
+      radius: area,
+      color,
+      ringColor: PALETTE.lavender,
+      damage,
+      knockback: 0,
+      age: 0,
+      maxLife: life,
+      tickTimer: 0.05,
+      tickInterval: 0.5,
+      chillDuration: 0.7,
+      chillFactor: 0.45,
+      armorShredBonus: 0.15,
+      armorShredDuration: 1.0,
+    });
+    ctx.spawnParticles(x, y, color, 14, { speedMin: 30, speedMax: 110, shape: 'circle' });
+  }
+
+  private spawnShinobiClones(
+    ctx: CombatContext,
+    sourceId: CombatSourceId,
+    count: number,
+    damage: number,
+    stats: AbilityStats,
+    range: number,
+    pierce: number,
+    kb: number,
+    bossLock: boolean
+  ): void {
+    const maxClones = Math.max(2, count * 2);
+    let mine = this.turrets.filter((t) => t.sourceId === sourceId);
+    while (mine.length + count > maxClones && mine.length > 0) {
+      const idx = this.turrets.indexOf(mine[0]);
+      if (idx >= 0) this.turrets.splice(idx, 1);
+      mine = mine.slice(1);
+    }
+    for (let i = 0; i < count; i++) {
+      const a = this.shFlick.angle + Math.PI + (i - (count - 1) / 2) * 0.9;
+      const off = count === 1 ? 0 : 26;
+      const x = this.shFlick.fromX + Math.cos(a) * off;
+      const y = this.shFlick.fromY + Math.sin(a) * off;
+      this.turrets.push({
+        sourceId,
+        x,
+        y,
+        angle: this.shFlick.angle,
+        range,
+        damage,
+        speed: stats.speed,
+        pierce,
+        knockback: kb,
+        color: PALETTE.periwinkle,
+        age: 0,
+        maxLife: stats.duration,
+        fireTimer: 0.12 + i * 0.05,
+        fireInterval: bossLock ? 0.5 : 0.36,
+        barrageTimer: 999,
+        isArtillery: false,
+        isShinobiClone: true,
+        bossLock,
+      });
+      ctx.spawnRingParticle(x, y, PALETTE.periwinkle, 24, 0.22);
+    }
+  }
+
+  private markBrushedFoes(
+    ctx: CombatContext,
+    sourceId: CombatSourceId,
+    count: number,
+    damage: number,
+    area: number,
+    kb: number,
+    executePct: number,
+    color: string,
+    chain: boolean
+  ): void {
+    const p = ctx.player;
+    const near = ctx.spatialHash
+      .queryRadius(p.x, p.y, 70 + p.radius, this.queryBuf)
+      .filter((e) => e.alive && !this.marks.some((m) => !m.detonated && m.enemyId === e.id));
+    for (let i = 0; i < Math.min(count, near.length); i++) {
+      const t = near[i];
+      this.marks.push({
+        sourceId,
+        variant: 'pressure_point',
+        enemyId: t.id,
+        x: t.x,
+        y: t.y,
+        radius: area,
+        color,
+        damage,
+        knockback: kb,
+        age: 0,
+        fuseDuration: 4.0,
+        detonated: false,
+        lingerAge: 0,
+        detonateWhenFar: 200,
+        executeBelowPct: executePct,
+        chainOnPop: chain,
+      });
+    }
+  }
+
+  private snareBrushedFoes(
+    ctx: CombatContext,
+    sourceId: CombatSourceId,
+    count: number,
+    damagePerTick: number,
+    life: number,
+    color: string,
+    heavy: boolean
+  ): void {
+    const p = ctx.player;
+    const near = ctx.spatialHash
+      .queryRadius(p.x, p.y, 70 + p.radius, this.queryBuf)
+      .filter((e) => e.alive && !this.tethers.some((t) => t.toEnemyId === e.id));
+    if (heavy) near.sort((a, b) => b.maxHp - a.maxHp);
+    for (let i = 0; i < Math.min(count, near.length); i++) {
+      const t = near[i];
+      this.tethers.push({
+        sourceId,
+        variant: 'bola_snare',
+        fromPlayer: true,
+        toEnemyId: t.id,
+        x1: p.x,
+        y1: p.y,
+        x2: t.x,
+        y2: t.y,
+        color,
+        damagePerTick,
+        tickTimer: 0.1,
+        tickInterval: 0.4,
+        age: 0,
+        maxLife: life,
+        dragBehindPlayer: 70,
+        armorShredBonus: heavy ? 0.25 : undefined,
+      });
+    }
+  }
+
+  private executeShinobiSynergy(
+    id: SynergyId,
+    branch: EvolutionBranchDef,
+    stats: AbilityStats,
+    ctx: CombatContext,
+    baseAngle: number,
+    damage: number,
+    area: number,
+    kb: number,
+    count: number,
+    pierce: number
+  ): void {
+    const p = ctx.player;
+    const isB = branch.branch === 'B';
+    switch (id) {
+      case 'tailwind_barrage': {
+        const heading = baseAngle;
+        const sm = this.getShinobiSpeedMult(ctx);
+        if (!isB) {
+          const spread = 1.1;
+          for (let i = 0; i < count; i++) {
+            const a = heading - spread / 2 + (spread * i) / Math.max(1, count - 1);
+            this.pushShinobiKunai(ctx, branch.id, p.x, p.y, a, stats.speed, damage * sm, Math.max(2, pierce), kb, PALETTE.rose, {
+              maxLife: stats.duration,
+            });
+          }
+        } else {
+          const spd = stats.speed + this.shSmoothSpeed * 0.6;
+          for (let i = 0; i < count; i++) {
+            const a = heading + (i - (count - 1) / 2) * 0.35;
+            this.projectiles.push({
+              kind: 'boomerang',
+              sourceId: branch.id,
+              spriteId: 'shuriken',
+              color: PALETTE.mint,
+              x: p.x,
+              y: p.y,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              speed: spd,
+              radius: Math.max(20, area),
+              damage: damage * Math.min(1.5, sm),
+              knockback: kb,
+              pierceLeft: 999,
+              age: 0,
+              maxLife: stats.duration,
+              rotation: a,
+              spinSpeed: 16,
+              scale: 3,
+              hitIds: new Set(),
+              hitCooldowns: new Map(),
+              originX: p.x,
+              originY: p.y,
+            });
+          }
+        }
+        return;
+      }
+
+      case 'crescent_chain_dance': {
+        if (!isB) {
+          const curve = this.getShinobiCurvature();
+          for (let i = 0; i < Math.min(3, count); i++) {
+            const spawn = (): void => {
+              this.meleeArcs.push({
+                sourceId: branch.id,
+                visualKind: 'greatsword',
+                angle: baseAngle + i * Math.PI,
+                arcSpread: Math.PI * 2,
+                radius: area * (1 + 0.4 * curve),
+                color: PALETTE.slate,
+                damage: damage * (1 + 0.4 * curve),
+                knockback: kb,
+                age: 0,
+                maxLife: stats.duration,
+                hitIds: new Set(),
+                maxTargets: 14,
+              });
+            };
+            if (i === 0) spawn();
+            else this.delayedCasts.push({ timer: i * 0.14, action: spawn });
+          }
+        } else {
+          const angle = this.shPivotAngle;
+          for (let i = 0; i < Math.min(3, count); i++) {
+            const spawn = (): void => {
+              this.meleeArcs.push({
+                sourceId: branch.id,
+                visualKind: 'greatsword',
+                angle: angle + (i - 1) * 0.3,
+                arcSpread: 2.2,
+                radius: area,
+                forwardOffset: 10,
+                color: PALETTE.coral,
+                damage,
+                knockback: kb,
+                age: 0,
+                maxLife: stats.duration,
+                hitIds: new Set(),
+                maxTargets: 10,
+                bonusCritChance: 0.3,
+                armorShredBonus: 0.25,
+                armorShredDuration: 3,
+              });
+            };
+            if (i === 0) spawn();
+            else this.delayedCasts.push({ timer: i * 0.08, action: spawn });
+          }
+        }
+        return;
+      }
+
+      case 'vanishing_act': {
+        if (!isB) {
+          this.pushShinobiSmoke(ctx, branch.id, this.shFlick.fromX, this.shFlick.fromY, area, damage, stats.duration, PALETTE.lavenderLight);
+          this.pushShinobiSmoke(ctx, branch.id, this.shFlick.toX, this.shFlick.toY, area * 0.8, damage, stats.duration, PALETTE.lavenderLight);
+        } else {
+          this.counterStances = this.counterStances.filter((c) => c.sourceId !== branch.id);
+          this.counterStances.push({
+            sourceId: branch.id,
+            variant: 'riposte',
+            color: PALETTE.peachDark,
+            radius: area,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            consumed: false,
+            stunDuration: 0.8,
+            healOnTrigger: 0,
+            bossTrueDamageMult: 1.25,
+          });
+        }
+        return;
+      }
+
+      case 'dango_shadow_army': {
+        this.spawnShinobiClones(ctx, branch.id, count, damage, stats, area, pierce, kb, isB);
+        return;
+      }
+
+      case 'death_blossom':
+        // Cast only through tryShinobiShadowWaltz (50 combo / Expose).
+        return;
+
+      case 'fortune_minefield': {
+        if (!isB) {
+          const back = this.getShinobiHeading(ctx, baseAngle) + Math.PI;
+          this.zones.push({
+            sourceId: branch.id,
+            visualKind: 'syrup_ring',
+            x: p.x + Math.cos(back) * 20,
+            y: p.y + Math.sin(back) * 20,
+            radius: area * 0.45,
+            color: PALETTE.rose,
+            ringColor: PALETTE.butterDark,
+            damage,
+            knockback: kb,
+            age: 0,
+            maxLife: stats.duration,
+            tickTimer: 0.25,
+            tickInterval: 0.1,
+            detonateOnContact: area,
+          });
+        } else {
+          const power = this.shStopPower;
+          this.strikes.push({
+            sourceId: branch.id,
+            visualKind: 'meteor',
+            x: p.x,
+            y: p.y,
+            radius: area * Math.sqrt(power),
+            color: PALETTE.butterDark,
+            damage: damage * power,
+            knockback: kb,
+            delay: 0.5,
+            elapsed: 0,
+            impacted: false,
+            lingerTime: 0.35,
+            screenShake: 4,
+            areaScale: 1,
+            armorShredBonus: 0.25,
+            armorShredDuration: 4,
+          });
+        }
+        return;
+      }
+
+      case 'razor_slipstream': {
+        let dmg = damage;
+        if (isB) {
+          const combo = p.shinobi?.combo ?? 0;
+          dmg *= 1 + Math.min(10, combo / 5) * 0.12;
+        }
+        this.dropShinobiRibbon(ctx, branch.id, dmg, Math.max(12, area), stats.duration, branch.color, !isB);
+        return;
+      }
+
+      case 'sakura_snare_storm': {
+        if (!isB) {
+          const { cx, cy, r } = this.shLoop;
+          for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const d = Math.sqrt(Math.random()) * r * 0.9;
+            this.strikes.push({
+              sourceId: branch.id,
+              visualKind: 'arrow_rain',
+              spriteId: 'kunai',
+              x: cx + Math.cos(a) * d,
+              y: cy + Math.sin(a) * d,
+              radius: area,
+              color: PALETTE.coralLight,
+              damage,
+              knockback: kb,
+              delay: 0.12 + i * 0.045,
+              elapsed: 0,
+              impacted: false,
+              lingerTime: 0.3,
+              chillDuration: 1.2,
+              chillFactor: 0.15,
+            });
+          }
+          ctx.spawnRingParticle(cx, cy, PALETTE.coralLight, r, 0.45);
+        } else {
+          this.snareBrushedFoes(ctx, branch.id, count, damage, stats.duration, PALETTE.slateDark, true);
+        }
+        return;
+      }
+
+      default:
+        return;
     }
   }
 
@@ -2718,6 +3902,25 @@ export class AbilityRunner {
         return;
       }
 
+      case 'sakura_kunai':
+      case 'slipstream_ribbon':
+      case 'licorice_kusarigama':
+      case 'crescent_slash':
+      case 'smoke_bomb':
+      case 'kawarimi_log':
+      case 'shadow_clone':
+      case 'silent_steps':
+      case 'death_mark':
+      case 'shadow_strike':
+      case 'caltrop_sprinkles':
+      case 'paper_bomb':
+      case 'mint_wind_fan':
+      case 'close_call':
+      case 'petal_storm':
+      case 'ink_snare':
+        this.executeShinobiAbility(id, stats, ctx, baseAngle, damage, area, kb, count, pierce);
+        return;
+
       case 'sour_candy_core':
       case 'rock_candy_prism':
       case 'wafer_scope':
@@ -4307,6 +5510,17 @@ export class AbilityRunner {
         return;
       }
 
+      case 'tailwind_barrage':
+      case 'crescent_chain_dance':
+      case 'vanishing_act':
+      case 'dango_shadow_army':
+      case 'death_blossom':
+      case 'fortune_minefield':
+      case 'razor_slipstream':
+      case 'sakura_snare_storm':
+        this.executeShinobiSynergy(id, branch, stats, ctx, baseAngle, damage, area, kb, count, pierce);
+        return;
+
       default:
         assertNever(id);
     }
@@ -5228,6 +6442,9 @@ export class AbilityRunner {
             armorShredDuration: s.armorShredDuration,
             armorShredBonus: s.armorShredBonus,
             bonusCritChance: s.bonusCritChance,
+            executeBelowPct: s.executeBelowPct,
+            chillDuration: s.chillDuration,
+            chillFactor: s.chillFactor,
           });
           if (died) kills++;
         }
@@ -5381,7 +6598,10 @@ export class AbilityRunner {
         continue;
       }
 
-      const target = ctx.spatialHash.findNearest(t.x, t.y, t.range, (e) => e.alive);
+      const target =
+        (t.bossLock
+          ? ctx.spatialHash.findNearest(t.x, t.y, t.range, (e) => e.alive && (e.isBoss || e.isElite))
+          : null) ?? ctx.spatialHash.findNearest(t.x, t.y, t.range, (e) => e.alive);
       if (target) {
         t.angle = Math.atan2(target.y - t.y, target.x - t.x);
       }
@@ -5398,8 +6618,8 @@ export class AbilityRunner {
           this.projectiles.push({
             kind: 'linear',
             sourceId: t.sourceId,
-            spriteId: t.isArtillery ? 'arrow' : 'bullet',
-            color: t.isArtillery ? PALETTE.mint : PALETTE.butter,
+            spriteId: t.isShinobiClone ? 'kunai' : t.isArtillery ? 'arrow' : 'bullet',
+            color: t.isShinobiClone ? t.color : t.isArtillery ? PALETTE.mint : PALETTE.butter,
             x: t.x + Math.cos(t.angle) * 12 + perpX * offset,
             y: t.y + Math.sin(t.angle) * 12 + perpY * offset,
             vx: Math.cos(t.angle) * t.speed,
@@ -5449,7 +6669,7 @@ export class AbilityRunner {
   private updateTrails(dt: number, ctx: CombatContext): void {
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const tr = this.trails[i];
-      this.currentSourceId = 'trail';
+      this.currentSourceId = tr.sourceId ?? 'trail';
       tr.age += dt;
       if (tr.age >= tr.maxLife) {
         this.trails.splice(i, 1);
@@ -5481,6 +6701,9 @@ export class AbilityRunner {
             sourceX: tr.x,
             sourceY: tr.y,
             color: tr.color,
+            chillDuration: tr.chillDuration,
+            chillFactor: tr.chillDuration ? 0.5 : undefined,
+            silent: tr.sourceId !== undefined ? true : undefined,
           });
         }
       }
@@ -5539,6 +6762,21 @@ export class AbilityRunner {
         }
         if (z.grantHasteSec && z.grantHasteSec > 0) {
           ctx.grantHasteInRadius?.(z.x, z.y, z.radius, z.grantHasteSec);
+        }
+
+        // Mines: first contact blasts a wider radius, then the mine is spent
+        if (z.detonateOnContact) {
+          const trigger = ctx.spatialHash.findNearest(z.x, z.y, z.radius, (e) => e.alive);
+          if (!trigger) continue;
+          const blast = ctx.spatialHash.queryRadius(z.x, z.y, z.detonateOnContact, this.queryBuf);
+          for (let v = 0; v < blast.length; v++) {
+            if (!blast[v].alive) continue;
+            ctx.damageEnemy(blast[v], z.damage, { knockback: z.knockback, sourceX: z.x, sourceY: z.y, color: z.color });
+          }
+          ctx.spawnRingParticle(z.x, z.y, z.ringColor, z.detonateOnContact, 0.3);
+          ctx.spawnParticles(z.x, z.y, z.color, 10, { speedMin: 60, speedMax: 180 });
+          z.age = z.maxLife;
+          continue;
         }
 
         // Enemy damage & armor shred ticks
@@ -5762,8 +7000,11 @@ export class AbilityRunner {
         m.y = host.y;
       }
 
-      // Detonate when fuse expires OR immediately if host died
-      if (m.age >= m.fuseDuration || !host) {
+      const farAway =
+        m.detonateWhenFar !== undefined &&
+        (m.x - ctx.player.x) ** 2 + (m.y - ctx.player.y) ** 2 >= m.detonateWhenFar ** 2;
+      // Detonate when fuse expires OR immediately if host died (or the Shinobi ran far enough away)
+      if (m.age >= m.fuseDuration || !host || farAway) {
         m.detonated = true;
         let bonusMult = 1.0;
         if (m.consumeDebuffs && host) {
@@ -5786,6 +7027,7 @@ export class AbilityRunner {
             bossDamageMult: m.bossDamageMult,
             chillDuration: m.chillDuration,
             chillFactor: m.chillDuration ? 0.55 : undefined,
+            executeBelowPct: m.executeBelowPct,
           });
         }
         if (m.spawnVampOrb) {
@@ -5852,6 +7094,20 @@ export class AbilityRunner {
       if (t.fromPlayer && (t.x2 - t.x1) ** 2 + (t.y2 - t.y1) ** 2 > 540 * 540) {
         this.tethers.splice(i, 1);
         continue;
+      }
+
+      // Shinobi Ink Snare: drag the snared foe along behind the player
+      if (t.dragBehindPlayer && !e2.isBoss) {
+        const dx = e2.x - p.x;
+        const dy = e2.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > t.dragBehindPlayer) {
+          const pull = Math.min(dist - t.dragBehindPlayer, 900 * dt);
+          e2.x -= (dx / dist) * pull;
+          e2.y -= (dy / dist) * pull;
+        }
+        e2.slowTimer = Math.max(e2.slowTimer, 0.25);
+        e2.slowFactor = Math.min(e2.slowFactor, 0.3);
       }
 
       // Elastic pull for enemy_link & bola_snare

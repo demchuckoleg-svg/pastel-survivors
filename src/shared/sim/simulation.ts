@@ -69,6 +69,25 @@ import {
   refreshPendingChoiceBatch,
 } from './progression';
 import { createRng, type RngSource } from './rng';
+import {
+  EXPOSE_DAMAGE_BONUS,
+  EXPOSE_DURATION_SEC,
+  HIDDEN_BLADE_CRIT,
+  HIDDEN_BLADE_SEC,
+  COMBO_SHADOW_THRESHOLD,
+  PERFECT_DODGE_REFUND_FRACTION,
+  RISKY_HOP_RADIUS,
+  SOFT_SPOT_BONUS,
+  SOFT_SPOT_COMBO_ICD_SEC,
+  addCombo,
+  canFlick,
+  createShinobiState,
+  getComboCritBonus,
+  getComboDamageBonus,
+  getSoftSpotSide,
+  stepHopMovement,
+} from './shinobi';
+import { SILENT_STEPS_FLICK_CDR_PER_LEVEL } from '../data/shinobiAbilities';
 import { SpatialHash } from './spatialHash';
 import {
   EnemyStateFlag,
@@ -614,6 +633,7 @@ export class GameSimulation {
       pendingQueueCount: 0,
       pendingChoices: [],
       pendingArtifactChoices: [],
+      shinobi: base.flickStep ? createShinobiState() : undefined,
     };
     this.players.set(id, player);
     this.abilityRunners.set(id, new AbilityRunner());
@@ -1264,6 +1284,12 @@ export class GameSimulation {
     if (!player.downed && player.invulnTimer > 0) {
       flags |= PlayerStateFlag.INVULNERABLE;
     }
+    const sh = player.shinobi;
+    if (sh) {
+      if (canFlick(sh)) flags |= PlayerStateFlag.FLICK_READY;
+      if (sh.hiddenBladeTimer > 0) flags |= PlayerStateFlag.HIDDEN_BLADE;
+      if (sh.shadowTimer > 0) flags |= PlayerStateFlag.SHADOW;
+    }
     player.stateFlags = flags;
   }
 
@@ -1278,6 +1304,7 @@ export class GameSimulation {
     }
     if (enemy.isElite) flags |= EnemyStateFlag.ELITE;
     if (enemy.armorShredTimer > 0) flags |= EnemyStateFlag.ARMOR_SHRED;
+    if ((enemy.exposedTimer ?? 0) > 0) flags |= EnemyStateFlag.EXPOSED;
     enemy.chilled = enemy.slowTimer > 0;
     enemy.stateFlags = flags;
   }
@@ -1637,19 +1664,35 @@ export class GameSimulation {
     const closeCritBonus = isCloseRange ? attacker.computedStats.closeRangeCritBonus : 0;
 
     // Cake Stack layer 6: crit chance past 100% rolls Double-Dip (crit²) / Triple-Dip (crit³)
+    // Shinobi: Hop Combo crit, Hidden Blade (+100% after a Perfect Dodge) & Soft Spots
+    const sh = attacker.shinobi;
+    let shinobiCrit = 0;
+    let shinobiDamageMult = 1;
+    if (sh) {
+      shinobiCrit += getComboCritBonus(sh.combo) + (sh.hiddenBladeTimer > 0 ? HIDDEN_BLADE_CRIT : 0);
+      shinobiDamageMult *= 1 + getComboDamageBonus(sh.combo);
+      const lowHpBonus = CLASSES[attacker.heroId].baseStats.lowHpDamageBonus ?? 0;
+      if (lowHpBonus > 0 && !enemy.isBoss && enemy.hp <= enemy.maxHp * 0.35) {
+        shinobiDamageMult *= 1 + lowHpBonus;
+      }
+      shinobiDamageMult *= this.applyShinobiSoftSpot(attacker, enemy);
+    }
+    if ((enemy.exposedTimer ?? 0) > 0) shinobiDamageMult *= 1 + EXPOSE_DAMAGE_BONUS;
+
     const critChance = Math.min(
       MAX_CRIT_CHANCE,
       attacker.computedStats.critChance +
         (opts.bonusCritChance ?? 0) +
         bossEliteBonusCrit +
-        closeCritBonus
+        closeCritBonus +
+        shinobiCrit
     );
     const critTier = rollCritTier(critChance, this.rng.next());
     const isCrit = critTier > 0;
     const critMult =
       attacker.computedStats.critMultiplier + (opts.bonusCritMult ?? 0) + bossEliteBonusCritMult;
 
-    let finalDamage = rawDamage * (isCrit ? Math.pow(critMult, critTier) : 1);
+    let finalDamage = rawDamage * (isCrit ? Math.pow(critMult, critTier) : 1) * shinobiDamageMult;
 
     // Cake Stack layer 5: Sweet Streak kill-momentum (+1% per 10 recent kills, max +60%)
     const streakBonus = getSweetStreakBonus(attacker.sweetStreakKills);
@@ -1704,7 +1747,16 @@ export class GameSimulation {
       shattered = true;
     }
 
-    const dmg = Math.max(1, Math.round(finalDamage));
+    let dmg = Math.max(1, Math.round(finalDamage));
+    // Execute: non-boss foes left at/below the threshold are finished off
+    if (
+      opts.executeBelowPct &&
+      !enemy.isBoss &&
+      enemy.hp - dmg > 0 &&
+      enemy.hp - dmg <= enemy.maxHp * opts.executeBelowPct
+    ) {
+      dmg = Math.max(dmg, Math.ceil(enemy.hp));
+    }
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.11;
 
@@ -2078,7 +2130,10 @@ export class GameSimulation {
     opts?: { isContact?: boolean }
   ): void {
     const p = this.resolvePlayer(playerId);
-    if (!p.alive || p.downed || p.invulnTimer > 0 || this.state !== 'playing') return;
+    if (!p.alive || p.downed || this.state !== 'playing') return;
+    // Shinobi: untargetable while vanished; Flick Hop i-frames turn hits into Perfect Dodges
+    if (p.shinobi && this.tryShinobiEvade(p)) return;
+    if (p.invulnTimer > 0) return;
 
     // Counter Stance (Knight Riposte Parry / Mochi Guard Counter) negates the hit and triggers a perfect counter-burst
     const ownRunner = this.abilityRunners.get(p.id);
@@ -2149,6 +2204,7 @@ export class GameSimulation {
     p.hp = Math.max(0, p.hp - mitigated);
     p.invulnTimer = 0.45;
     p.hitFlashTimer = 0.16;
+    if (p.shinobi) this.onShinobiHurt(p);
 
     this.emit({
       type: 'PlayerDamaged',
@@ -2433,6 +2489,139 @@ export class GameSimulation {
     return (inputs as Readonly<Record<PlayerId, PlayerInput>>)[playerId];
   }
 
+  // ==========================================================================
+  // SHINOBI CORE (Mochi Hop, Flick Hop, Perfect Dodge, Hop Combo, Soft Spots)
+  // ==========================================================================
+
+  private getShinobiFlickCdMult(p: PlayerState): number {
+    const slot = p.activeSlots.find((s) => s.kind === 'ability' && s.id === 'silent_steps');
+    const lvl = slot ? slot.level : 0;
+    return Math.max(0.5, 1 - lvl * SILENT_STEPS_FLICK_CDR_PER_LEVEL);
+  }
+
+  private hasShinobiCloseCall(p: PlayerState): number {
+    const slot = p.activeSlots.find((s) => s.kind === 'ability' && s.id === 'close_call');
+    if (slot) return slot.level;
+    return p.ownedSynergies.has('razor_slipstream') ? 10 : 0;
+  }
+
+  private updateShinobiMovement(p: PlayerState, mx: number, my: number, dt: number): void {
+    const sh = p.shinobi!;
+    if (sh.hiddenBladeTimer > 0) sh.hiddenBladeTimer = Math.max(0, sh.hiddenBladeTimer - dt);
+    if (sh.comboTimer > 0) {
+      sh.comboTimer -= dt;
+      if (sh.comboTimer <= 0) {
+        sh.comboTimer = 0;
+        sh.combo = 0;
+      }
+    }
+    if (sh.shadowTimer > 0) {
+      sh.iframeSeconds += Math.min(dt, sh.shadowTimer);
+      // Vanished: the shadow flurry plays out; the body stays hidden in place.
+      sh.shadowTimer = Math.max(0, sh.shadowTimer - dt);
+      p.vx = 0;
+      p.vy = 0;
+      return;
+    }
+    const fromX = p.x;
+    const fromY = p.y;
+    const res = stepHopMovement(sh, mx, my, p.speed, dt, this.getShinobiFlickCdMult(p));
+    p.vx = res.vx;
+    p.vy = res.vy;
+    const runner = this.abilityRunners.get(p.id);
+    if (res.flickStarted) {
+      sh.flickFromX = fromX;
+      sh.flickFromY = fromY;
+      this.emit({ type: 'VfxRing', x: fromX, y: fromY, color: PALETTE.periwinkle, maxRadius: 30, duration: 0.22 });
+      runner?.onShinobiFlick(this.createCombatContext(p), fromX, fromY);
+    }
+    if (res.hopLanded) {
+      // Risky hop: landing right next to enemies feeds the Hop Combo
+      const closeCall = this.hasShinobiCloseCall(p);
+      const radius = RISKY_HOP_RADIUS + (closeCall > 0 ? 30 + closeCall * 2 : 0);
+      const near = this.spatialHash.findNearest(p.x, p.y, radius, (e) => e.alive);
+      if (near) {
+        const gain = closeCall > 0 ? 2 : 1;
+        const doubled = p.ownedSynergyBranches.get('razor_slipstream') === 'razor_slipstream_b' ? 2 : 1;
+        addCombo(sh, gain * doubled, closeCall > 0 ? 0.6 : 0);
+        this.checkShinobiShadowTrigger(p);
+      }
+      runner?.onShinobiHopLanded(this.createCombatContext(p), sh.isFlickHop);
+    }
+  }
+
+  /** Returns true when the incoming hit is fully evaded (vanished or Perfect Dodge). */
+  private tryShinobiEvade(p: PlayerState): boolean {
+    const sh = p.shinobi!;
+    if (sh.shadowTimer > 0) return true;
+    if (sh.iframeTimer <= 0) return false;
+    if (!sh.perfectDodgeUsed) {
+      sh.perfectDodgeUsed = true;
+      sh.perfectDodges++;
+      sh.flickCooldown *= PERFECT_DODGE_REFUND_FRACTION;
+      sh.hiddenBladeTimer = HIDDEN_BLADE_SEC;
+      addCombo(sh, 5);
+      this.emit({ type: 'VfxRing', x: p.x, y: p.y, color: PALETTE.butter, maxRadius: 46, duration: 0.3 });
+      this.emit({ type: 'VfxText', x: p.x, y: p.y - 26, text: 'PERFECT!', color: PALETTE.butterDark, isCrit: true });
+      this.abilityRunners.get(p.id)?.onShinobiPerfectDodge(this.createCombatContext(p));
+      this.checkShinobiShadowTrigger(p);
+      this.syncPlayerStateFlags(p);
+    }
+    return true;
+  }
+
+  private onShinobiHurt(p: PlayerState): void {
+    const sh = p.shinobi!;
+    // Pop-Rock Close Call keeps half the streak; otherwise any hit breaks the combo.
+    sh.combo = this.hasShinobiCloseCall(p) > 0 ? Math.floor(sh.combo * 0.5) : 0;
+    if (sh.combo === 0) sh.comboTimer = 0;
+  }
+
+  private checkShinobiShadowTrigger(p: PlayerState, exposed = false, exposedEnemy?: EnemyEntity): void {
+    const sh = p.shinobi!;
+    if (sh.shadowTimer > 0) return;
+    if (!exposed && sh.combo < COMBO_SHADOW_THRESHOLD) return;
+    const runner = this.abilityRunners.get(p.id);
+    const dur =
+      runner?.tryShinobiShadowWaltz(this.createCombatContext(p), exposed ? exposedEnemy : undefined) ?? 0;
+    if (dur > 0) {
+      sh.shadowTimer = dur;
+      sh.hopTimer = 0;
+      this.syncPlayerStateFlags(p);
+    }
+  }
+
+  /** Soft Spot hit → damage multiplier (also breaks elite/boss sides and feeds the combo). */
+  private applyShinobiSoftSpot(p: PlayerState, enemy: EnemyEntity): number {
+    const sh = p.shinobi!;
+    const side = getSoftSpotSide(enemy, p.x, p.y);
+    if (side < 0) return 1;
+    let credit = (enemy.softSpotIcd ?? 0) <= 0;
+    if (side < 4) {
+      if ((enemy.exposedTimer ?? 0) > 0) return 1;
+      const mask = enemy.softSpotMask ?? 0;
+      const bit = 1 << side;
+      if (mask & bit) return 1;
+      enemy.softSpotMask = mask | bit;
+      credit = true;
+      if (enemy.softSpotMask === 0b1111) {
+        enemy.exposedTimer = EXPOSE_DURATION_SEC;
+        sh.exposes++;
+        this.emit({ type: 'VfxRing', x: enemy.x, y: enemy.y, color: PALETTE.butter, maxRadius: enemy.radius + 40, duration: 0.4 });
+        this.emit({ type: 'VfxText', x: enemy.x, y: enemy.y - enemy.radius - 14, text: 'EXPOSED!', color: PALETTE.coralDark, isCrit: true });
+        addCombo(sh, 6);
+        this.checkShinobiShadowTrigger(p, true, enemy);
+      }
+    }
+    if (credit) {
+      enemy.softSpotIcd = SOFT_SPOT_COMBO_ICD_SEC;
+      sh.softSpotHits++;
+      addCombo(sh, 1);
+      if (sh.combo >= COMBO_SHADOW_THRESHOLD) this.checkShinobiShadowTrigger(p);
+    }
+    return 1 + SOFT_SPOT_BONUS;
+  }
+
   private updatePlayers(
     dt: number,
     inputs: ReadonlyMap<PlayerId, PlayerInput> | Readonly<Record<PlayerId, PlayerInput>>
@@ -2569,8 +2758,12 @@ export class GameSimulation {
 
       p.aimMode = input?.aimMode ?? 'auto';
 
-      p.vx = mx * p.speed;
-      p.vy = my * p.speed;
+      if (p.shinobi) {
+        this.updateShinobiMovement(p, mx, my, dt);
+      } else {
+        p.vx = mx * p.speed;
+        p.vy = my * p.speed;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
@@ -2859,6 +3052,11 @@ export class GameSimulation {
       if (e.hitFlashTimer > 0) e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
       if (e.freezeTimer > 0) e.freezeTimer = Math.max(0, e.freezeTimer - dt);
       if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - dt);
+      if (e.softSpotIcd !== undefined && e.softSpotIcd > 0) e.softSpotIcd -= dt;
+      if (e.exposedTimer !== undefined && e.exposedTimer > 0) {
+        e.exposedTimer = Math.max(0, e.exposedTimer - dt);
+        if (e.exposedTimer === 0) e.softSpotMask = 0;
+      }
       if (e.slowTimer > 0) {
         e.slowTimer = Math.max(0, e.slowTimer - dt);
         if (e.slowTimer === 0) e.slowFactor = 1;

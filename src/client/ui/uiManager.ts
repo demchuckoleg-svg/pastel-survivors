@@ -145,6 +145,7 @@ const HERO_ROLE_BADGES: Record<HeroId, { text: string; cls: string }> = {
   ranger: { text: 'BURST', cls: 'burst' },
   alchemist: { text: 'SUPPORT', cls: 'support' },
   mochi_brawler: { text: 'VAMP', cls: 'vamp' },
+  shinobi: { text: 'ASSASSIN', cls: 'assassin' },
 };
 
 function heroRoleBadgeHtml(heroId: HeroId): string {
@@ -270,6 +271,7 @@ export class UIManager {
       knight: this.game.sprites.heroes.knight[0].toDataURL(),
       alchemist: this.game.sprites.heroes.alchemist[0].toDataURL(),
       mochi_brawler: this.game.sprites.heroes.mochi_brawler[0].toDataURL(),
+      shinobi: this.game.sprites.heroes.shinobi[0].toDataURL(),
     };
 
     this.root.innerHTML = '';

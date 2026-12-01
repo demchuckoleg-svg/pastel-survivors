@@ -117,6 +117,28 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     },
     startingAbilityId: 'whipped_knuckles',
   },
+  shinobi: {
+    id: 'shinobi',
+    name: 'Matcha Shinobi',
+    title: 'Matcha Shadow Dancer',
+    description:
+      'Glass-cannon assassin who never walks: Mochi Hop chains quick hop-dashes, and snapping direction turns a hop into a Flick Hop with i-frames (2.4s cooldown, 1.2s floor). Dodging a hit mid-flick is a Perfect Dodge: Hidden Blade (+100% Crit for 2s) and half the cooldown back. Hit foes from their Soft Spots (a mob\'s back, or each of an elite/boss\'s four sides) for +50% damage; break all four to Expose it. Risky hops, Soft Spots and dodges build a Hop Combo (up to +30% damage, +18% crit) that breaks when you get hit. +25% damage to wounded foes under 35% HP.',
+    roleSummary: 'ASSASSIN · Hop-Dash Movement, Soft Spots, Hop Combo, Lowest HP',
+    accentColor: PALETTE.periwinkle,
+    baseStats: {
+      maxHp: 65,
+      moveSpeed: 150,
+      pickupRadius: 76,
+      armor: 0,
+      contactDamageResist: 0,
+      critChance: 0.12,
+      critMultiplier: 1.8,
+      hpRegen: 0,
+      flickStep: true,
+      lowHpDamageBonus: 0.25,
+    },
+    startingAbilityId: 'sakura_kunai',
+  },
 };
 
 export const CLASS_LIST: readonly ClassDef[] = [
@@ -125,6 +147,7 @@ export const CLASS_LIST: readonly ClassDef[] = [
   CLASSES.knight,
   CLASSES.alchemist,
   CLASSES.mochi_brawler,
+  CLASSES.shinobi,
 ];
 
 export const MAX_ACTIVE_ABILITY_SLOTS = 6;
