@@ -1,11 +1,11 @@
-<title>Mage Ability Animations</title>
+<title>{{NAME}} Ability Animations</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday tool for reviewing game art
    IDEA a cabinet of looping test reels, like an animator's pencil-test wall
-   PICTURE fourteen live canvases drawn by the game's real renderer
+   PICTURE one live canvas per ability drawn by the game's real renderer
    COLOUR night-plum cabinet, cream ink, butter for active controls, the game's own grass in the reels
    TYPE Pixelify Sans display + Inter text
    LAYOUT title and controls across the top, then a wrapping grid of reels; one column on phones */
@@ -39,22 +39,22 @@ h2.section{font:700 28px/1.1 "Pixelify Sans",system-ui,sans-serif;margin:8px 0 1
 <div class="band">
   <header class="wrap">
     <div>
-      <h1>Mage ability animations</h1>
-      <p class="lede">Every Mage ability and fusion on a loop, drawn by the game's own renderer. High is the new polish; switch to Medium to see how it looks today.</p>
+      <h1>{{NAME}} ability animations</h1>
+      <p class="lede">Every {{NAME}} ability and fusion on a loop, drawn by the game's own renderer. High is the new polish; switch to Medium to see how it looks today.</p>
     </div>
     <div class="controls">
       <div class="group"><span>Graphics</span><div class="seg"><button data-q="medium" aria-pressed="false">Medium (today)</button><button data-q="high" aria-pressed="true">High (new)</button></div></div>
       <div class="group"><span>Speed</span><div class="seg"><button data-s="1" aria-pressed="true">1×</button><button data-s="0.5" aria-pressed="false">½×</button><button data-s="0.25" aria-pressed="false">¼×</button></div></div>
-      <div class="group"><span>View</span><div class="seg"><button data-z="game" aria-pressed="false">Game size</button><button data-z="close" aria-pressed="true">Close-up</button></div></div>
+      <div class="group"><span>View</span><div class="seg"><button data-z="game" aria-pressed="true">Game size</button><button data-z="close" aria-pressed="false">Close-up</button></div></div>
     </div>
   </header>
   <main class="wrap">
     <h2 class="section">Abilities</h2>
     <div class="reels" id="grid"></div>
     <h2 class="section">Fusions</h2>
-    <p class="section-lede">Both branches of all 8 Mage fusions: A is the swarm fork, B the boss fork.</p>
+    <p class="section-lede">Both branches of all 8 {{NAME}} fusions: A is the swarm fork, B the boss fork.</p>
     <div class="reels" id="fusions"></div>
   </main>
-  <p class="wrap foot">Hit effects (marshmallow puffs, ice chips, gumball confetti) spawn from real damage events, so they show in game but not in these reels.</p>
+  <p class="wrap foot">Hit effects ({{HITS}}) spawn from real damage events, so they show in game but not in these reels.</p>
 </div>
 <script>/*BUNDLE*/</script>

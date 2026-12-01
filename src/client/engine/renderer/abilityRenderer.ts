@@ -15,18 +15,24 @@ import type { GraphicsQuality } from '../storage';
 import {
   decorateMageHexMark,
   decorateMageNova,
-  decorateMageStrikeGround,
-  drawMageBeam,
   drawMageChain,
   drawMageDecoy,
   drawMageOrbitItem,
   drawMagePrism,
-  drawMageProjectile,
-  drawMageStrike,
   drawMageTether,
-  isMageVfxSource,
   mageOrbitRadius,
 } from './mageVfx';
+import {
+  decorateHeroStrikeGround,
+  drawHeroBeam,
+  drawHeroProjectile,
+  drawHeroStrike,
+  drawRangerBoulder,
+  drawRangerMark,
+  drawRangerTether,
+  drawRangerTripwire,
+  drawRangerTurret,
+} from './heroVfx';
 
 /**
  * Client-only Canvas 2D pixel-art renderer for AbilityRunner combat effects
@@ -140,8 +146,8 @@ export class AbilityRenderer {
     for (let i = 0; i < state.strikes.length; i++) {
       const s = state.strikes[i];
       const pos = worldToScreen(s.x, s.y);
-      if (this.hiFi && isMageVfxSource(s.sourceId)) {
-        decorateMageStrikeGround(ctx2d, sprites, { ...s, x: pos.x, y: pos.y });
+      if (this.hiFi) {
+        decorateHeroStrikeGround(ctx2d, sprites, { ...s, x: pos.x, y: pos.y });
       }
 
       if (!s.impacted) {
@@ -172,6 +178,9 @@ export class AbilityRenderer {
       const tr = state.tripwires[i];
       const p1 = worldToScreen(tr.x1, tr.y1);
       const p2 = worldToScreen(tr.x2, tr.y2);
+      if (this.hiFi && drawRangerTripwire(ctx2d, sprites, { ...tr, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y })) {
+        continue;
+      }
       if (
         tr.variant === 'decoy' &&
         this.hiFi &&
@@ -199,6 +208,9 @@ export class AbilityRenderer {
     for (let i = 0; i < state.marks.length; i++) {
       const m = state.marks[i];
       const pos = worldToScreen(m.x, m.y);
+      if (this.hiFi && drawRangerMark(ctx2d, sprites, { ...m, x: pos.x, y: pos.y })) {
+        continue;
+      }
       if (!m.detonated) {
         const progress = Math.min(1, m.age / Math.max(0.05, m.fuseDuration));
         const shrinkR = Math.max(12, m.radius * (1 - progress * 0.65));
@@ -243,6 +255,9 @@ export class AbilityRenderer {
     for (let i = 0; i < state.turrets.length; i++) {
       const t = state.turrets[i];
       const pos = worldToScreen(t.x, t.y);
+      if (this.hiFi && drawRangerTurret(ctx2d, sprites, { ...t, x: pos.x, y: pos.y })) {
+        continue;
+      }
 
       drawPixelShadow(ctx2d, 'medium', pos.x, pos.y + 11, 2, 0.75);
       drawPixelSprite(
@@ -380,7 +395,7 @@ export class AbilityRenderer {
       );
       if (
         this.hiFi &&
-        drawMageBeam(ctx2d, sprites, b.sourceId, s1.x, s1.y, s2.x, s2.y, b.width, b.color, b.age, b.maxLife)
+        drawHeroBeam(ctx2d, sprites, b.sourceId, s1.x, s1.y, s2.x, s2.y, b.width, b.color, b.age, b.maxLife)
       ) {
         continue;
       }
@@ -425,7 +440,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.strikes.length; i++) {
       const s = state.strikes[i];
       const pos = worldToScreen(s.x, s.y);
-      if (this.hiFi && isMageVfxSource(s.sourceId) && drawMageStrike(ctx2d, sprites, { ...s, x: pos.x, y: pos.y })) {
+      if (this.hiFi && drawHeroStrike(ctx2d, sprites, { ...s, x: pos.x, y: pos.y })) {
         continue;
       }
 
@@ -493,7 +508,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.projectiles.length; i++) {
       const proj = state.projectiles[i];
       const pos = worldToScreen(proj.x, proj.y);
-      if (this.hiFi && isMageVfxSource(proj.sourceId) && drawMageProjectile(ctx2d, sprites, { ...proj, x: pos.x, y: pos.y })) {
+      if (this.hiFi && drawHeroProjectile(ctx2d, sprites, { ...proj, x: pos.x, y: pos.y, seed: i })) {
         continue;
       }
 
@@ -592,6 +607,9 @@ export class AbilityRenderer {
       if (this.hiFi && drawMageTether(ctx2d, sprites, t.sourceId, p1.x, p1.y, p2.x, p2.y, t.color, t.age, t.maxLife)) {
         continue;
       }
+      if (this.hiFi && drawRangerTether(ctx2d, sprites, t.sourceId, t.variant, p2.x, p2.y, t.color, t.age, t.maxLife)) {
+        continue;
+      }
       if (t.variant === 'bola_snare') {
         drawTintedPixelRing(ctx2d, vfx.zoneVortex, p2.x, p2.y, 34, t.color, 0.88, t.age * 6);
         drawTintedPixelRing(ctx2d, vfx.zoneRingDashed, p2.x, p2.y, 52, t.color, 0.55, -t.age * 3);
@@ -605,6 +623,9 @@ export class AbilityRenderer {
     for (let i = 0; i < state.boulders.length; i++) {
       const b = state.boulders[i];
       const pos = worldToScreen(b.x, b.y);
+      if (this.hiFi && drawRangerBoulder(ctx2d, sprites, b.sourceId, pos.x, pos.y, b.vx, b.vy, b.radius, b.rotation, b.age)) {
+        continue;
+      }
       const scale = Math.min(3.4, Math.max(1.25, b.radius / 12));
       drawPixelShadow(ctx2d, b.radius >= 30 ? 'large' : 'medium', pos.x, pos.y + b.radius * 0.65, scale * 0.85, 0.7);
       drawTintedPixelRing(ctx2d, vfx.zoneFill, pos.x, pos.y, b.radius * 1.05, b.color, 0.25);

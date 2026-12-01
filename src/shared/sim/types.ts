@@ -865,6 +865,8 @@ export interface ActiveTurret {
   fireInterval: number;
   barrageTimer: number;
   isArtillery: boolean;
+  /** Render-only: which fusion branch placed this turret (turrets keep the bare synergy id). */
+  visualBranch?: 'A' | 'B';
 }
 
 export interface ActiveGroundTrail {

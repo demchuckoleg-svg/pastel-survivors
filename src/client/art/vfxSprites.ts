@@ -87,6 +87,18 @@ export interface VfxSpriteAtlas {
   mageCrack: HTMLCanvasElement;
   mageMacaron: HTMLCanvasElement;
   mageTaffySegment: HTMLCanvasElement;
+
+  // High-graphics Ranger ability polish
+  rangerPeppermint: HTMLCanvasElement;
+  rangerJawbreaker: HTMLCanvasElement;
+  rangerPopcorn: HTMLCanvasElement;
+  rangerCandyCane: HTMLCanvasElement;
+  rangerBracket: HTMLCanvasElement;
+  rangerSprinkle: HTMLCanvasElement;
+  rangerGumdrop: HTMLCanvasElement;
+  rangerWrappedCandy: HTMLCanvasElement;
+  rangerPopsicle: HTMLCanvasElement;
+  rangerBrittle: HTMLCanvasElement;
 }
 
 // ============================================================================
@@ -1351,6 +1363,117 @@ const MAGE_TAFFY_SEGMENT = [
   '................',
 ];
 
+// ============================================================================
+// HIGH-GRAPHICS RANGER POLISH
+// ============================================================================
+
+/** Procedural round candy: `paint` picks a palette char from polar coords; the rim is outlined. */
+function discMatrix(size: number, paint: (dx: number, dy: number, r: number, a: number) => string): string[] {
+  const rows: string[] = [];
+  const c = (size - 1) / 2;
+  const R = size / 2;
+  for (let y = 0; y < size; y++) {
+    let row = '';
+    for (let x = 0; x < size; x++) {
+      const dx = x - c;
+      const dy = y - c;
+      const r = Math.hypot(dx, dy);
+      if (r > R - 0.15) row += '.';
+      else if (r > R - 1.15) row += 'k';
+      else row += paint(dx, dy, r, Math.atan2(dy, dx));
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+const RANGER_PEPPERMINT = discMatrix(11, (_dx, _dy, r, a) => {
+  if (r < 1.1) return 'w';
+  const sector = Math.floor(((a + r * 0.42 + Math.PI * 2) / (Math.PI * 2)) * 6) % 2;
+  return sector === 0 ? 'R' : 'w';
+});
+
+const RANGER_JAWBREAKER = discMatrix(12, (dx, dy, r) => {
+  if (dx < -1 && dy < -1 && r > 2.2 && r < 3.6) return 'w';
+  return ['o', 'y', 'm', 'b', 'l'][Math.floor(r / 1.15) % 5];
+});
+
+const RANGER_POPCORN = [
+  '..kkk.kk..',
+  '.kwwwkwwk.',
+  'kwwcwwwcwk',
+  'kwcwwyywwk',
+  '.kwwyYywk.',
+  'kwwcwywcwk',
+  'kwwwwwwwk.',
+  '.kkwwkwwk.',
+  '...kk.kk..',
+];
+
+const RANGER_CANDY_CANE = Array.from({ length: 16 }, (_, y) => {
+  if (y === 0 || y === 15) return '.kkkk.';
+  let row = 'k';
+  for (let x = 1; x <= 4; x++) row += Math.floor((x + y) / 2) % 2 === 0 ? 'R' : 'w';
+  return row + 'k';
+});
+
+const RANGER_BRACKET = ['kkkkkk', 'kwwwwk', 'kwkkkk', 'kwk...', 'kwk...', 'kkk...'];
+
+const RANGER_SPRINKLE = ['kkk', 'kwk', 'kwk', 'kwk', 'kwk', 'kkk'];
+
+const RANGER_GUMDROP = [
+  '....kkkkkk....',
+  '..kkwwwwwwkk..',
+  '.kwwwwwwwwwwk.',
+  '.kwwwwwwwwwwk.',
+  'kwwwwwwwwwwwwk',
+  'kwwwwwwwwwwwwk',
+  'kwwwwwwwwwwwwk',
+  'kkkkkkkkkkkkkk',
+];
+
+const RANGER_WRAPPED_CANDY = [
+  'kk....kkkk....kk',
+  'kzk..kooook..kzk',
+  'kzzkkoowoookkzzk',
+  'kzzzkowooookzzzk',
+  'kzzzkoooooOkzzzk',
+  'kzzkkooooOOkkzzk',
+  'kzk..kOOOOk..kzk',
+  'kk....kkkk....kk',
+];
+
+const RANGER_POPSICLE = [
+  '.kkkkk.',
+  'kiiiiik',
+  'kiwbbbk',
+  'kiwbbbk',
+  'kibbbbk',
+  'kibbbBk',
+  'kooooOk',
+  'kooooOk',
+  'kibbbBk',
+  'kibbbBk',
+  'kbbbBBk',
+  '.kkkkk.',
+  '..kYk..',
+  '..kYk..',
+  '..kYk..',
+  '..kkk..',
+];
+
+const RANGER_BRITTLE = [
+  '...kkkk....',
+  '..kyyyykk..',
+  '.kyPyyyyyk.',
+  'kyyyyyPyyyk',
+  'kyPyyyyyyYk',
+  '.kyyyPyyYk.',
+  '..kkyyYYk..',
+  '....kkkk...',
+];
+
+
 export function bakeVfxSprites(): VfxSpriteAtlas {
   return {
     turretBase: bakeMirrored(TURRET_BASE_HALF, 8),
@@ -1429,5 +1552,16 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     mageCrack: bakeMatrix(MAGE_CRACK),
     mageMacaron: bakeMirrored(MAGE_MACARON_HALF, 8),
     mageTaffySegment: bakeMatrix(MAGE_TAFFY_SEGMENT),
+
+    rangerPeppermint: bakeMatrix(RANGER_PEPPERMINT),
+    rangerJawbreaker: bakeMatrix(RANGER_JAWBREAKER),
+    rangerPopcorn: bakeMatrix(RANGER_POPCORN),
+    rangerCandyCane: bakeMatrix(RANGER_CANDY_CANE),
+    rangerBracket: bakeMatrix(RANGER_BRACKET),
+    rangerSprinkle: bakeMatrix(RANGER_SPRINKLE),
+    rangerGumdrop: bakeMatrix(RANGER_GUMDROP),
+    rangerWrappedCandy: bakeMatrix(RANGER_WRAPPED_CANDY),
+    rangerPopsicle: bakeMatrix(RANGER_POPSICLE),
+    rangerBrittle: bakeMatrix(RANGER_BRITTLE),
   };
 }
