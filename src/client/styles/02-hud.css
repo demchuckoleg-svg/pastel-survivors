@@ -1,0 +1,656 @@
+/* ============================================================================
+   HUD LAYER
+   ============================================================================ */
+
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.hud-top-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Top XP Bar */
+.hud-xp-bar {
+  position: relative;
+  width: 100%;
+  height: 20px;
+  background: var(--cream-dark);
+  border-bottom: 3px solid var(--outline);
+  overflow: hidden;
+}
+
+.hud-xp-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--lavender) 0%, var(--baby-blue) 55%, var(--mint) 100%);
+  transition: width 120ms linear;
+}
+
+.hud-xp-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--outline);
+  text-shadow: 0 1px 0 rgba(253, 246, 227, 0.85);
+}
+
+.hud-level-badge {
+  background: var(--butter);
+  border: 2px solid var(--outline);
+  padding: 0 6px;
+  line-height: 14px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* Main Top HUD Row */
+.hud-top-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px 0 10px;
+}
+
+.hud-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* Hero HP Bar in HUD */
+.hud-hero-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(253, 246, 227, 0.94);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  padding: 4px 8px 4px 5px;
+}
+
+.hud-hero-canvas {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.hud-hp-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 108px;
+}
+
+.hud-hp-text {
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hud-hp-track {
+  width: 112px;
+  height: 9px;
+  background: var(--cream-dark);
+  border: 2px solid var(--outline);
+  overflow: hidden;
+}
+
+.hud-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--mint-dark);
+  transition: width 90ms linear, background-color 140ms ease;
+}
+
+.hud-hp-fill.low {
+  background: var(--coral-dark);
+}
+
+/* Center Timer & Kills */
+.hud-center-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-timer-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(253, 246, 227, 0.95);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  padding: 4px 12px;
+}
+
+.hud-timer {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  line-height: 1.1;
+}
+
+.hud-kills {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--outline);
+  background: var(--peach);
+  border: 2px solid var(--outline);
+  padding: 1px 6px;
+}
+
+.hud-next-boss {
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(253, 246, 227, 0.88);
+  border: 1.5px solid var(--outline);
+  padding: 1px 7px;
+  color: var(--text-muted);
+}
+
+/* Cake Stack Flavor chips (cards, recipes, ability details) */
+.flavor-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.flavor-chip {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--outline);
+  color: var(--outline);
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.flavor-chip.compact {
+  padding: 0 3px;
+  font-size: 8.5px;
+  line-height: 11px;
+}
+
+.choice-top-row .flavor-chip-group,
+.syn-meta-row .flavor-chip-group {
+  margin-left: auto;
+}
+
+/* Flavor corner pips on HUD slots & hero ability tiles */
+.flavor-pips {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.flavor-pip {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--outline);
+}
+
+/* Compact Cake Stack pills on phones: drop the long words, keep the numbers */
+@media (max-width: 640px) {
+  .hud-pill-long {
+    display: none;
+  }
+
+  .hud-spoon-pill,
+  .hud-streak-pill {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+
+  /*
+   * Let the meta pills spread wider than the narrow timer column (one centered row, not a
+   * tower) without widening the grid column: take them out of flow and reserve one row.
+   */
+  .hud-center-col {
+    position: relative;
+    padding-bottom: 26px;
+  }
+
+  .hud-center-col .hud-meta-pills {
+    position: absolute;
+    top: calc(100% - 21px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 12px);
+    gap: 4px;
+  }
+}
+
+/* Cake Stack Golden Spoon counter */
+.hud-spoon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--butter-light, #fff3c4);
+  border: 1.5px solid var(--outline);
+  padding: 1px 7px 1px 5px;
+  color: var(--outline);
+}
+
+.hud-spoon-icon {
+  width: 6px;
+  height: 12px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.hud-spoon-pill.is-new {
+  animation: hud-spoon-pop 0.9s steps(3) 1;
+}
+
+@keyframes hud-spoon-pop {
+  0% {
+    transform: scale(1.35);
+    background: var(--butter-dark);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Cake Stack Sweet Streak momentum pill */
+.hud-streak-pill {
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--butter);
+  border: 1.5px solid var(--outline);
+  padding: 1px 7px;
+  color: var(--outline);
+}
+
+.hud-streak-pill.is-maxed {
+  background: var(--coral);
+  animation: hud-streak-pulse 0.6s steps(2) infinite;
+}
+
+@keyframes hud-streak-pulse {
+  50% {
+    background: var(--butter);
+  }
+}
+
+/* Right Action Buttons */
+.hud-right-col {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.hud-icon-btn {
+  min-width: 40px;
+  min-height: 38px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.hud-icon-btn.active-mouse {
+  background: var(--baby-blue);
+}
+
+.hud-icon-btn.muted {
+  background: var(--coral);
+}
+
+/* Boss HP Bar */
+.hud-boss-bar {
+  margin: 8px auto 0 auto;
+  width: min(500px, calc(100% - 20px));
+  background: rgba(253, 246, 227, 0.96);
+  border: 3px solid var(--outline);
+  box-shadow: 0 4px 0 var(--outline);
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-boss-portrait {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--outline);
+  background: var(--cream-dark);
+  flex-shrink: 0;
+}
+
+.hud-boss-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-boss-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.hud-boss-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hud-boss-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-boss-enraged {
+  background: var(--coral);
+  border: 1.5px solid var(--outline);
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.hud-boss-attack {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hud-boss-track {
+  position: relative;
+  width: 100%;
+  height: 14px;
+  background: var(--cream-dark);
+  border: 2px solid var(--outline);
+  overflow: hidden;
+}
+
+.hud-boss-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--coral);
+  transition: width 90ms linear;
+}
+
+.hud-boss-hp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--outline);
+  text-shadow: 0 1px 0 rgba(253, 246, 227, 0.85);
+}
+
+/* Bottom Loadout Dock (6 Ability Slots + Artifacts) */
+.hud-bottom-dock {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 10px 10px;
+  width: 100%;
+}
+
+.hud-slots-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(253, 246, 227, 0.92);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  padding: 5px;
+}
+
+.hud-ability-slot {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--outline);
+  background: var(--cream-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-ability-slot.empty {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.hud-ability-slot.synergy {
+  background: var(--lavender);
+  border-color: var(--outline);
+  box-shadow: inset 0 0 0 2px var(--butter);
+}
+
+.hud-ability-slot img {
+  width: 28px;
+  height: 28px;
+}
+
+.hud-slot-lv {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  background: var(--cream);
+  border: 1.5px solid var(--outline);
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 3px;
+  line-height: 12px;
+}
+
+.hud-slot-lv.max {
+  background: var(--butter);
+}
+
+.hud-slot-lv.syn {
+  background: var(--butter);
+}
+
+.hud-artifacts-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: min(312px, calc(100vw - 24px));
+  background: rgba(253, 246, 227, 0.92);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  padding: 5px;
+}
+
+.hud-artifact-chip {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border: 2px solid var(--outline);
+  background: var(--butter);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: help;
+}
+
+.hud-artifact-chip img {
+  width: 22px;
+  height: 22px;
+}
+
+.pause-artifacts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  background: rgba(253, 246, 227, 0.8);
+  border: 2px solid var(--outline);
+  margin-bottom: 6px;
+}
+
+.pause-artifacts-empty {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.choice-badge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.branch-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  border: 2px solid var(--outline);
+  color: var(--outline);
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.branch-role-badge.role-swarm {
+  background: var(--mint);
+}
+
+.branch-role-badge.role-boss {
+  background: var(--coral);
+}
+
+.branch-role-badge.role-team {
+  background: var(--lavender);
+}
+
+.modal-header-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.modal-reroll-btn {
+  padding: 5px 12px;
+  font-size: 11px;
+}
+
+.live-reroll-btn {
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: var(--lavender);
+  color: var(--outline);
+  border: 2px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.live-reroll-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.live-reroll-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.live-upgrade-headline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.live-upgrade-desc {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.25;
+  margin-top: 2px;
+  text-align: left;
+}
+
+.live-upgrade-cards.fork-cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.live-upgrade-card.evolution-fork-card {
+  align-items: flex-start;
+  padding: 7px 9px;
+}
+
+@media (max-width: 640px) {
+  .hud-artifacts-strip {
+    max-width: calc(100vw - 16px);
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .hud-artifact-chip {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hud-artifact-chip img {
+    width: 18px;
+    height: 18px;
+  }
+
+  .live-upgrade-cards.fork-cols-2 {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

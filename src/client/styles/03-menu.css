@@ -1,0 +1,248 @@
+/* ============================================================================
+   MODAL BACKDROP & CONTAINERS
+   ============================================================================ */
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  pointer-events: auto;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.menu-backdrop {
+  background: rgba(58, 50, 69, 0.24);
+}
+
+.modal-card {
+  position: relative;
+  width: min(960px, 100%);
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  background: var(--cream);
+  border: 3px solid var(--outline);
+  box-shadow: 0 6px 0 var(--outline);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  touch-action: pan-y;
+}
+
+.modal-card-narrow {
+  width: min(640px, 100%);
+}
+
+/* ============================================================================
+   MAIN MENU & CLASS SELECT
+   ============================================================================ */
+
+.menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 3px dashed var(--cream-dark);
+  padding-bottom: 12px;
+}
+
+.menu-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.menu-title {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 34px);
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-shadow: 2px 2px 0 var(--lavender);
+}
+
+.menu-subtitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.menu-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.class-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.class-card {
+  background: #fffdf7;
+  border: 3px solid var(--outline);
+  box-shadow: 0 4px 0 var(--outline);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 80ms ease;
+}
+
+.class-card:hover {
+  transform: translateY(-2px);
+}
+
+.class-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.class-preview-box {
+  width: 64px;
+  height: 64px;
+  border: 2.5px solid var(--outline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 -4px 0 rgba(58, 50, 69, 0.12);
+}
+
+.class-preview-canvas {
+  width: 48px;
+  height: 48px;
+}
+
+.class-name-wrap {
+  min-width: 0;
+}
+
+.class-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.class-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.class-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--outline);
+}
+
+.class-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.class-stat-pill {
+  background: var(--cream);
+  border: 2px solid var(--outline);
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+}
+
+.class-sig-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--cream);
+  border: 2px solid var(--outline);
+  padding: 6px 8px;
+}
+
+.class-sig-box img {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.class-sig-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.class-sig-label {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.class-sig-name {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.class-best-box {
+  background: var(--cream-dark);
+  border: 2px solid var(--outline);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.class-best-title {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.class-best-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.class-best-badge {
+  background: var(--butter);
+  border: 1.5px solid var(--outline);
+  padding: 1px 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.class-best-empty {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.class-play-btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.menu-footer-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+  padding-top: 2px;
+}

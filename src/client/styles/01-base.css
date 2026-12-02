@@ -1,0 +1,161 @@
+:root {
+  --ground-base: #d8e8d4;
+  --ground-alt: #cde0c8;
+  --lavender: #c5b4e3;
+  --lavender-dark: #9d88c4;
+  --peach: #f7c5a8;
+  --peach-dark: #e69f7a;
+  --baby-blue: #a8d8f0;
+  --baby-blue-dark: #7dbbe0;
+  --coral: #f29ca3;
+  --coral-dark: #df7780;
+  --cream: #fdf6e3;
+  --cream-dark: #ebe0c5;
+  --butter: #f7e6a8;
+  --butter-dark: #e2c973;
+  --mint: #a8e6cf;
+  --mint-dark: #7cc9ae;
+  --outline: #3a3245;
+  --text-muted: #6b617a;
+  --shadow: rgba(58, 50, 69, 0.22);
+  --backdrop: rgba(58, 50, 69, 0.56);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--ground-base);
+  color: var(--outline);
+  font-family: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', 'SFMono-Regular',
+    Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+}
+
+#ui-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+}
+
+img.pixel-art,
+canvas.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ============================================================================
+   PIXEL-ART SHARED PRIMITIVES
+   ============================================================================ */
+
+.px-panel {
+  background: var(--cream);
+  border: 3px solid var(--outline);
+  box-shadow: 0 5px 0 var(--outline);
+}
+
+.px-btn {
+  appearance: none;
+  font-family: inherit;
+  font-weight: 800;
+  color: var(--outline);
+  background: var(--cream);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  padding: 8px 14px;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 60ms ease, box-shadow 60ms ease, filter 80ms ease;
+  touch-action: manipulation;
+}
+
+.px-btn:hover {
+  filter: brightness(1.03);
+}
+
+.px-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+
+.px-btn-primary {
+  background: var(--mint);
+}
+
+.px-btn-lavender {
+  background: var(--lavender);
+}
+
+.px-btn-peach {
+  background: var(--peach);
+}
+
+.px-btn-butter {
+  background: var(--butter);
+}
+
+.px-btn-coral {
+  background: var(--coral);
+}
+
+.px-btn-blue {
+  background: var(--baby-blue);
+}
+
+.px-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 2px solid var(--outline);
+  background: var(--cream-dark);
+  color: var(--outline);
+  white-space: nowrap;
+}
