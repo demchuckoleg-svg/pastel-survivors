@@ -25,6 +25,7 @@ import {
   densityXpMult,
   xpNeeded,
 } from '../data/enemies';
+import { HEART_DROP_CHANCE, MAGNET_DROP_CHANCE, rareDropChanceMult } from '../data/drops';
 import {
   MAX_CRIT_CHANCE,
   SUGAR_CUBE_COOLDOWN_SEC,
@@ -2357,11 +2358,13 @@ export class GameSimulation {
       this.spawnPickup(xpTier, enemy.x, enemy.y, enemy.xpValue);
     }
 
-    // Rare regular enemy drops: Magnet Orb (0.55%) & Pastel Heart (1.25%)
+    // Rare regular enemy drops: Magnet Orb & Pastel Heart, thinned late game (data/drops.ts)
     const roll = this.rng.next();
-    if (roll < 0.0055) {
+    const dropMult = rareDropChanceMult(this.getEffectiveMinutes());
+    const magnetChance = MAGNET_DROP_CHANCE * dropMult;
+    if (roll < magnetChance) {
       this.spawnPickup('magnet', enemy.x + 8, enemy.y, 0);
-    } else if (roll < 0.018) {
+    } else if (roll < magnetChance + HEART_DROP_CHANCE * dropMult) {
       this.spawnPickup('heart', enemy.x + 8, enemy.y, 0);
     }
   }
