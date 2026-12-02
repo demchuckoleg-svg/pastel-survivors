@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import WebSocket, { type RawData } from 'ws';
 import {
+  ABILITY_AND_SYNERGY_IDS,
   BinaryOpcode,
   decodeBinaryEvents,
   decodeClientInput,
@@ -25,6 +26,8 @@ import {
   type WireSnapshot,
 } from '../shared/protocol';
 import { createGameServer } from './server';
+import { ABILITIES } from '../shared/data/abilities';
+import { EVOLUTION_BRANCH_IDS, SYNERGIES } from '../shared/evolutions';
 
 interface MockClient {
   ws: WebSocket;
@@ -495,6 +498,27 @@ function testProtocolBinaryRoundTrips(): void {
 
   const decodedPick = decodePickUpgrade(encodePickUpgrade(2));
   assert.equal(decodedPick.choiceIndex, 2);
+
+  // Ability/synergy wire codes (u16 since protocol v3). Their ORDER is a contract: the first
+  // 200 ids (the original 5 heroes) must never move, or co-op decodes the wrong ability.
+  // New heroes append at the end, which leaves this prefix hash unchanged.
+  let idHash = 0x811c9dc5;
+  for (const ch of ABILITY_AND_SYNERGY_IDS.slice(0, 200).join(',')) {
+    idHash = Math.imul(idHash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  assert.equal(idHash, 4123438022, 'ABILITY_AND_SYNERGY_IDS order changed: existing wire codes moved');
+  const encodable = new Set<string>(ABILITY_AND_SYNERGY_IDS);
+  for (const id of [...Object.keys(ABILITIES), ...Object.keys(SYNERGIES), ...EVOLUTION_BRANCH_IDS]) {
+    assert.ok(encodable.has(id), `${id} has no wire code: append it to ABILITY_AND_SYNERGY_IDS`);
+  }
+  assert.equal(encodable.size, ABILITY_AND_SYNERGY_IDS.length, 'duplicate id in ABILITY_AND_SYNERGY_IDS');
+  const lastId = ABILITY_AND_SYNERGY_IDS[ABILITY_AND_SYNERGY_IDS.length - 1];
+  const [lastFired] = decodeBinaryEvents(
+    encodeBinaryEvents([
+      { type: 'AbilityFired', playerId: 1, abilityId: lastId, isSynergy: true, isDoubleCast: false, x: 5, y: -5, aimAngle: 0.5 },
+    ])
+  );
+  assert.equal(lastFired.type === 'AbilityFired' ? lastFired.abilityId : null, lastId);
 
   console.log('  [PASS] Compact binary protocol round-trip (snapshots, personal XP, combat events, input, upgrade pick)');
 }

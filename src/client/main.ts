@@ -1,4 +1,12 @@
-import './style.css';
+// Global styles, split by area. Order matters: later files override earlier ones.
+import './styles/01-base.css';
+import './styles/02-hud.css';
+import './styles/03-menu.css';
+import './styles/04-modals.css';
+import './styles/05-responsive.css';
+import './styles/06-screens.css';
+import './styles/07-coop.css';
+import './styles/08-polish.css';
 import { GameEngine } from './engine/game';
 import { getLanguagePreference } from './engine/storage';
 import { setLanguage } from './i18n';

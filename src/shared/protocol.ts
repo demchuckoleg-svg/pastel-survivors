@@ -28,7 +28,7 @@ import type {
 // PROTOCOL CONSTANTS & OPCODES
 // ============================================================================
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const SERVER_TICK_RATE = 20;
 export const SERVER_FIXED_DT = 1 / SERVER_TICK_RATE;
 export const MAX_ROOM_PLAYERS = 4;
@@ -428,8 +428,12 @@ export const ABILITY_AND_SYNERGY_IDS: readonly CombatSourceId[] = [
   'mango_salsa_ring',
   'citrus_combo_breaker',
   'tropical_brawl_pit',
-  // Branching Synergy Evolutions (120..199, 80 branch IDs — total 200 <= 255)
-  ...EVOLUTION_BRANCH_IDS,
+  // Branching Synergy Evolutions (120..199, 80 branch IDs). Codes are sent as u16 (protocol v3),
+  // so the list can grow past 255. Order is a wire contract: append new ids at the end only.
+  // The original 5 heroes' 80 branch ids. Sliced so later heroes' branches (which come after
+  // these in EVOLUTION_BRANCH_IDS) don't shift ids appended below. New hero: append its ability,
+  // synergy and branch ids here; test:ws checks every id is encodable.
+  ...EVOLUTION_BRANCH_IDS.slice(0, 80),
 ] as const;
 
 const ABILITY_TO_CODE = new Map<string, number>(
@@ -1383,7 +1387,7 @@ export function decodePersonalXp(input: ArrayBuffer | Uint8Array): WirePersonalX
 function getBinaryEventByteSize(ev: BinaryCombatEvent): number {
   switch (ev.type) {
     case 'AbilityFired':
-      return 10;
+      return 11;
     case 'DamageNumber':
       return 10;
     case 'EnemyKilled':
@@ -1397,7 +1401,7 @@ function getBinaryEventByteSize(ev: BinaryCombatEvent): number {
     case 'BossHazard':
       return 14;
     case 'ProjectileSpawned':
-      return 18;
+      return 19;
     case 'ProjectileMoved':
       return 11;
     case 'ProjectileDespawned':
@@ -1437,8 +1441,8 @@ export function encodeBinaryEvents(
         offset += 1;
         view.setUint8(offset, clampU8(ev.playerId));
         offset += 1;
-        view.setUint8(offset, encodeAbilityId(ev.abilityId));
-        offset += 1;
+        view.setUint16(offset, encodeAbilityId(ev.abilityId), true);
+        offset += 2;
         let flags = 0;
         if (ev.isSynergy) flags |= AbilityFiredFlag.SYNERGY;
         if (ev.isDoubleCast) flags |= AbilityFiredFlag.DOUBLE_CAST;
@@ -1574,8 +1578,8 @@ export function encodeBinaryEvents(
         offset += 2;
         view.setUint8(offset, clampU8(ev.playerId));
         offset += 1;
-        view.setUint8(offset, encodeAbilityId(ev.sourceId));
-        offset += 1;
+        view.setUint16(offset, encodeAbilityId(ev.sourceId), true);
+        offset += 2;
         view.setUint8(offset, encodeProjectileSprite(ev.spriteId) & 0x0f);
         offset += 1;
         view.setInt16(offset, clampI16(ev.x), true);
@@ -1664,8 +1668,8 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
       case BinaryEventType.ABILITY_FIRED: {
         const playerId = view.getUint8(offset);
         offset += 1;
-        const abilityId = decodeAbilityId(view.getUint8(offset));
-        offset += 1;
+        const abilityId = decodeAbilityId(view.getUint16(offset, true));
+        offset += 2;
         const flags = view.getUint8(offset);
         offset += 1;
         const x = view.getInt16(offset, true);
@@ -1841,8 +1845,8 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
         offset += 2;
         const playerId = view.getUint8(offset);
         offset += 1;
-        const sourceId = decodeAbilityId(view.getUint8(offset));
-        offset += 1;
+        const sourceId = decodeAbilityId(view.getUint16(offset, true));
+        offset += 2;
         const spriteId = decodeProjectileSprite(view.getUint8(offset) & 0x0f);
         offset += 1;
         const x = view.getInt16(offset, true);

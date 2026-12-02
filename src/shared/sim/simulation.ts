@@ -206,7 +206,7 @@ export class GameSimulation {
   constructor(seed?: number) {
     this.rng = createRng(seed);
     this.spatialHash = new SpatialHash<EnemyEntity>(64);
-    this.bossAI = new BossAIManager();
+    this.bossAI = new BossAIManager(() => this.rng.next());
 
     // Initialize a default solo local player so UI/menu queries always have a valid player
     this.createPlayerState(DEFAULT_LOCAL_PLAYER_ID, 'mage');
@@ -616,7 +616,7 @@ export class GameSimulation {
       pendingArtifactChoices: [],
     };
     this.players.set(id, player);
-    this.abilityRunners.set(id, new AbilityRunner());
+    this.abilityRunners.set(id, new AbilityRunner(() => this.rng.next()));
     return player;
   }
 
