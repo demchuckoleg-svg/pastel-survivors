@@ -146,6 +146,13 @@ const GUMMY_SWARM_RETARGET_DECAY = 0.75;
 const TOFFEE_TWISTER_TICK_DAMAGE_MULT = 0.06;
 
 export class AbilityRunner {
+  /** Uniform [0, 1) source; the sim passes its seeded RNG so runs are reproducible. */
+  private readonly rand: () => number;
+
+  constructor(rand: () => number = Math.random) {
+    this.rand = rand;
+  }
+
   private projectiles: ActiveProjectile[] = [];
   private beams: ActiveBeam[] = [];
   private novas: ActiveNova[] = [];
@@ -793,7 +800,7 @@ export class AbilityRunner {
           orbitRadius,
           itemRadius: Math.max(14, area * 0.85),
           angularSpeed: stats.speed / Math.max(30, orbitRadius),
-          baseAngle: Math.random() * Math.PI * 2,
+          baseAngle: this.rand() * Math.PI * 2,
           damage,
           knockback: kb,
           age: 0,
@@ -840,10 +847,10 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const tx = t
-            ? t.x + (Math.random() - 0.5) * 16
+            ? t.x + (this.rand() - 0.5) * 16
             : p.x + Math.cos(baseAngle + i * 0.9) * (95 + i * 28);
           const ty = t
-            ? t.y + (Math.random() - 0.5) * 16
+            ? t.y + (this.rand() - 0.5) * 16
             : p.y + Math.sin(baseAngle + i * 0.9) * (95 + i * 28);
           this.strikes.push({
             sourceId: 'earth_spike',
@@ -869,11 +876,11 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const tx = t
-            ? t.x + (Math.random() - 0.5) * 32
-            : p.x + (Math.random() - 0.5) * 340;
+            ? t.x + (this.rand() - 0.5) * 32
+            : p.x + (this.rand() - 0.5) * 340;
           const ty = t
-            ? t.y + (Math.random() - 0.5) * 32
-            : p.y + (Math.random() - 0.5) * 260;
+            ? t.y + (this.rand() - 0.5) * 32
+            : p.y + (this.rand() - 0.5) * 260;
           this.strikes.push({
             sourceId: 'meteor_rain',
             visualKind: 'meteor',
@@ -1035,9 +1042,9 @@ export class AbilityRunner {
         const coneRad = 0.66; // ~38 degrees
         for (let i = 0; i < count; i++) {
           const t = count === 1 ? 0.5 : i / (count - 1);
-          const jitter = (Math.random() - 0.5) * 0.05;
+          const jitter = (this.rand() - 0.5) * 0.05;
           const angle = baseAngle - coneRad / 2 + coneRad * t + jitter;
-          const spd = stats.speed * (0.92 + Math.random() * 0.16);
+          const spd = stats.speed * (0.92 + this.rand() * 0.16);
           this.projectiles.push({
             kind: 'linear',
             sourceId: 'shotgun_blast',
@@ -1171,7 +1178,7 @@ export class AbilityRunner {
           const idx = this.turrets.indexOf(oldest);
           if (idx >= 0) this.turrets.splice(idx, 1);
         }
-        const placeAngle = baseAngle + (Math.random() - 0.5) * 0.9;
+        const placeAngle = baseAngle + (this.rand() - 0.5) * 0.9;
         const tx = p.x + Math.cos(placeAngle) * 44;
         const ty = p.y + Math.sin(placeAngle) * 44;
         this.turrets.push({
@@ -1201,8 +1208,8 @@ export class AbilityRunner {
         const cx = target ? target.x : p.x + Math.cos(baseAngle) * 150;
         const cy = target ? target.y : p.y + Math.sin(baseAngle) * 150;
         for (let i = 0; i < count; i++) {
-          const jx = (Math.random() - 0.5) * area * 0.5;
-          const jy = (Math.random() - 0.5) * area * 0.5;
+          const jx = (this.rand() - 0.5) * area * 0.5;
+          const jy = (this.rand() - 0.5) * area * 0.5;
           this.strikes.push({
             sourceId: 'rain_of_arrows',
             visualKind: 'arrow_rain',
@@ -1266,7 +1273,7 @@ export class AbilityRunner {
           orbitRadius,
           itemRadius: Math.max(16, area * 0.85),
           angularSpeed: stats.speed / Math.max(30, orbitRadius),
-          baseAngle: Math.random() * Math.PI * 2,
+          baseAngle: this.rand() * Math.PI * 2,
           damage,
           knockback: kb,
           age: 0,
@@ -1419,10 +1426,10 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const hx = t
-            ? t.x + (Math.random() - 0.5) * 18
+            ? t.x + (this.rand() - 0.5) * 18
             : p.x + Math.cos(baseAngle + i * 1.2) * 120;
           const hy = t
-            ? t.y + (Math.random() - 0.5) * 18
+            ? t.y + (this.rand() - 0.5) * 18
             : p.y + Math.sin(baseAngle + i * 1.2) * 120;
           this.strikes.push({
             sourceId: 'holy_hammer',
@@ -1549,10 +1556,10 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const tx = t
-            ? t.x + (Math.random() - 0.5) * 18
+            ? t.x + (this.rand() - 0.5) * 18
             : p.x + Math.cos(baseAngle + (i - (count - 1) / 2) * 0.35) * (120 + i * 24);
           const ty = t
-            ? t.y + (Math.random() - 0.5) * 18
+            ? t.y + (this.rand() - 0.5) * 18
             : p.y + Math.sin(baseAngle + (i - (count - 1) / 2) * 0.35) * (120 + i * 24);
           this.zones.push({
             sourceId: 'acid_flask',
@@ -1615,7 +1622,7 @@ export class AbilityRunner {
           orbitRadius,
           itemRadius: Math.max(14, area * 0.8),
           angularSpeed: stats.speed / Math.max(32, orbitRadius),
-          baseAngle: Math.random() * Math.PI * 2,
+          baseAngle: this.rand() * Math.PI * 2,
           damage,
           knockback: kb,
           age: 0,
@@ -2020,7 +2027,7 @@ export class AbilityRunner {
           orbitRadius,
           itemRadius: Math.max(15, area * 0.85),
           angularSpeed: stats.speed / Math.max(30, orbitRadius),
-          baseAngle: Math.random() * Math.PI * 2,
+          baseAngle: this.rand() * Math.PI * 2,
           damage,
           knockback: kb,
           age: 0,
@@ -2061,10 +2068,10 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const tx = t
-            ? t.x + (Math.random() - 0.5) * 16
+            ? t.x + (this.rand() - 0.5) * 16
             : p.x + Math.cos(baseAngle + (i - (count - 1) / 2) * 0.45) * 95;
           const ty = t
-            ? t.y + (Math.random() - 0.5) * 16
+            ? t.y + (this.rand() - 0.5) * 16
             : p.y + Math.sin(baseAngle + (i - (count - 1) / 2) * 0.45) * 95;
           this.strikes.push({
             sourceId: 'red_bean_smash',
@@ -2270,8 +2277,8 @@ export class AbilityRunner {
           if (idx >= 0) this.prisms.splice(idx, 1);
           else break;
         }
-        const a = baseAngle + (Math.random() - 0.5) * 1.4;
-        const dist = 75 + Math.random() * 45;
+        const a = baseAngle + (this.rand() - 0.5) * 1.4;
+        const dist = 75 + this.rand() * 45;
         const px = p.x + Math.cos(a) * dist;
         const py = p.y + Math.sin(a) * dist;
         this.prisms.push({
@@ -3060,7 +3067,7 @@ export class AbilityRunner {
         // Perpetual dark-arcane orbiting orbs + emit_homing_bolts + gravity_drag
         const orbitRadius = 88 * Math.sqrt(ctx.stats.areaMult);
         const existing = this.orbits.find((o) => o.sourceId === 'eclipse_singularity');
-        const startAngle = existing ? existing.baseAngle : Math.random() * Math.PI * 2;
+        const startAngle = existing ? existing.baseAngle : this.rand() * Math.PI * 2;
         this.orbits = this.orbits.filter((o) => o.sourceId !== 'eclipse_singularity');
         this.orbits.push({
           sourceId: 'eclipse_singularity',
@@ -3089,11 +3096,11 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const mx = t
-            ? t.x + (Math.random() - 0.5) * 40
-            : p.x + (Math.random() - 0.5) * 380;
+            ? t.x + (this.rand() - 0.5) * 40
+            : p.x + (this.rand() - 0.5) * 380;
           const my = t
-            ? t.y + (Math.random() - 0.5) * 40
-            : p.y + (Math.random() - 0.5) * 280;
+            ? t.y + (this.rand() - 0.5) * 40
+            : p.y + (this.rand() - 0.5) * 280;
           this.strikes.push({
             sourceId: 'cataclysm',
             visualKind: 'cataclysm_meteor',
@@ -3278,7 +3285,7 @@ export class AbilityRunner {
           const idx = this.turrets.indexOf(oldest);
           if (idx >= 0) this.turrets.splice(idx, 1);
         }
-        const placeAngle = baseAngle + (existing.length * 2.1) + (Math.random() - 0.5) * 0.5;
+        const placeAngle = baseAngle + (existing.length * 2.1) + (this.rand() - 0.5) * 0.5;
         const tx = p.x + Math.cos(placeAngle) * 54;
         const ty = p.y + Math.sin(placeAngle) * 54;
         this.turrets.push({
@@ -3416,10 +3423,10 @@ export class AbilityRunner {
         for (let i = 0; i < count; i++) {
           const t = targets[i];
           const hx = t
-            ? t.x + (Math.random() - 0.5) * 28
+            ? t.x + (this.rand() - 0.5) * 28
             : p.x + Math.cos(baseAngle + i * 1.25) * 145;
           const hy = t
-            ? t.y + (Math.random() - 0.5) * 28
+            ? t.y + (this.rand() - 0.5) * 28
             : p.y + Math.sin(baseAngle + i * 1.25) * 145;
           this.strikes.push({
             sourceId: 'divine_judgment',
@@ -3756,7 +3763,7 @@ export class AbilityRunner {
           orbitRadius,
           itemRadius: 20,
           angularSpeed: stats.speed / Math.max(36, orbitRadius),
-          baseAngle: Math.random() * Math.PI * 2,
+          baseAngle: this.rand() * Math.PI * 2,
           damage,
           knockback: kb,
           age: 0,
@@ -3912,7 +3919,7 @@ export class AbilityRunner {
           orbitRadius,
           itemRadius: 19,
           angularSpeed: stats.speed / Math.max(36, orbitRadius),
-          baseAngle: Math.random() * Math.PI * 2,
+          baseAngle: this.rand() * Math.PI * 2,
           damage,
           knockback: kb,
           age: 0,
@@ -4673,7 +4680,7 @@ export class AbilityRunner {
               });
             } else {
               // Reflect sharply if no un-hit neighbor
-              const na = proj.rotation + Math.PI * 0.72 + (Math.random() - 0.5) * 0.5;
+              const na = proj.rotation + Math.PI * 0.72 + (this.rand() - 0.5) * 0.5;
               proj.vx = Math.cos(na) * proj.speed;
               proj.vy = Math.sin(na) * proj.speed;
               proj.rotation = na;
@@ -4764,7 +4771,7 @@ export class AbilityRunner {
     knockback: number,
     ctx: CombatContext
   ): void {
-    const base = Math.random() * Math.PI * 2;
+    const base = this.rand() * Math.PI * 2;
     for (let i = 0; i < count; i++) {
       const a = base + (i * Math.PI * 2) / count;
       this.projectiles.push({
@@ -5252,7 +5259,7 @@ export class AbilityRunner {
           const spikeCount = 5;
           const ringDist = s.radius * 0.78;
           for (let k = 0; k < spikeCount; k++) {
-            const a = (k * Math.PI * 2) / spikeCount + Math.random() * 0.2;
+            const a = (k * Math.PI * 2) / spikeCount + this.rand() * 0.2;
             this.strikes.push({
               sourceId: 'cataclysm',
               visualKind: 'earth_spike',
@@ -5434,8 +5441,8 @@ export class AbilityRunner {
               sourceId: 'artillery_barrage',
               visualKind: 'arrow_rain',
               spriteId: 'arrow',
-              x: target.x + (Math.random() - 0.5) * 36,
-              y: target.y + (Math.random() - 0.5) * 36,
+              x: target.x + (this.rand() - 0.5) * 36,
+              y: target.y + (this.rand() - 0.5) * 36,
               radius: 72 * ctx.stats.areaMult,
               color: PALETTE.mintDark,
               damage: t.damage * 1.15,
@@ -6180,7 +6187,7 @@ export class AbilityRunner {
         } else if (b.variant === 'pinball' && b.bouncesLeft > 0) {
           b.bouncesLeft--;
           b.damage *= 1 + b.bounceDamageBonus;
-          const reflect = Math.atan2(b.y - e.y, b.x - e.x) + (Math.random() - 0.5) * 0.4;
+          const reflect = Math.atan2(b.y - e.y, b.x - e.x) + (this.rand() - 0.5) * 0.4;
           b.vx = Math.cos(reflect) * b.speed;
           b.vy = Math.sin(reflect) * b.speed;
           break;

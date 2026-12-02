@@ -250,6 +250,12 @@ function createEmptyAttackData(): BossAttackData {
 
 export class BossAIManager {
   private readonly runtimes = new Map<number, BossRuntime>();
+  /** Uniform [0, 1) source; the sim passes its seeded RNG so runs are reproducible. */
+  private readonly rand: () => number;
+
+  constructor(rand: () => number = Math.random) {
+    this.rand = rand;
+  }
 
   public reset(): void {
     this.runtimes.clear();
@@ -285,7 +291,7 @@ export class BossAIManager {
       scaleX: 1,
       scaleY: 1,
       airborne: false,
-      orbitDir: Math.random() < 0.5 ? 1 : -1,
+      orbitDir: this.rand() < 0.5 ? 1 : -1,
       data: createEmptyAttackData(),
     });
   }
@@ -592,7 +598,7 @@ export class BossAIManager {
       return w;
     });
 
-    let roll = Math.random() * totalWeight;
+    let roll = this.rand() * totalWeight;
     for (let i = 0; i < candidates.length; i++) {
       roll -= weights[i];
       if (roll <= 0) return candidates[i];
@@ -709,7 +715,7 @@ export class BossAIManager {
         ];
         data.beamLength = 540;
         data.beamHalfWidth = 16;
-        data.rotDir = Math.random() < 0.5 ? 1 : -1;
+        data.rotDir = this.rand() < 0.5 ? 1 : -1;
         data.rotSpeed = 0.48 + Math.min(0.32, rt.cycle * 0.08) + (rt.enraged ? 0.1 : 0);
         break;
       }
@@ -816,7 +822,7 @@ export class BossAIManager {
         const maxMarks = (ctx.playerCount ?? aliveList.length) <= 1 ? 1 : Math.min(2, aliveList.length);
         const shuffled = [...aliveList];
         for (let i = shuffled.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
+          const j = Math.floor(this.rand() * (i + 1));
           const tmp = shuffled[i];
           shuffled[i] = shuffled[j];
           shuffled[j] = tmp;
@@ -1203,7 +1209,7 @@ export class BossAIManager {
               enemy.x,
               enemy.y,
               6,
-              Math.random() * Math.PI,
+              this.rand() * Math.PI,
               155 + rt.cycle * 12,
               Math.round(dmg * 0.65),
               7,
@@ -1297,8 +1303,8 @@ export class BossAIManager {
         rt.data.tickTimer -= dt;
         if (rt.data.tickTimer <= 0) {
           rt.data.tickTimer = 0.08;
-          const a = rt.data.beamAngles[Math.floor(Math.random() * rt.data.beamAngles.length)] ?? 0;
-          const d = 50 + Math.random() * (rt.data.beamLength * 0.7);
+          const a = rt.data.beamAngles[Math.floor(this.rand() * rt.data.beamAngles.length)] ?? 0;
+          const d = 50 + this.rand() * (rt.data.beamLength * 0.7);
           ctx.spawnParticles(
             enemy.x + Math.cos(a) * d,
             enemy.y + Math.sin(a) * d,
@@ -1463,8 +1469,8 @@ export class BossAIManager {
         rt.data.tickTimer -= dt;
         if (rt.data.tickTimer <= 0) {
           rt.data.tickTimer = 0.1;
-          const a = rt.data.beamAngles[Math.floor(Math.random() * rt.data.beamAngles.length)] ?? 0;
-          const d = 60 + Math.random() * (rt.data.beamLength * 0.75);
+          const a = rt.data.beamAngles[Math.floor(this.rand() * rt.data.beamAngles.length)] ?? 0;
+          const d = 60 + this.rand() * (rt.data.beamLength * 0.75);
           ctx.spawnParticles(
             enemy.x + Math.cos(a) * d,
             enemy.y + Math.sin(a) * d,

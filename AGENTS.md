@@ -49,7 +49,7 @@
   - Only touch `src/shared/protocol.ts` and `src/server/` when network state or events change.
 - **Avoid full-file rewrites on large files:** `simulation.ts`, `abilityRunner.ts`, `game.ts`, `uiManager.ts`, `protocol.ts`, and `coopVfx.ts` are multi-thousand-line files — always make targeted, contiguous edits.
 - **Verification:** Verify changes with `npm run typecheck` (root + shared + server tsconfigs), `npm run build`, and `npm run build:server`. Run `npm run test:ws` when touching `protocol.ts` / `src/server/`. Don't build ad-hoc integration test loops.
-- **Balance changes must be measured:** For any change to damage, HP, XP, spawn or boss curves, run `npm run sim:balance` (optionally `-- --heroes … --minutes 60 --mode mortal`) before and after, and compare kills/min, level timings, fusion timings and boss kill times. The bot is weak, so compare relative shifts rather than absolute numbers.
+- **Balance changes must be measured:** For any change to damage, HP, XP, spawn or boss curves, run `npm run sim:balance` (optionally `-- --heroes … --minutes 60 --mode mortal`) before and after, and compare kills/min, level timings, fusion timings and boss kill times. The bot is weak, so compare relative shifts rather than absolute numbers. Runs are reproducible: the same `--seed` gives identical output, so a pure refactor must leave the harness output byte-for-byte unchanged. Never call `Math.random()` in `src/shared/sim/`; use the sim's seeded `rng` (passed into `AbilityRunner` and `BossAIManager`).
 
 ## 4. Critical Gameplay & Technical Invariants
 - **Solo + Co-op Parity:** Changes in `src/shared/` must keep Solo Offline mode working identically alongside Online Co-op.
