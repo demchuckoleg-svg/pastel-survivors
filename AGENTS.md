@@ -7,9 +7,10 @@
 - **Client (`src/client/`):** HTML5 2D Canvas renderer with 60 Hz snapshot interpolation, local prediction, procedural pixel sprites, Web Audio SFX, and responsive desktop/mobile HUD.
 
 ## 2. Repository Map (Where Things Live)
+- **`src/shared/heroes/<hero>/`** — Per-hero modules: `abilities.ts` (that hero's 16 ability defs, as a base-10 and a sweet-6 group) and `fusions.ts` (its 8 fusions, as a base-5 and a sweet-3 group). `heroes/builders.ts` holds the shared `passive` / `step` / `buildSynergy` helpers. `data/abilities.ts` and `evolutions.ts` spread these groups in a fixed order: **that order is a wire contract** (protocol ability codes), so new heroes append at the end.
 - **`src/shared/evolutions.ts`** — Dedicated branching synergy evolutions module (40 class-exclusive synergies × 2 tactical forks = 80 branches: 8 fusions per hero, Branch A `SWARM` vs Branch B `BOSS` / `TEAM`), re-exported from `src/shared/data/abilities.ts` and `src/shared/data/synergies.ts`.
 - **`src/shared/data/`**
-  - `abilities.ts` — 80 class-exclusive sweet abilities (16 per class × 5 classes, zero overlap, no shared ability pool; `sprinkle_chakram` is Mochi Brawler exclusive), base stats, level scaling, Lv 5/10 passives (re-exports `src/shared/evolutions.ts`).
+  - `abilities.ts` — assembles (from `heroes/*/abilities.ts`) 80 class-exclusive sweet abilities (16 per class × 5 classes, zero overlap, no shared ability pool; `sprinkle_chakram` is Mochi Brawler exclusive), base stats, level scaling, Lv 5/10 passives (re-exports `src/shared/evolutions.ts`).
   - `synergies.ts` — Re-exports branching synergy evolution definitions from `src/shared/evolutions.ts`.
   - `classes.ts` — 5 playable heroes (`mage` CC/AOE, `ranger` BURST, `knight` TANK, `alchemist` SUPPORT, `mochi_brawler` VAMP), role stats, starting abilities, `MAX_FUSION_SLOTS = 3`, `FUSION_UNLOCK_LEVELS = [25, 50, 75]`.
   - `cakeStack.ts` — **Cake Stack layered damage scaling**: Flavor tags (`ABILITY_FLAVORS`, 5 flavors), Sugar Ratios (`getSugarRatio`), Sugar Cube / Golden Spoon / Fusion Tier / Overcharge / Sweet Streak / Double-Dip / Melt constants & helpers, `bakeCakeStackIntoStats`.
