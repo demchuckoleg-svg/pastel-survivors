@@ -1,4 +1,5 @@
 /** Co-op frame rendering (interpolated world from the server). */
+import { renderWaveOverlay } from '../waveBanner';
 import { CLASSES } from '@shared/data/classes';
 import { BOSSES, ENEMIES } from '@shared/data/enemies';
 import { PALETTE } from '@shared/data/palette';
@@ -156,6 +157,7 @@ export function renderCoop(g: GameEngine): void {
   renderFloatingNumbers(g, ctx);
   renderCoopOffscreenIndicators(g, ctx, world, width, height);
 
+  renderWaveOverlay(g, ctx, width, height);
   if (g.bossAlertTimer > 0) {
     renderBossAlertBanner(g, ctx, width);
   }

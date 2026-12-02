@@ -13,6 +13,7 @@ import type {
   SynergyId,
 } from './data/types';
 import { EVOLUTION_BRANCH_IDS } from './evolutions';
+import { WAVE_THEME_IDS, type WaveThemeId } from './data/waves';
 import type {
   BossPhaseState,
   GameState,
@@ -78,6 +79,9 @@ export const SnapshotHeaderFlag = {
   COOP_PACE: 1 << 1,
   STATE_SHIFT: 2,
   STATE_MASK: 0b0001_1100,
+  /** Active themed wave, index into `WAVE_THEME_IDS` (0 = mixed horde). */
+  WAVE_SHIFT: 5,
+  WAVE_MASK: 0b1110_0000,
 } as const;
 
 /** Client INPUT flags byte. */
@@ -582,6 +586,8 @@ export interface WireSnapshot {
   nextBossSec: number;
   paceMode: RoomPaceMode;
   state: GameState;
+  /** Active themed wave (snapshot header bits 5-7; older servers send 0 = mixed). */
+  waveTheme: WaveThemeId;
   /** Personal XP sync for the receiving player. */
   selfPlayerId: number;
   selfXp: number;
@@ -1011,6 +1017,9 @@ export function encodeSnapshot(
   if (hasBoss) headerFlags |= SnapshotHeaderFlag.HAS_BOSS;
   if (snapshot.paceMode === 'coop_pace') headerFlags |= SnapshotHeaderFlag.COOP_PACE;
   headerFlags |= (encodeGameState(snapshot.state) << SnapshotHeaderFlag.STATE_SHIFT) & SnapshotHeaderFlag.STATE_MASK;
+  headerFlags |=
+    (Math.max(0, WAVE_THEME_IDS.indexOf(snapshot.waveTheme)) << SnapshotHeaderFlag.WAVE_SHIFT) &
+    SnapshotHeaderFlag.WAVE_MASK;
   view.setUint8(offset, headerFlags);
   offset += 1;
 
@@ -1173,6 +1182,9 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
   const state = decodeGameState(
     (headerFlags & SnapshotHeaderFlag.STATE_MASK) >> SnapshotHeaderFlag.STATE_SHIFT
   );
+  const waveTheme: WaveThemeId =
+    WAVE_THEME_IDS[(headerFlags & SnapshotHeaderFlag.WAVE_MASK) >> SnapshotHeaderFlag.WAVE_SHIFT] ??
+    'mixed';
 
   const selfPlayerId = view.getUint8(offset);
   offset += 1;
@@ -1332,6 +1344,7 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
     nextBossSec,
     paceMode,
     state,
+    waveTheme,
     selfPlayerId,
     selfXp,
     selfXpToNext,

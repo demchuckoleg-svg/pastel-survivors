@@ -216,6 +216,7 @@ function testProtocolBinaryRoundTrips(): void {
     nextBossSec: 280,
     paceMode: 'coop_pace',
     state: 'playing',
+    waveTheme: 'ranged',
     selfPlayerId: 1,
     selfXp: 120,
     selfXpToNext: 240,
@@ -295,6 +296,8 @@ function testProtocolBinaryRoundTrips(): void {
   assert.equal(decoded.elapsedMs, 2100);
   assert.equal(decoded.kills, 15);
   assert.equal(decoded.paceMode, 'coop_pace');
+  assert.equal(decoded.waveTheme, 'ranged');
+  assert.equal(decoded.state, 'playing');
   assert.equal(decoded.selfPlayerId, 1);
   assert.equal(decoded.selfXp, 120);
   assert.equal(decoded.selfXpToNext, 240);

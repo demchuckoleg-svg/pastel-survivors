@@ -1,4 +1,5 @@
 /** Solo frame rendering (local simulation state). */
+import { renderWaveOverlay } from '../waveBanner';
 import { BOSSES } from '@shared/data/enemies';
 import { PALETTE } from '@shared/data/palette';
 import {
@@ -116,6 +117,7 @@ export function renderSolo(g: GameEngine): void {
   }
   renderFloatingNumbers(g, ctx);
   renderOffscreenIndicators(g, ctx, width, height);
+  renderWaveOverlay(g, ctx, width, height);
   if (g.bossAlertTimer > 0) {
     renderBossAlertBanner(g, ctx, width);
   }

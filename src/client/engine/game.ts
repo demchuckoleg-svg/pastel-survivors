@@ -1,3 +1,4 @@
+import { createWaveBannerState, updateWaveBanner, type WaveBannerState } from './waveBanner';
 import { getSweetStreakBonus } from '@shared/data/cakeStack';
 import { ARTIFACTS } from '@shared/data/artifacts';
 import { MAX_FUSION_SLOTS } from '@shared/data/classes';
@@ -269,6 +270,7 @@ export class GameEngine {
   /** @internal */ bossAlertTitle = '';
   /** @internal */ bossAlertSubtitle = '';
   /** @internal */ bossAlertColor: string = PALETTE.coral;
+  /** @internal */ waveBanner: WaveBannerState = createWaveBannerState();
 
   // Reusable solo input map to avoid per-frame allocations
   private readonly localInputMap = new Map<string, PlayerInput>();
@@ -461,6 +463,7 @@ export class GameEngine {
     this.groundDecals.length = 0;
     this.heroAttackTimers.clear();
     this.bossAlertTimer = 0;
+    this.waveBanner = createWaveBannerState();
     this.sessionMode = 'solo';
     this.coopState = 'menu';
     this.callbacks.onCoopUpgradeChoices?.(null);
@@ -859,6 +862,7 @@ export class GameEngine {
     this.groundDecals.length = 0;
     this.heroAttackTimers.clear();
     this.bossAlertTimer = 0;
+    this.waveBanner = createWaveBannerState();
 
     this.sim.setArenaViewport(this.viewportWidth, this.viewportHeight);
     this.telemetry.reset({ mode: 'solo', heroId, players: 1, build: '' });
@@ -1189,6 +1193,7 @@ export class GameEngine {
     if (this.bossAlertTimer > 0) {
       this.bossAlertTimer = Math.max(0, this.bossAlertTimer - dt);
     }
+    updateWaveBanner(this, this.sim.getWaveTheme(), dt);
 
     this.localInputMap.set(DEFAULT_LOCAL_PLAYER_ID, this.buildLocalPlayerInput());
     const events = this.sim.step(dt, this.localInputMap);

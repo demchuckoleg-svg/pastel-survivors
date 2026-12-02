@@ -147,15 +147,16 @@ export const RANGER_FUSIONS = {
       name: 'Kettle Corn Broadside',
       shortTag: 'SWARM · BLAST',
       color: PALETTE.coral,
-      description: '9 wide explosive shells scatter piercing shrapnel and heavy knockback.',
+      description: '8 wide explosive shells scatter piercing shrapnel and heavy knockback.',
       evolvedSpec: {
         behavior: 'projectile',
-        summary: '9 wide coral blast shells that detonate into piercing shrapnel bursts.',
+        summary: '8 wide coral blast shells that detonate into piercing shrapnel bursts.',
         specialMechanics: ['explosive_cone', 'cluster_shrapnel', 'heavy_knockback'],
+        // Trimmed from 58 dmg × 9 shells (~-30% output): it did 59% of a 20-min Ranger run's damage.
         stats: {
-          damage: 58,
+          damage: 46,
           cooldown: 1.28,
-          count: 9,
+          count: 8,
           area: 74,
           pierce: 2,
           duration: 1.15,

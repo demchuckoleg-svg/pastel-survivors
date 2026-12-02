@@ -885,6 +885,7 @@ export class GameRoom {
       nextBossSec: Math.ceil(this.sim.getNextBossCountdownSec()),
       paceMode: this.sim.getPaceMode(),
       state: this.sim.getState(),
+      waveTheme: this.sim.getWaveTheme(),
       selfPlayerId,
       selfXp,
       selfXpToNext,
