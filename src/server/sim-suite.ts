@@ -56,6 +56,9 @@ interface WindowStats {
   /** Share of the window spent below 30% HP. */
   timeBelow30Pct: number;
   deaths: number;
+  /** Golden Spoons held and the Cake Tier multiplier at window end (boss-reward check). */
+  goldenSpoons: number;
+  cakeTierMult: number;
   topSources: { id: string; share: number }[];
 }
 
@@ -218,6 +221,8 @@ function run(o: Options): unknown {
         hpLowPct: o.mode === 'god' ? 100 : Math.round(wLow * 100),
         timeBelow30Pct: round3(wBelow30 / winSec),
         deaths: wDeaths,
+        goldenSpoons: p.goldenSpoons,
+        cakeTierMult: round3(p.computedStats.cakeTierMult),
         topSources: top,
       });
       wKills0 = kills;
@@ -256,6 +261,8 @@ function run(o: Options): unknown {
     mode: o.mode,
     finalLevel: p.level,
     finalMaxHp: Math.round(p.maxHp),
+    goldenSpoons: p.goldenSpoons,
+    bossesKilled: bosses.filter((b) => b.durationSec !== null).length,
     deaths: deaths.map((d) => round2(d / 60)),
     heartsCollected: heartsTotal,
     heartsWasted,

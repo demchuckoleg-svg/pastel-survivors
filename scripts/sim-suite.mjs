@@ -173,6 +173,9 @@ function summarize(suite) {
       deathsAfter10: median(runs.map((r) => r.deaths.filter((d) => d >= 10).length)),
       firstDeath: median(runs.map((r) => (r.deaths.length ? r.deaths[0] : null))),
       hearts: median(runs.map((r) => r.heartsCollected)),
+      spoons: median(runs.map((r) => r.goldenSpoons)),
+      bossesKilled: median(runs.map((r) => r.bossesKilled)),
+      cakeTierEnd: median(runs.map((r) => r.windows.at(-1)?.cakeTierMult ?? null)),
       heartsWastedShare: median(runs.map((r) => (r.heartsCollected ? r.heartsWasted / r.heartsCollected : 0))),
       runTopShare: median(runs.map((r) => r.runTopSources[0]?.share ?? 0)),
       runTopShareMax: Math.max(...runs.map((r) => r.runTopSources[0]?.share ?? 0)),
@@ -203,11 +206,11 @@ function report(suite) {
   L.push('');
   L.push(`Targets: boss fight ${TARGETS.bossMin}–${TARGETS.bossMax}s (⚠ under ${TARGETS.bossMeltBelow}s or over ${TARGETS.bossWallAbove}s), top source ≤ ${TARGETS.topShareMax * 100}% of run damage. Values are medians over seeds.`);
   L.push('');
-  L.push('| Hero | Final Lv | Max HP | Deaths (after 10m) | Hearts (wasted) | Top source share (max) | Top source | Fusions at (min) |');
-  L.push('|---|---|---|---|---|---|---|---|');
+  L.push('| Hero | Final Lv | Max HP | Deaths (after 10m) | Hearts (wasted) | Top source share (max) | Top source | Fusions at (min) | Bosses killed / Spoons / Tiers@end |');
+  L.push('|---|---|---|---|---|---|---|---|---|');
   for (const [hero, h] of Object.entries(s)) {
     const share = `${fmt(h.runTopShare * 100)}% (${fmt(h.runTopShareMax * 100)}%)${h.runTopShareMax > TARGETS.topShareMax ? ' ⚠' : ''}`;
-    L.push(`| ${hero} | ${fmt(h.finalLevel)} | ${fmt(h.finalMaxHp)} | ${fmt(h.deathsTotal)} (${fmt(h.deathsAfter10)}) | ${fmt(h.hearts)} (${fmt(h.heartsWastedShare * 100)}%) | ${share} | ${h.runTopIds} | ${fmt(h.fusion1, 1)} / ${fmt(h.fusion2, 1)} / ${fmt(h.fusion3, 1)} |`);
+    L.push(`| ${hero} | ${fmt(h.finalLevel)} | ${fmt(h.finalMaxHp)} | ${fmt(h.deathsTotal)} (${fmt(h.deathsAfter10)}) | ${fmt(h.hearts)} (${fmt(h.heartsWastedShare * 100)}%) | ${share} | ${h.runTopIds} | ${fmt(h.fusion1, 1)} / ${fmt(h.fusion2, 1)} / ${fmt(h.fusion3, 1)} | ${fmt(h.bossesKilled)} / ${fmt(h.spoons)} / ×${fmt(h.cakeTierEnd, 2)} |`);
   }
   L.push('');
   L.push('## Boss fights (seconds, median and range over seeds)');
@@ -239,15 +242,15 @@ function compare(a, b) {
   L.push('');
   L.push(`Before: ${a.meta.minutes} min, ${a.meta.mode}, seeds ${a.meta.seeds.join(',')}. After: ${b.meta.minutes} min, ${b.meta.mode}, seeds ${b.meta.seeds.join(',')}. Medians over seeds.`);
   L.push('');
-  L.push('| Hero | Final Lv | Max HP @end | Deaths (after 10m) | Hearts | Top source share | DPS @20m | DPS @40m |');
-  L.push('|---|---|---|---|---|---|---|---|');
+  L.push('| Hero | Final Lv | Max HP @end | Deaths (after 10m) | Hearts | Top source share | DPS @20m | DPS @40m | Bosses killed | Spoons | Tiers@end |');
+  L.push('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const hero of Object.keys(A)) {
     const x = A[hero];
     const y = B[hero];
     if (!y) continue;
     const at = (h, m) => h.curve.find((c) => c.min === m)?.dps ?? null;
     const shareFlag = y.runTopShareMax > TARGETS.topShareMax ? ' ⚠' : ' ✓';
-    L.push(`| ${hero} | ${arrow(x.finalLevel, y.finalLevel)} | ${arrow(x.finalMaxHp, y.finalMaxHp)} | ${arrow(x.deathsTotal, y.deathsTotal)} (${arrow(x.deathsAfter10, y.deathsAfter10)}) | ${arrow(x.hearts, y.hearts)} | ${arrow(x.runTopShare * 100, y.runTopShare * 100, 0, '%')}${shareFlag} | ${big(at(x, 20))} → ${big(at(y, 20))} | ${big(at(x, 40))} → ${big(at(y, 40))} |`);
+    L.push(`| ${hero} | ${arrow(x.finalLevel, y.finalLevel)} | ${arrow(x.finalMaxHp, y.finalMaxHp)} | ${arrow(x.deathsTotal, y.deathsTotal)} (${arrow(x.deathsAfter10, y.deathsAfter10)}) | ${arrow(x.hearts, y.hearts)} | ${arrow(x.runTopShare * 100, y.runTopShare * 100, 0, '%')}${shareFlag} | ${big(at(x, 20))} → ${big(at(y, 20))} | ${big(at(x, 40))} → ${big(at(y, 40))} | ${arrow(x.bossesKilled, y.bossesKilled)} | ${arrow(x.spoons, y.spoons)} | ${arrow(x.cakeTierEnd, y.cakeTierEnd, 2)} |`);
   }
   L.push('');
   L.push(`## Boss fight seconds (target ${TARGETS.bossMin}–${TARGETS.bossMax}s)`);
