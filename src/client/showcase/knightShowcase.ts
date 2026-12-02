@@ -67,7 +67,7 @@ const SCENES: Scene[] = [
   },
   {
     id: 'shockwave_stomp',
-    name: 'Pudding Stomp',
+    name: 'Chilled Pudding Stomp',
     note: 'A jiggling caramel ring wobbles out while pudding droplets splash and fall.',
     period: 1.2,
     enemies: fixed([{ x: 150, y: 80 }, { x: 40, y: 160 }, { x: 150, y: 170 }]),
@@ -104,7 +104,7 @@ const SCENES: Scene[] = [
   },
   {
     id: 'holy_hammer',
-    name: 'Meringue Hammer',
+    name: 'Frozen Meringue Hammer',
     note: 'A light column marks the spot, the hammer spins down, and meringue puffs burst out.',
     period: 1.6,
     enemies: fixed([{ x: 240, y: 110 }]),
