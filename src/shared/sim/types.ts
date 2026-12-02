@@ -35,7 +35,7 @@ export type RoomMode = 'solo' | 'coop';
 
 /**
  * Lobby pace mode:
- * - `standard`: Classic 30-minute timeline (1.0x time scaling, bosses at 10:00, 20:00, 30:00).
+ * - `standard`: Classic 30-minute timeline (1.0x time scaling, first boss at 10:00, then every 5:00).
  * - `coop_pace`: Default for co-op (1.5x time scaling, bosses at 5:00, 10:00, 15:00, 20:00).
  */
 export type RoomPaceMode = 'standard' | 'coop_pace';

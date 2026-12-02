@@ -427,6 +427,25 @@ runTest('Player-count scaling (1P vs 4P), 350 enemy cap overflow, and Standard v
   stdRoom.addPlayer('p2', 'knight');
   stdRoom.startMatch();
   assert.equal(stdRoom.sim.getNextBossCountdownSec(), 600, 'Standard mode first boss at 10:00 (600s)');
+  for (const pl of stdRoom.sim.getPlayers()) {
+    pl.activeSlots = [];
+    pl.invulnTimer = 9999;
+  }
+  const stdBossTimes: number[] = [];
+  for (let sec = 0; sec < 1205; sec++) {
+    if (stdRoom.sim.enemies.length > 20) {
+      stdRoom.sim.enemies = stdRoom.sim.enemies.filter((e) => e.isBoss);
+    }
+    const tick = stdRoom.step(1.0);
+    for (const ev of tick.events) {
+      if (ev.type === 'BossSpawned') stdBossTimes.push(Math.round(stdRoom.sim.getElapsedRunSec()));
+    }
+  }
+  assert.deepEqual(
+    stdBossTimes,
+    [600, 900, 1200],
+    'Standard mode: first boss at 10:00, then every 5:00 (15:00, 20:00)'
+  );
 });
 
 // ============================================================================

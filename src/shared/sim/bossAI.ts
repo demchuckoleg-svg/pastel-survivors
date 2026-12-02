@@ -161,7 +161,7 @@ export function getBossScaledHp(
 }
 
 /**
- * Faster cooldown multiplier as bosses cycle every 10 minutes (and -15% when Enraged <50% HP).
+ * Faster cooldown multiplier as bosses cycle through `BOSS_ORDER` (and -15% when Enraged <50% HP).
  */
 export function getBossCooldownScale(encounterIndex: number, enraged: boolean): number {
   const cycle = getBossCycle(encounterIndex);
