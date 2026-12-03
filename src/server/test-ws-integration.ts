@@ -364,6 +364,7 @@ function testProtocolBinaryRoundTrips(): void {
       isCrit: true,
       shattered: true,
       silent: false,
+      sourceId: 'sanctuary_choir_a',
     },
     { type: 'EnemyKilled', enemyId: 7, enemyType: 'golem', isBoss: false, x: 320, y: 110 },
     {
@@ -431,6 +432,7 @@ function testProtocolBinaryRoundTrips(): void {
   if (decodedEvents[1].type === 'DamageNumber') {
     assert.equal(decodedEvents[1].amount, 145);
     assert.equal(decodedEvents[1].isCrit, true);
+    assert.equal(decodedEvents[1].sourceId, 'sanctuary_choir_a');
   }
 
   // Cake Stack big damage numbers survive the compact 16-bit mantissa/exponent encoding
@@ -453,6 +455,7 @@ function testProtocolBinaryRoundTrips(): void {
   if (bigHits[0].type === 'DamageNumber') {
     assert.ok(Math.abs(bigHits[0].amount - 12_345_678) / 12_345_678 < 0.001);
     assert.equal(bigHits[0].doubleDip, true);
+    assert.equal(bigHits[0].sourceId, undefined);
   }
 
   assert.equal(decodedEvents[3].type, 'BossTelegraph');

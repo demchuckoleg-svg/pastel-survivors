@@ -208,7 +208,7 @@ export function buildComputedStats(
         cooldownReduction += slot.level * 0.012;
         break;
       case 'vanilla_censer':
-        hpRegenBonus += slot.level * 0.35;
+        hpRegenBonus += slot.level * 0.2;
         pickupRadiusMult += slot.level * 0.06;
         break;
       case 'mochi_glaze_wraps':

@@ -84,7 +84,9 @@ export function updateZones(r: AbilityRunner, dt: number, ctx: CombatContext): v
             z.y,
             z.radius,
             z.healPerTick,
-            ctx.stats.hasOverhealToShield
+            ctx.stats.hasOverhealToShield,
+            z.sourceId,
+            z.tickInterval
           );
         } else {
           const pd = Math.hypot(ctx.player.x - z.x, ctx.player.y - z.y);

@@ -184,6 +184,8 @@ export class GameSimulation {
   private asyncLevelUps = false;
   private tickCount = 0;
   private elapsedRunSec = 0;
+  /** Last heal-zone tick per `${playerId}|${sourceId}` (see healAlliesInRadius stackKey). */
+  private readonly zoneHealLastSec = new Map<string, number>();
 
   // Reference viewport / arena dimensions used for wave spawn & recycle rings
   private arenaWidth = 1280;
@@ -727,6 +729,7 @@ export class GameSimulation {
 
     this.tickCount = 0;
     this.elapsedRunSec = 0;
+    this.zoneHealLastSec.clear();
     this.nextEnemyId = 1;
     this.nextPickupId = 1;
     this.nextChoiceBatchId = 1;
@@ -3636,7 +3639,7 @@ export class GameSimulation {
         const ally = this.players.get(id);
         return ally && ally.alive && !ally.downed ? { x: ally.x, y: ally.y } : null;
       },
-      healAlliesInRadius: (x, y, radius, amount, allowOverhealShield = false) => {
+      healAlliesInRadius: (x, y, radius, amount, allowOverhealShield = false, stackKey, stackWindowSec) => {
         const rSq = radius * radius;
         let count = 0;
         for (const ally of this.players.values()) {
@@ -3644,6 +3647,13 @@ export class GameSimulation {
           const dx = ally.x - x;
           const dy = ally.y - y;
           if (dx * dx + dy * dy <= rSq) {
+            if (stackKey && stackWindowSec) {
+              // Overlapping heal pools of the same kind heal once per tick, not once per pool.
+              const key = `${ally.id}|${stackKey}`;
+              const last = this.zoneHealLastSec.get(key);
+              if (last !== undefined && this.elapsedRunSec - last < stackWindowSec * 0.9) continue;
+              this.zoneHealLastSec.set(key, this.elapsedRunSec);
+            }
             this.healPlayer(
               amount,
               ally.id,

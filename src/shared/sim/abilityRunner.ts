@@ -90,7 +90,10 @@ export interface CombatContext {
     y: number,
     radius: number,
     amount: number,
-    allowOverhealShield?: boolean
+    allowOverhealShield?: boolean,
+    /** Heal zones: one heal per player per `stackKey` per `stackWindowSec`, so overlapping pools of the same kind don't stack. */
+    stackKey?: string,
+    stackWindowSec?: number
   ) => number;
   grantShieldInRadius?: (
     x: number,
