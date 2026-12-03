@@ -766,8 +766,10 @@
   color: #f7e6a8;
 }
 
-/* Mobile / Touch Landscape -> Right Edge (vertical stack, keeps left thumb joystick & center clear) */
-@media (pointer: coarse) and (orientation: landscape), (max-height: 520px) and (orientation: landscape) {
+/* Every non-phone screen (desktop, tablet, phone landscape) -> Right Edge
+   (vertical stack, keeps left thumb joystick, bottom loadout dock & center clear).
+   Only phone-sized portrait screens use the Top Strip below. */
+@media (min-width: 600px), (orientation: landscape) {
   .live-upgrade-layer {
     align-items: center;
     justify-content: flex-end;
@@ -790,8 +792,8 @@
     padding: 5px 8px 5px 6px;
   }
 
-  .live-upgrade-hotkey {
-    display: none;
+  .live-upgrade-cards.fork-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .live-upgrade-copy {
@@ -806,8 +808,15 @@
   }
 }
 
-/* Mobile / Touch Portrait -> Top Strip (below top HUD bar, keeps bottom/left joystick & center clear) */
-@media (max-width: 820px) and (orientation: portrait) {
+/* Touch screens have no 1/2/3 keys to show on the side stack */
+@media (pointer: coarse) {
+  .live-upgrade-hotkey {
+    display: none;
+  }
+}
+
+/* Phone Portrait -> Top Strip (below top HUD bar, keeps bottom/left joystick & center clear) */
+@media (max-width: 599px) and (orientation: portrait) {
   .live-upgrade-layer {
     align-items: flex-start;
     justify-content: center;
