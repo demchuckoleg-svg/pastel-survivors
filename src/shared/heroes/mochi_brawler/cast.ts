@@ -46,7 +46,8 @@ export const MOCHI_BRAWLER_CASTS = {
 
   caramel_uppercut: (r, { stats, ctx, damage, area, kb, count }) => {
     const swings = Math.min(3, count);
-    const pullRadius = Math.max(area * 1.45, 130);
+    // Pull reaches just past the hit radius (area × 1.08): was max(area × 1.45, 130), ~20% shorter now.
+    const pullRadius = Math.max(area * 1.15, 105);
     for (let i = 0; i < swings; i++) {
       const delay = i * 0.14;
       const spawnUppercut = (): void => {
