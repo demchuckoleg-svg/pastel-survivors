@@ -29,7 +29,7 @@ import {
 import {
   THEMED_WAVE_AFTER_BOSS_DELAY_SEC,
   THEMED_WAVE_DURATION_SEC,
-  THEMED_WAVE_MIN_BOSSES_DEFEATED,
+  THEMED_WAVE_FIRST_SEC,
   THEMED_WAVE_GAP_SEC,
   WAVE_THEMES,
   pickThemedArchetype,
@@ -213,7 +213,7 @@ export class GameSimulation {
   /** Themed wave director (data/waves.ts). */
   private waveTheme: WaveThemeId = 'mixed';
   private waveThemeEndSec = 0;
-  private nextThemedWaveSec = 0;
+  private nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
   private lastThemedWave: WaveThemeId = 'mixed';
 
   // Reusable buffers
@@ -743,7 +743,7 @@ export class GameSimulation {
     this.bossesDefeated = 0;
     this.waveTheme = 'mixed';
     this.waveThemeEndSec = 0;
-    this.nextThemedWaveSec = 0;
+    this.nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
     this.lastThemedWave = 'mixed';
 
     this.enemies.length = 0;
@@ -2776,7 +2776,7 @@ export class GameSimulation {
       }
       return;
     }
-    if (this.bossesDefeated >= THEMED_WAVE_MIN_BOSSES_DEFEATED && now >= this.nextThemedWaveSec) {
+    if (now >= this.nextThemedWaveSec) {
       this.waveTheme = pickThemedWave(this.getEffectiveMinutes(), this.lastThemedWave, this.rng.next());
       this.lastThemedWave = this.waveTheme;
       this.waveThemeEndSec = now + THEMED_WAVE_DURATION_SEC;
