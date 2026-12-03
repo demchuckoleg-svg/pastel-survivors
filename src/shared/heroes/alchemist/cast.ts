@@ -89,7 +89,8 @@ export const ALCHEMIST_CASTS = {
 
   protective_ward: (r, { stats, ctx, p, damage, area, kb, count }) => {
     const auraRadius = 135 * ctx.stats.areaMult * (ctx.stats.hasAuraRadiusBoost ? 1.25 : 1);
-    const shieldAmount = Math.max(4, Math.round(4 + damage * 0.16));
+    // Shields scale off recipe damage, not the Cake-Stack-inflated cast damage (AGENTS.md invariant).
+    const shieldAmount = Math.max(4, Math.round(4 + (stats.recipeDamage ?? stats.damage) * 0.16));
     ctx.grantShieldInRadius?.(p.x, p.y, auraRadius, shieldAmount, 3.0);
     const orbitRadius = 68 * Math.sqrt(ctx.stats.areaMult);
     r.orbits = r.orbits.filter((o) => o.sourceId !== 'protective_ward');

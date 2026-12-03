@@ -2442,6 +2442,7 @@ export class GameSimulation {
 
     // Execute all active abilities & evolved synergies for every alive (non-downed) player
     for (const player of this.players.values()) {
+      if (player.downed) this.abilityRunners.get(player.id)?.ageTotemsWhileDowned(dt);
       if (!player.alive || player.downed) continue;
       const runner = this.abilityRunners.get(player.id);
       if (!runner) continue;
@@ -2700,7 +2701,10 @@ export class GameSimulation {
       // Check if any deployed Revive Totem / Aegis Lantern covers this downed ally
       let totemBoostMult = 1.0;
       let totemSoloRate = 0;
-      for (const runner of this.abilityRunners.values()) {
+      for (const [ownerId, runner] of this.abilityRunners) {
+        // A totem's solo self-revive is for teammates: an Alchemist downed inside their own
+        // totem could revive alone forever, which made them unkillable in co-op.
+        const isOwnTotem = ownerId === downedPlayer.id;
         const totems = runner.getActiveTotems();
         for (let ti = 0; ti < totems.length; ti++) {
           const t = totems[ti];
@@ -2708,7 +2712,7 @@ export class GameSimulation {
           const tdy = t.y - downedPlayer.y;
           if (tdx * tdx + tdy * tdy <= t.radius * t.radius) {
             totemBoostMult = Math.max(totemBoostMult, t.reviveBoostMult);
-            totemSoloRate = Math.max(totemSoloRate, t.soloReviveRate);
+            if (!isOwnTotem) totemSoloRate = Math.max(totemSoloRate, t.soloReviveRate);
           }
         }
       }

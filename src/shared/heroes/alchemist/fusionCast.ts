@@ -26,7 +26,8 @@ export const ALCHEMIST_FUSION_CASTS = {
         maxLife: stats.duration,
         tickTimer: 0.1,
         tickInterval: 0.8,
-        healPerTick: Math.max(2, Math.round(2 + damage * 0.05)),
+        // Heals scale off recipe damage, not the Cake-Stack-inflated cast damage (AGENTS.md invariant).
+        healPerTick: Math.max(2, Math.round(2 + (stats.recipeDamage ?? stats.damage) * 0.05)),
         grantHasteSec: 2.2,
       });
       ctx.spawnRingParticle(zx, zy, PALETTE.butter, zoneRadius, 0.4);
