@@ -306,7 +306,7 @@ const GAPS = [
   ['level10', 'Level at 10:00', 0, 'XP pickup and pick order'],
   ['kpm', 'Kills per minute', 0, 'damage build (pick order) and how close the bot fights'],
   ['fusionSec', 'First fusion at (s)', 0, 'fusion priority: rush the pair that completes a fusion'],
-  ['fusionShare', 'Fusion share of damage', 2, 'which fusion/branch the bot takes (it always takes A)'],
+  ['fusionShare', 'Fusion share of damage', 2, 'which fusion and fork the bot takes (default bot: fork A; use --fusions to sweep)'],
   ['topShare', 'Top source share', 2, 'pick spread: the bot levels different weapons than you'],
   ['crit', 'Crit chance %', 0, 'pick scoring: the bot takes crit passives you skip'],
   ['takenPctPerMin', 'Damage taken (% Max HP / min)', 1, 'kiting: keep distance from the horde'],
