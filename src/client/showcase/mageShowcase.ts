@@ -298,16 +298,19 @@ function fusionScenes(): Scene[] {
       name: br === 'a' ? 'Chocolate Eclipse · Glazed Donut Halo' : 'Chocolate Eclipse · Dark Truffle Barrage',
       note:
         br === 'a'
-          ? 'Sprinkled glazed donuts orbit with a gravity ripple pulling inward, firing cocoa bolts.'
-          : 'Dense truffles recoil and puff each time they fire a cocoa truffle.',
+          ? 'Sprinkled glazed donuts orbit with a gravity ripple pulling inward. No bolts.'
+          : 'No orbit: rapid volleys of homing cocoa truffles fly straight from the hero.',
       period: 3,
       enemies: fixed([{ x: 250, y: 60 }, { x: 290, y: 150 }]),
       build: (t: number, s: SceneState) => {
-        s.orbiters.push({ sourceId: `eclipse_singularity_${br}`, visualKind: 'singularity', spriteId: 'shadow', color: PALETTE.lavenderDark, count: br === 'a' ? 4 : 3, orbitRadius: 78, itemRadius: 22, angularSpeed: 1.6, baseAngle: t * 1.6, age: t } as Loose);
-        const bt = t % 1;
-        if (bt < 0.7) {
+        if (br === 'a') {
+          s.orbiters.push({ sourceId: 'eclipse_singularity_a', visualKind: 'singularity', spriteId: 'shadow', color: PALETTE.lavenderDark, count: 4, orbitRadius: 78, itemRadius: 22, angularSpeed: 1.6, baseAngle: t * 1.6, age: t } as Loose);
+          return;
+        }
+        for (let v = 0; v < 3; v++) {
+          const bt = (t + v * 0.23) % 0.7;
           const k = bt / 0.7;
-          s.projectiles.push(proj({ kind: 'homing', sourceId: 'eclipse_singularity', spriteId: 'shadow', color: PALETTE.lavenderDark, x: HERO.x + 70 + k * 170, y: HERO.y - 20 - k * 40, vx: 240, vy: -60, age: bt, maxLife: 0.7 }));
+          s.projectiles.push(proj({ kind: 'homing', sourceId: 'eclipse_singularity_b', spriteId: 'shadow', color: PALETTE.rose, x: HERO.x + 20 + k * 220, y: HERO.y - 10 + (v - 1) * 30 * (1 - k) - k * 40, vx: 300, vy: -60, age: bt, maxLife: 0.7 }));
         }
       },
     })),

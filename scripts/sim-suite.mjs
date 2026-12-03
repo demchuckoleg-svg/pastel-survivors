@@ -6,6 +6,7 @@
  *   npm run sim:suite                                    # 5 heroes × 5 seeds, 43 min (the 40m boss gets 3 min), revive mode
  *   npm run sim:suite -- --seeds 1,2,3 --minutes 30 --heroes ranger,mage --out sim-out/main
  *   npm run sim:suite -- --compare sim-out/main.json sim-out/branch.json --out sim-out/diff
+ *   npm run sim:suite -- --heroes mage --fusion eclipse_singularity --branch B --out sim-out/eclipse-b   (steer the bot into one fusion fork)
  *   npm run sim:suite -- --heroes mage --minutes 12 --csv-dir sim-out/csv   # + one game-format CSV per run
  *     (compare with your own exported runs: node scripts/telemetry-compare.mjs --player my.csv --sim sim-out/csv)
  *   npm run sim:suite -- --heroes mage --fusions all --seeds 1,2   # one bot build per fusion branch
@@ -44,6 +45,8 @@ function parseArgs(argv) {
     else if (k === '--mode') o.mode = v;
     else if (k === '--jobs') o.jobs = Number(v);
     else if (k === '--out') o.out = v;
+    else if (k === '--fusion') o.fusion = v;
+    else if (k === '--branch') o.branch = v;
     else if (k === '--compare') o.compare = [argv[i + 1], argv[i + 2]];
     else if (k === '--csv-dir') o.csvDir = v;
     else if (k === '--fusions') o.fusions = v;
@@ -96,7 +99,11 @@ async function runAll(o) {
       const job = jobs[next++];
       const out = await new Promise((resolve, reject) => {
         const args = ['dist-server/sim-suite.js', '--hero', job.hero, '--seed', String(job.seed), '--minutes', String(o.minutes), '--mode', o.mode];
-        if (job.fusion) args.push('--fusion', job.fusion);
+        // A swept branch id (`x_a` / `x_b`) maps to --fusion x --branch A|B.
+        const fusion = job.fusion ? job.fusion.replace(/_[ab]$/, '') : o.fusion;
+        const branch = job.fusion ? job.fusion.slice(-1).toUpperCase() : o.branch;
+        if (fusion) args.push('--fusion', fusion);
+        if (branch) args.push('--branch', branch);
         if (o.csvDir) args.push('--csv', `${o.csvDir}/pastel-run-sim-${job.hero}${job.fusion ? `-${job.fusion}` : ''}-s${job.seed}.csv`);
         const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
         let buf = '';

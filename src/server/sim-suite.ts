@@ -9,7 +9,6 @@
  *
  * Usage: node dist-server/sim-suite.js --hero ranger --seed 7 --minutes 40 [--mode revive|god] [--every 5]
  *          [--csv out/run.csv]   (also write the run as a game-format telemetry CSV)
- *          [--fusion eclipse_singularity_a]   (steer the bot's build toward one fusion branch)
  *          [--list-fusions mage]   (print that hero's fusion branch ids and exit)
  */
 import { writeFileSync } from 'node:fs';
@@ -27,11 +26,12 @@ interface Options {
   mode: 'revive' | 'god';
   every: number;
   csv: string | null;
-  fusion: string | null;
+  fusion?: string;
+  branch?: 'A' | 'B';
 }
 
 function parseArgs(argv: readonly string[]): Options {
-  const o: Options = { hero: 'ranger', seed: 1234, minutes: 43, mode: 'revive', every: 5, csv: null, fusion: null };
+  const o: Options = { hero: 'ranger', seed: 1234, minutes: 43, mode: 'revive', every: 5, csv: null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = argv[i + 1];
@@ -41,11 +41,12 @@ function parseArgs(argv: readonly string[]): Options {
     else if (k === '--mode' && (v === 'revive' || v === 'god')) o.mode = v;
     else if (k === '--every' && v) o.every = Number(v);
     else if (k === '--csv' && v) o.csv = v;
-    else if (k === '--fusion' && v) o.fusion = v;
     else if (k === '--list-fusions' && v) {
       console.log(JSON.stringify(fusionBranchIds(v)));
       process.exit(0);
     }
+    else if (k === '--fusion' && v) o.fusion = v;
+    else if (k === '--branch' && (v === 'A' || v === 'B')) o.branch = v;
   }
   return o;
 }
@@ -92,9 +93,9 @@ function run(o: Options): unknown {
   const sim = new GameSimulation(o.seed);
   sim.startRun([{ id: 'p1', heroId: o.hero }], { seed: o.seed, mode: 'solo', asyncLevelUps: true });
   const p = sim.getPlayer('p1')!;
-  const bot = createSimBot(sim, 'p1', { returnToGems: true, targetFusion: o.fusion ?? undefined });
+  const bot = createSimBot(sim, 'p1', { returnToGems: true, focusFusion: o.fusion, branch: o.branch });
   const inputs = new Map<string, PlayerInput>([['p1', bot.input]]);
-  const tel = o.csv ? new SimTelemetry(sim, 'p1', o.hero, `seed=${o.seed} mode=${o.mode}${o.fusion ? ` fusion=${o.fusion}` : ''}`) : null;
+  const tel = o.csv ? new SimTelemetry(sim, 'p1', o.hero, `seed=${o.seed} mode=${o.mode}${o.fusion ? ` fusion=${o.fusion}_${(o.branch ?? 'A').toLowerCase()}` : ''}`) : null;
 
   const dt = 1 / 20;
   const totalSec = o.minutes * 60;
@@ -273,7 +274,7 @@ function run(o: Options): unknown {
 
   return {
     hero: o.hero,
-    ...(o.fusion ? { targetFusion: o.fusion } : {}),
+    ...(o.fusion ? { targetFusion: `${o.fusion}_${(o.branch ?? 'A').toLowerCase()}` } : {}),
     seed: o.seed,
     minutes: o.minutes,
     mode: o.mode,

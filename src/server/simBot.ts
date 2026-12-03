@@ -31,12 +31,10 @@ export interface SimBotOptions {
    * human would hit). Off by default so `sim:balance` baselines stay byte-for-byte stable.
    */
   returnToGems?: boolean;
-  /**
-   * Steer the build toward one fusion branch (e.g. `eclipse_singularity_a`): its two component
-   * abilities are picked and levelled first, and that fusion (and branch) wins its card. Lets a
-   * suite test every fusion branch instead of whatever the bot drifts into. Off by default.
-   */
-  targetFusion?: string;
+  /** Steer picks toward this fusion's two abilities so a specific fusion can be measured. */
+  focusFusion?: string;
+  /** Which fork to take on a fusion card (default `A`, the historical bot behaviour). */
+  branch?: 'A' | 'B';
 }
 
 /** Every fusion branch id for a hero (`<synergy>_a` / `<synergy>_b`), for `--fusions all`. */
@@ -49,25 +47,26 @@ export function fusionBranchIds(heroId: string): string[] {
 export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBotOptions = {}): SimBot {
   const p = sim.getPlayer(playerId)!;
   const owns = (id: string): boolean => p.activeSlots.some((s) => s.id === id);
-  const target = opts.targetFusion
-    ? Object.values(SYNERGIES).find((s) => opts.targetFusion === `${s.id}_a` || opts.targetFusion === `${s.id}_b`)
-    : undefined;
-  if (opts.targetFusion && !target) throw new Error(`unknown fusion branch ${opts.targetFusion}`);
-  const targetKey = opts.targetFusion?.endsWith('_b') ? 'B' : 'A';
-  const targetOwned = (): boolean => !!target && p.ownedSynergies.has(target.id);
+
+  const preferB = opts.branch === 'B';
+  const focus = opts.focusFusion ? SYNERGIES[opts.focusFusion as keyof typeof SYNERGIES] : undefined;
+  if (opts.focusFusion && !focus) throw new Error(`unknown fusion ${opts.focusFusion}`);
+  const focusIds = new Set<string>(focus ? focus.requires : []);
+  const focusOwned = (): boolean => !!focus && p.ownedSynergies.has(focus.id);
 
   const score = (c: LevelUpChoice): number => {
-    if (target && !targetOwned()) {
-      if (c.kind === 'synergy') {
-        if (c.synergyId === target.id) return 1100 - (c.branchKey === targetKey ? 0 : 1);
-        return 250 - (c.branchKey === 'A' ? 0 : 1); // keep the first slot for the target fusion
-      }
-      if (c.kind === 'ability' && c.abilityId && target.requires.includes(c.abilityId)) return 800 + (c.nextLevel ?? 0);
-      // Keep ability slots free for the components still missing.
-      const missing = target.requires.filter((id) => !owns(id)).length;
-      if (c.kind === 'ability' && c.isNew && MAX_ACTIVE_ABILITY_SLOTS - p.activeSlots.length <= missing) return 50;
+    if (focus && !focusOwned()) {
+      // Until the focus fusion is built: don't spend the first fusion slot on another fusion, and
+      // keep ability slots free for its components that are still missing.
+      if (c.kind === 'synergy' && c.synergyId !== focus.id) return 250 - ((c.branchKey === 'A') !== preferB ? 0 : 1);
+      const missing = focus.requires.filter((id) => !owns(id)).length;
+      if (c.kind === 'ability' && c.isNew && !(c.abilityId && focusIds.has(c.abilityId)) && MAX_ACTIVE_ABILITY_SLOTS - p.activeSlots.length <= missing) return 50;
     }
-    if (c.kind === 'synergy') return 1000 - (c.branchKey === 'A' ? 0 : 1);
+    if (c.kind === 'synergy') {
+      const focusBonus = focus && c.synergyId === focus.id ? 50 : 0;
+      return 1000 + focusBonus - ((c.branchKey === 'A') !== preferB ? 0 : 1);
+    }
+    if (c.abilityId && focusIds.has(c.abilityId)) return 800 + (c.nextLevel ?? 0);
     if (c.kind === 'artifact') return 900;
     if (c.kind === 'overcharge') return 150 + (c.synergyId ? 20 : 0);
     if (c.kind === 'mastery') return 1;
@@ -83,8 +82,8 @@ export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBot
   const act = (dt: number): SimEvent[] => {
     let picked: SimEvent[] = [];
     let pay = sim.getPersonalUpgradePayload(playerId);
-    // Targeted builds reroll (when the run has rerolls) a card set with nothing toward the fusion.
-    if (pay && target && !targetOwned() && sim.getRerollsLeftForPlayer(playerId) > 0) {
+    // Focused builds reroll (when the run has rerolls) a card set with nothing toward the fusion.
+    if (pay && focus && !focusOwned() && sim.getRerollsLeftForPlayer(playerId) > 0) {
       const useful = pay.choices.some((c) => score(c) >= 800);
       if (!useful && pay.choices.every((c) => c.kind === 'ability' || c.kind === 'mastery' || c.kind === 'overcharge')) {
         picked = sim.rerollUpgrade(playerId);

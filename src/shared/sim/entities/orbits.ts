@@ -56,44 +56,6 @@ export function updateOrbits(r: AbilityRunner, dt: number, ctx: CombatContext): 
       }
     }
 
-    // Eclipse Singularity emit_homing_bolts
-    if (orb.emitBoltTimer !== undefined) {
-      orb.emitBoltTimer -= dt;
-      if (orb.emitBoltTimer <= 0) {
-        orb.emitBoltTimer = 0.65;
-        const boltsToFire = Math.min(orb.count, 3);
-        for (let b = 0; b < boltsToFire; b++) {
-          const idx = Math.floor((b * orb.count) / boltsToFire);
-          const a = orb.baseAngle + (idx * Math.PI * 2) / orb.count;
-          const ox = p.x + Math.cos(a) * orb.orbitRadius;
-          const oy = p.y + Math.sin(a) * orb.orbitRadius;
-          r.projectiles.push({
-            kind: 'homing',
-            sourceId: 'eclipse_singularity',
-            spriteId: 'shadow',
-            color: PALETTE.lavenderDark,
-            x: ox,
-            y: oy,
-            vx: Math.cos(a) * 340,
-            vy: Math.sin(a) * 340,
-            speed: 340,
-            radius: 11,
-            damage: orb.damage * 0.75,
-            knockback: orb.knockback * 0.5,
-            pierceLeft: 1,
-            age: 0,
-            maxLife: 2.0,
-            rotation: a,
-            spinSpeed: 6,
-            scale: 1.85,
-            hitIds: new Set(),
-            turnRate: 8.5,
-            retargetOnPierce: true,
-          });
-        }
-      }
-    }
-
     // Whirlwind Tempest 360_cleave_pulse
     if (orb.cleavePulseTimer !== undefined) {
       orb.cleavePulseTimer -= dt;
