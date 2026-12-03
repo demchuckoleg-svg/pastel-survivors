@@ -188,8 +188,42 @@ export const MAGE_FUSION_CASTS = {
     ctx.addScreenShake(4.0, 0.18);
   },
 
-  eclipse_singularity: (r, { stats, ctx, damage, area, kb, count }) => {
-    // Perpetual dark-arcane orbiting orbs + emit_homing_bolts + gravity_drag
+  eclipse_singularity: (r, { stats, ctx, baseAngle, p, damage, area, kb, count, branch }) => {
+    if (branch.branch === 'B') {
+      // Dark Truffle Barrage (BOSS): no orbiting cores, just a rapid volley of homing truffles from the
+      // hero. Bolts are spawned in the cast so executeSynergy stamps the BOSS shred/crit on them.
+      for (let i = 0; i < count; i++) {
+        const a = baseAngle + (i - (count - 1) / 2) * 0.35;
+        r.projectiles.push({
+          kind: 'homing',
+          sourceId: 'eclipse_singularity',
+          spriteId: 'shadow',
+          color: PALETTE.rose,
+          x: p.x + Math.cos(a) * 18,
+          y: p.y + Math.sin(a) * 18,
+          vx: Math.cos(a) * stats.speed,
+          vy: Math.sin(a) * stats.speed,
+          speed: stats.speed,
+          radius: 12,
+          damage,
+          knockback: kb * 0.5,
+          pierceLeft: 1,
+          age: 0,
+          maxLife: stats.duration,
+          rotation: a,
+          spinSpeed: 6,
+          scale: 2.0,
+          hitIds: new Set(),
+          turnRate: 9,
+          retargetOnPierce: true,
+        });
+      }
+      return;
+    }
+    // Glazed Donut Halo (SWARM): perpetual orbiting donuts + gravity_drag, no bolts.
+    // Rings from earlier casts keep spinning until they expire (executeSynergy re-stamps them with the
+    // branch id, so this filter never removes them): short cooldowns and the Mirage Bell echo stack
+    // extra rings on purpose.
     const orbitRadius = 88 * Math.sqrt(ctx.stats.areaMult);
     const existing = r.orbits.find((o) => o.sourceId === 'eclipse_singularity');
     const startAngle = existing ? existing.baseAngle : r.rand() * Math.PI * 2;
@@ -209,7 +243,6 @@ export const MAGE_FUSION_CASTS = {
       age: 0,
       maxLife: Math.max(stats.duration, stats.cooldown * ctx.stats.cooldownMult + 0.35),
       hitCooldowns: existing ? existing.hitCooldowns : new Map(),
-      emitBoltTimer: 0.35,
       gravityDragRadius: 115 * ctx.stats.areaMult,
     });
   },

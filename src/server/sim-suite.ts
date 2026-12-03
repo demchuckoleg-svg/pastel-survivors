@@ -21,6 +21,8 @@ interface Options {
   minutes: number;
   mode: 'revive' | 'god';
   every: number;
+  fusion?: string;
+  branch?: 'A' | 'B';
 }
 
 function parseArgs(argv: readonly string[]): Options {
@@ -33,6 +35,8 @@ function parseArgs(argv: readonly string[]): Options {
     else if (k === '--minutes' && v) o.minutes = Number(v);
     else if (k === '--mode' && (v === 'revive' || v === 'god')) o.mode = v;
     else if (k === '--every' && v) o.every = Number(v);
+    else if (k === '--fusion' && v) o.fusion = v;
+    else if (k === '--branch' && (v === 'A' || v === 'B')) o.branch = v;
   }
   return o;
 }
@@ -79,7 +83,7 @@ function run(o: Options): unknown {
   const sim = new GameSimulation(o.seed);
   sim.startRun([{ id: 'p1', heroId: o.hero }], { seed: o.seed, mode: 'solo', asyncLevelUps: true });
   const p = sim.getPlayer('p1')!;
-  const bot = createSimBot(sim, 'p1', { returnToGems: true });
+  const bot = createSimBot(sim, 'p1', { returnToGems: true, focusFusion: o.fusion, branch: o.branch });
   const inputs = new Map<string, PlayerInput>([['p1', bot.input]]);
 
   const dt = 1 / 20;
