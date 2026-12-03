@@ -19,7 +19,16 @@ export interface SimBot {
   readonly input: PlayerInput;
 }
 
-export function createSimBot(sim: GameSimulation, playerId: string): SimBot {
+export interface SimBotOptions {
+  /**
+   * Keep a weak pull toward the nearest gem even when it is out of reach. Without it the bot can
+   * flee in a straight line from a capped horde forever, leaving every gem behind (a stall no
+   * human would hit). Off by default so `sim:balance` baselines stay byte-for-byte stable.
+   */
+  returnToGems?: boolean;
+}
+
+export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBotOptions = {}): SimBot {
   const p = sim.getPlayer(playerId)!;
   const owns = (id: string): boolean => p.activeSlots.some((s) => s.id === id);
 
@@ -90,6 +99,10 @@ export function createSimBot(sim: GameSimulation, playerId: string): SimBot {
         const pull = calm ? 0.9 : 0.6;
         mx += (gx / len) * pull;
         my += (gy / len) * pull;
+      } else if (opts.returnToGems && best < Infinity) {
+        const len = Math.hypot(gx, gy) || 1;
+        mx += (gx / len) * 0.7;
+        my += (gy / len) * 0.7;
       }
     }
     const mlen = Math.hypot(mx, my) || 1;

@@ -79,7 +79,7 @@ function run(o: Options): unknown {
   const sim = new GameSimulation(o.seed);
   sim.startRun([{ id: 'p1', heroId: o.hero }], { seed: o.seed, mode: 'solo', asyncLevelUps: true });
   const p = sim.getPlayer('p1')!;
-  const bot = createSimBot(sim, 'p1');
+  const bot = createSimBot(sim, 'p1', { returnToGems: true });
   const inputs = new Map<string, PlayerInput>([['p1', bot.input]]);
 
   const dt = 1 / 20;
