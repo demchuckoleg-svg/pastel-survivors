@@ -165,6 +165,35 @@
   color: #1f6f4a;
 }
 
+/* Recipe hint gets its own row and a light color so it reads on the dark cards */
+.live-upgrade-copy {
+  flex-wrap: wrap;
+}
+
+.live-upgrade-recipe-hint {
+  flex-basis: 100%;
+  text-align: left;
+  color: var(--text-muted);
+}
+
+.live-upgrade-recipe-hint.partner-owned {
+  color: #1f6f4a;
+}
+
+.live-upgrade-recipe-hint .recipe-hint-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 5px;
+}
+
+.live-upgrade-recipe-hint .recipe-hint-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border: 1px solid var(--outline);
+}
+
 /* Upgrade & Evolution Card Word-Wrapping & Overflow Prevention */
 .choice-card {
   min-width: 0;
@@ -429,4 +458,31 @@
 .px-pill-btn:hover {
   transform: translateY(-1px);
   filter: brightness(0.97);
+}
+
+/* Portrait top strip: centered hint; phones show only the icons (+[partner] → [fusion]) */
+@media (max-width: 820px) and (orientation: portrait) {
+  .live-upgrade-copy {
+    flex-wrap: nowrap;
+  }
+
+  .live-upgrade-recipe-hint {
+    flex-basis: auto;
+    text-align: center;
+  }
+}
+
+@media (max-width: 599px) and (orientation: portrait) {
+  .live-upgrade-recipe-hint .recipe-hint-name {
+    display: none;
+  }
+
+  .live-upgrade-recipe-hint .recipe-hint-part {
+    margin-right: 3px;
+  }
+
+  .live-upgrade-recipe-hint .recipe-hint-icon {
+    width: 16px;
+    height: 16px;
+  }
 }
