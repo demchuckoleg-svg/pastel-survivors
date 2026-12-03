@@ -778,7 +778,6 @@ export interface ActiveOrbitGroup {
   age: number;
   maxLife: number;
   hitCooldowns: Map<number, number>;
-  emitBoltTimer?: number;
   gravityDragRadius?: number;
   cleavePulseTimer?: number;
   shieldPulseTimer?: number;

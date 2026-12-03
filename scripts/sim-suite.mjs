@@ -6,6 +6,7 @@
  *   npm run sim:suite                                    # 5 heroes × 5 seeds, 43 min (the 40m boss gets 3 min), revive mode
  *   npm run sim:suite -- --seeds 1,2,3 --minutes 30 --heroes ranger,mage --out sim-out/main
  *   npm run sim:suite -- --compare sim-out/main.json sim-out/branch.json --out sim-out/diff
+ *   npm run sim:suite -- --heroes mage --fusion eclipse_singularity --branch B --out sim-out/eclipse-b   (steer the bot into one fusion fork)
  *
  * Targets (edit TARGETS below): boss fights 45–60 s, no single damage source above 50% of a
  * run, no bot deaths after the first 10 minutes.
@@ -37,6 +38,8 @@ function parseArgs(argv) {
     else if (k === '--mode') o.mode = v;
     else if (k === '--jobs') o.jobs = Number(v);
     else if (k === '--out') o.out = v;
+    else if (k === '--fusion') o.fusion = v;
+    else if (k === '--branch') o.branch = v;
     else if (k === '--compare') o.compare = [argv[i + 1], argv[i + 2]];
   }
   return o;
@@ -77,6 +80,8 @@ async function runAll(o) {
       const job = jobs[next++];
       const out = await new Promise((resolve, reject) => {
         const args = ['dist-server/sim-suite.js', '--hero', job.hero, '--seed', String(job.seed), '--minutes', String(o.minutes), '--mode', o.mode];
+        if (o.fusion) args.push('--fusion', o.fusion);
+        if (o.branch) args.push('--branch', o.branch);
         const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
         let buf = '';
         child.stdout.on('data', (d) => (buf += d));

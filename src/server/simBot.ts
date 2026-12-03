@@ -26,14 +26,26 @@ export interface SimBotOptions {
    * human would hit). Off by default so `sim:balance` baselines stay byte-for-byte stable.
    */
   returnToGems?: boolean;
+  /** Steer picks toward this fusion's two abilities so a specific fusion can be measured. */
+  focusFusion?: string;
+  /** Which fork to take on a fusion card (default `A`, the historical bot behaviour). */
+  branch?: 'A' | 'B';
 }
 
 export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBotOptions = {}): SimBot {
   const p = sim.getPlayer(playerId)!;
   const owns = (id: string): boolean => p.activeSlots.some((s) => s.id === id);
 
+  const preferB = opts.branch === 'B';
+  const focus = opts.focusFusion ? SYNERGIES[opts.focusFusion as keyof typeof SYNERGIES] : undefined;
+  const focusIds = new Set<string>(focus ? focus.requires : []);
+
   const score = (c: LevelUpChoice): number => {
-    if (c.kind === 'synergy') return 1000 - (c.branchKey === 'A' ? 0 : 1);
+    if (c.kind === 'synergy') {
+      const focusBonus = focus && c.synergyId === focus.id ? 50 : 0;
+      return 1000 + focusBonus - ((c.branchKey === 'A') !== preferB ? 0 : 1);
+    }
+    if (c.abilityId && focusIds.has(c.abilityId)) return 800 + (c.nextLevel ?? 0);
     if (c.kind === 'artifact') return 900;
     if (c.kind === 'overcharge') return 150 + (c.synergyId ? 20 : 0);
     if (c.kind === 'mastery') return 1;
