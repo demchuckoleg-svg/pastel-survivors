@@ -226,10 +226,13 @@ export const ALCHEMIST_ABILITIES = {
       step(9, '-0.1s Cooldown, +10 Damage', { cooldown: -0.1, damage: 10 }),
       step(10, '+16 Damage, +14 Splash Radius', { damage: 16, area: 14 }),
     ],
-    lv5Passive: passive('frost_tonic_lv5', '+8% All Area', { areaMult: 0.08 }),
-    lv10Passive: passive('frost_tonic_lv10', '+15% All Area, +12% Frosty Damage', {
-      areaMult: 0.15,
+    lv5Passive: passive('frost_tonic_lv5', '+8% All Area, +12% Frosty Damage', {
+      areaMult: 0.08,
       frostyDamage: 0.12,
+    }),
+    lv10Passive: passive('frost_tonic_lv10', '+15% All Area, +21% Frosty Damage', {
+      areaMult: 0.15,
+      frostyDamage: 0.21,
     }),
   },
 

@@ -95,7 +95,7 @@ export const ABILITY_FLAVORS: Record<AbilityId, FlavorTag> = {
   meteor_rain: 'toasty',
   boba_volley: 'fizzy',
   sour_candy_core: 'fizzy',
-  marshmallow_turret: 'toasty',
+  marshmallow_turret: 'frosty',
   cotton_candy_mist: 'fizzy',
   licorice_whip: 'chewy',
   rock_candy_prism: 'frosty',
@@ -118,15 +118,15 @@ export const ABILITY_FLAVORS: Record<AbilityId, FlavorTag> = {
   taffy_tether: 'chewy',
   cinnamon_boots: 'toasty',
 
-  // Knight — Toasty bakery steel vs Chewy chocolate heft
-  greatsword_cleave: 'chewy',
+  // Knight — Toasty bakery steel, Chewy chocolate heft & Frosty chilled desserts
+  greatsword_cleave: 'frosty',
   orbiting_blades: 'toasty',
   shield_bash: 'toasty',
-  shockwave_stomp: 'chewy',
+  shockwave_stomp: 'frosty',
   spinning_axe: 'toasty',
   chain_flail: 'chewy',
   ground_slam: 'chewy',
-  holy_hammer: 'toasty',
+  holy_hammer: 'frosty',
   spear_thrust: 'toasty',
   blade_dash: 'toasty',
   sponge_cake_padding: 'toasty',
@@ -154,7 +154,7 @@ export const ABILITY_FLAVORS: Record<AbilityId, FlavorTag> = {
   fizzy_soda_arc: 'fizzy',
   gelatin_dispenser: 'fruity',
 
-  // Mochi Brawler — Chewy mochi fists & Fruity vampiric berries, Toasty sesame
+  // Mochi Brawler — Chewy mochi fists & Fruity vampiric berries, Toasty sesame, Frosty mochi ice cream
   whipped_knuckles: 'chewy',
   caramel_uppercut: 'chewy',
   berry_dropkick: 'fruity',
@@ -164,10 +164,10 @@ export const ABILITY_FLAVORS: Record<AbilityId, FlavorTag> = {
   matcha_palm: 'toasty',
   red_bean_smash: 'chewy',
   sesame_flurry: 'toasty',
-  syrup_counter: 'chewy',
+  syrup_counter: 'frosty',
   sprinkle_chakram: 'fizzy',
   mochi_glaze_wraps: 'chewy',
-  lychee_haymaker_wave: 'fruity',
+  lychee_haymaker_wave: 'frosty',
   yuzu_adrenaline: 'fruity',
   taro_seismic_line: 'fruity',
   mango_salsa_ring: 'fruity',

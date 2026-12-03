@@ -276,7 +276,7 @@ export const MOCHI_BRAWLER_FUSIONS = {
     color: PALETTE.peach,
     requires: ['sesame_flurry', 'syrup_counter'],
     description:
-      'Vampiric elastic guard counters + sesame bursts forged from Sesame Flurry + Mochi Guard Counter.',
+      'Vampiric elastic guard counters + sesame bursts forged from Sesame Flurry + Mochi Ice Guard.',
     branchA: {
       role: 'SWARM',
       name: 'Vortex Counter-Slam',
@@ -414,7 +414,7 @@ export const MOCHI_BRAWLER_SWEET_FUSIONS = {
     color: PALETTE.butter,
     requires: ['lychee_haymaker_wave', 'yuzu_adrenaline'],
     description:
-      'Punch-mimicking afterimages + yuzu adrenaline forged from Phantom Afterimage + Yuzu Sugar Rush.',
+      'Punch-mimicking afterimages + yuzu adrenaline forged from Lychee Sorbet Afterimage + Yuzu Sugar Rush.',
     branchA: {
       role: 'SWARM',
       name: 'Twin Echo Brawlers',

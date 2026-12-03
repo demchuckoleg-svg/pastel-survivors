@@ -356,7 +356,7 @@ function fusionScenes(): Scene[] {
     ...(['a', 'b'] as const).map((br) => ({
       ...F,
       id: `smores_foundry_${br}`,
-      name: br === 'a' ? "S'mores Foundry · Tri-Prism Lattice" : "S'mores Foundry · Boss-Focus Refractor",
+      name: br === 'a' ? 'Crystal Pop Foundry · Tri-Prism Lattice' : 'Crystal Pop Foundry · Boss-Focus Refractor',
       note:
         br === 'a'
           ? 'The prism triangle draws its rainbow lasers on with a quick line wipe.'
