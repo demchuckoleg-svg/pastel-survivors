@@ -630,7 +630,7 @@ export class GameSimulation {
         retributionBuffTimer: 0,
         activeSlots: [],
         goldenSpoons: this.bossesDefeated,
-      }),
+      }, { coop: this.mode === 'coop' }),
       masteryCount: 0,
       sugarBonus: 0,
       nextSugarCubeSec: 0,
@@ -1334,7 +1334,7 @@ export class GameSimulation {
 
   private recomputeStats(player: PlayerState, healOnMaxHpGain: boolean): void {
     const prevMaxHp = player.maxHp;
-    player.computedStats = buildComputedStats(player);
+    player.computedStats = buildComputedStats(player, { coop: this.mode === 'coop' });
     player.speed = player.computedStats.moveSpeed;
     player.maxHp = player.computedStats.maxHp;
     if (!player.downed && healOnMaxHpGain && player.maxHp > prevMaxHp) {

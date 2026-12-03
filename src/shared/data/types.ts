@@ -275,6 +275,8 @@ export interface ClassBaseStats {
   hpRegen: number;
   /** Baseline direct damage multiplier (e.g. Alchemist 0.68 support role). */
   baseDamageMult?: number;
+  /** Extra direct damage multiplier in co-op rooms only (e.g. Alchemist 0.88: her team-buff kit carries her there). */
+  coopDamageMult?: number;
   /** Baseline area multiplier (e.g. Ranger 0.85 tight precision role). */
   baseAreaMult?: number;
   /** Multiplier against Bosses & Elites (Mage 0.78, Ranger 1.35). */

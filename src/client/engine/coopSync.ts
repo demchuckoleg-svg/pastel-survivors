@@ -545,7 +545,7 @@ export function handleCoopUpgradeApplied(
     level: lp?.level ?? 1,
     ownedSynergies: prog.ownedSynergies,
     goldenSpoons: g.coopWorld?.bossesDefeated ?? 0,
-  });
+  }, { coop: true });
 
   // Clear active strip immediately when no more queued batches remain
   if (msg.remainingQueueCount === 0) {
