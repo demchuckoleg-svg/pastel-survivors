@@ -301,6 +301,16 @@ export function renderSettingsView(ui: UIManager): void {
           </button>
         </div>
 
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <div class="settings-row-title">${t('settings.screenShake', 'Screen Shake')}</div>
+            <div class="settings-row-desc">${t('settings.screenShakeDesc', 'Camera shake on big hits, boss slams and knockdowns. Low graphics also turns it off.')}</div>
+          </div>
+          <button type="button" class="px-btn ${ui.game.isScreenShakeEnabled() ? 'px-btn-mint' : 'px-btn-coral'}" data-menu-shake>
+            ${ui.game.isScreenShakeEnabled() ? t('settings.shakeOn', 'SHAKE: ON') : t('settings.shakeOff', 'SHAKE: OFF')}
+          </button>
+        </div>
+
         <div class="settings-row settings-row-danger">
           <div class="settings-row-text">
             <div class="settings-row-title">${t('records.reset', 'Reset Save Data')}</div>
@@ -345,6 +355,13 @@ export function renderSettingsView(ui: UIManager): void {
     updateMuteButtons(ui, ui.game.audio.isMuted());
   });
 
+  ui.menuLayer.querySelector<HTMLButtonElement>('[data-menu-shake]')?.addEventListener('click', () => {
+    ui.game.audio.unlock();
+    ui.game.audio.playClick();
+    ui.game.toggleScreenShake();
+    renderMainMenu(ui);
+  });
+
   ui.menuLayer.querySelector('[data-settings-reset]')?.addEventListener('click', () => {
     ui.game.audio.unlock();
     ui.game.audio.playClick();
@@ -365,6 +382,7 @@ export function renderSettingsView(ui: UIManager): void {
     ui.game.audio.setMuted(false);
     ui.game.input.setAimMode('auto');
     ui.game.setGraphicsQuality('medium');
+    if (!ui.game.isScreenShakeEnabled()) ui.game.toggleScreenShake();
     updateMuteButtons(ui, false);
     updateAimButtons(ui, 'auto');
     updateGraphicsButtons(ui, 'medium');
