@@ -218,7 +218,7 @@ function fusionScenes(): Scene[] {
       ...F,
       id: 'firestorm_a',
       name: 'Caramel Cyclone · Toffee Twister',
-      note: 'Five fire twisters spiral outward, each ringed by caramel drips with embers rising.',
+      note: 'Four fire twisters spiral outward, each ringed by caramel drips with embers rising.',
       period: 2.4,
       enemies: fixed(ring(5, 95, HERO.x + 40)),
       build: (t, s) => {

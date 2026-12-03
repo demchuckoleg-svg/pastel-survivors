@@ -616,6 +616,8 @@ export interface BossRuntime {
   scaleY: number;
   airborne: boolean;
   orbitDir: number;
+  /** Seconds since this boss spawned. */
+  fightSec: number;
   arenaRing?: BossArenaRingState;
   data: BossAttackData;
 }

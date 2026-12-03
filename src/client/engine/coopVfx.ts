@@ -424,6 +424,7 @@ export class CoopVfxSystem {
       scaleY: 1,
       airborne: jumpHeight > 4,
       orbitDir: 1,
+      fightSec: 0,
       data: {
         startX: startPos.x,
         startY: startPos.y,

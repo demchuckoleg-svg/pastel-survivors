@@ -130,6 +130,15 @@ export function getBossCycle(encounterIndex: number): number {
   return Math.floor(Math.max(0, Math.floor(encounterIndex)) / BOSS_ORDER.length);
 }
 
+/**
+ * Rose Macaron keep-away orbit: she starts circling at range and tightens the ring over
+ * `ROSE_CLOSE_IN_SEC` (straight to melee range once Mint is down), so melee heroes and slow
+ * builds can reach her instead of chasing a kiting boss for minutes.
+ */
+export const ROSE_ORBIT_START_PX = 240;
+export const ROSE_ORBIT_END_PX = 90;
+export const ROSE_CLOSE_IN_SEC = 40;
+
 /** Boss HP relative to the regular-enemy HP curve (bosses are sized in "enemy HP units"). */
 export const BOSS_HP_CURVE_SCALE = 3.0;
 /** Clamp on how much the party's level (vs expected) can shrink or grow boss HP. */
@@ -292,6 +301,7 @@ export class BossAIManager {
       scaleY: 1,
       airborne: false,
       orbitDir: this.rand() < 0.5 ? 1 : -1,
+      fightSec: 0,
       data: createEmptyAttackData(),
     });
   }
@@ -362,6 +372,7 @@ export class BossAIManager {
   public updateBoss(enemy: EnemyEntity, dt: number, ctx: BossAIContext): boolean {
     const rt = this.runtimes.get(enemy.id);
     if (!rt || !enemy.alive) return true;
+    rt.fightSec += dt;
 
     // Trigger Phase 2 / Enrage at 50% HP
     if (!rt.enraged && enemy.hp <= enemy.maxHp * 0.5) {
@@ -512,8 +523,13 @@ export class BossAIManager {
       const ny = dy / dist;
 
       if (rt.bossId === 'twin_macaron_rose') {
-        // Rose Macaron orbits gracefully at range (~240px) firing spirals & maintaining tether angle
-        const approachWeight = dist < 190 ? -0.55 : dist > 290 ? 0.65 : 0.1;
+        // Rose Macaron orbits at range firing spirals, tightening the ring as the fight goes on
+        // (and closing to melee range once Mint is down) so melee heroes can reach her.
+        const partner = enemy.linkedBossId ? ctx.getEnemyById?.(enemy.linkedBossId) : undefined;
+        const partnerDown = !partner || !partner.alive || partner.hp <= 0;
+        const closeIn = partnerDown ? 1 : Math.min(1, rt.fightSec / ROSE_CLOSE_IN_SEC);
+        const ring = ROSE_ORBIT_START_PX + (ROSE_ORBIT_END_PX - ROSE_ORBIT_START_PX) * closeIn;
+        const approachWeight = dist < ring - 50 ? -0.55 : dist > ring + 50 ? 0.65 : 0.1;
         const strafeWeight = 0.9 * rt.orbitDir;
         const mvx = nx * approachWeight - ny * strafeWeight;
         const mvy = ny * approachWeight + nx * strafeWeight;
