@@ -343,6 +343,10 @@ export interface EnemyProjectile {
   color: string;
   /** Network replication ID (authoritative co-op server only). */
   netId?: number;
+  /** Fired by a boss (telemetry: damage-taken source). */
+  fromBoss?: boolean;
+  /** Archetype of the regular enemy that fired it (telemetry: damage taken by enemy type). */
+  ownerType?: string;
 }
 
 export interface DamageOptions {

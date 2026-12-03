@@ -6,6 +6,11 @@
  *   npm run sim:suite                                    # 5 heroes × 5 seeds, 43 min (the 40m boss gets 3 min), revive mode
  *   npm run sim:suite -- --seeds 1,2,3 --minutes 30 --heroes ranger,mage --out sim-out/main
  *   npm run sim:suite -- --compare sim-out/main.json sim-out/branch.json --out sim-out/diff
+ *   npm run sim:suite -- --heroes mage --minutes 12 --csv-dir sim-out/csv   # + one game-format CSV per run
+ *     (compare with your own exported runs: node scripts/telemetry-compare.mjs --player my.csv --sim sim-out/csv)
+ *   npm run sim:suite -- --heroes mage --fusions all --seeds 1,2   # one bot build per fusion branch
+ *   npm run sim:suite -- --heroes mage --fusions eclipse_singularity_a,eclipse_singularity_b
+ *     (the report then lists each hero@branch as its own row)
  *
  * Targets (edit TARGETS below): boss fights 45–60 s, no single damage source above 50% of a
  * run, no bot deaths after the first 10 minutes.
@@ -27,6 +32,8 @@ function parseArgs(argv) {
     jobs: Math.max(1, cpus().length),
     out: 'sim-out/suite',
     compare: null,
+    csvDir: null,
+    fusions: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
@@ -38,6 +45,8 @@ function parseArgs(argv) {
     else if (k === '--jobs') o.jobs = Number(v);
     else if (k === '--out') o.out = v;
     else if (k === '--compare') o.compare = [argv[i + 1], argv[i + 2]];
+    else if (k === '--csv-dir') o.csvDir = v;
+    else if (k === '--fusions') o.fusions = v;
   }
   return o;
 }
@@ -66,8 +75,18 @@ async function runAll(o) {
     ['esbuild', 'src/server/sim-suite.ts', '--bundle', '--platform=node', '--target=node22', '--format=esm', '--outfile=dist-server/sim-suite.js', '--log-level=warning'],
     { stdio: 'inherit' }
   );
+  if (o.csvDir) mkdirSync(o.csvDir, { recursive: true });
   const jobs = [];
-  for (const hero of o.heroes) for (const seed of o.seeds) jobs.push({ hero, seed });
+  for (const hero of o.heroes) {
+    let fusions = [null];
+    if (o.fusions) {
+      const own = JSON.parse(execFileSync(process.execPath, ['dist-server/sim-suite.js', '--list-fusions', hero], { encoding: 'utf8' }));
+      // `all` = every branch of this hero; a list keeps only this hero's branches.
+      fusions = o.fusions === 'all' ? own : o.fusions.split(',').filter((f) => own.includes(f));
+      if (fusions.length === 0) continue;
+    }
+    for (const fusion of fusions) for (const seed of o.seeds) jobs.push({ hero, seed, fusion });
+  }
   const results = [];
   let next = 0;
   let done = 0;
@@ -77,19 +96,24 @@ async function runAll(o) {
       const job = jobs[next++];
       const out = await new Promise((resolve, reject) => {
         const args = ['dist-server/sim-suite.js', '--hero', job.hero, '--seed', String(job.seed), '--minutes', String(o.minutes), '--mode', o.mode];
+        if (job.fusion) args.push('--fusion', job.fusion);
+        if (o.csvDir) args.push('--csv', `${o.csvDir}/pastel-run-sim-${job.hero}${job.fusion ? `-${job.fusion}` : ''}-s${job.seed}.csv`);
         const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
         let buf = '';
         child.stdout.on('data', (d) => (buf += d));
         child.on('close', (code) => (code === 0 ? resolve(buf) : reject(new Error(`${job.hero} seed ${job.seed} exited ${code}`))));
       });
-      results.push(JSON.parse(out));
+      const res = JSON.parse(out);
+      // Each targeted fusion is its own report row.
+      if (res.targetFusion) res.hero = `${res.hero}@${res.targetFusion}`;
+      results.push(res);
       done++;
-      process.stderr.write(`  [${done}/${jobs.length}] ${job.hero} seed ${job.seed} (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
+      process.stderr.write(`  [${done}/${jobs.length}] ${job.hero}${job.fusion ? `@${job.fusion}` : ''} seed ${job.seed} (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(o.jobs, jobs.length) }, worker));
   results.sort((a, b) => a.hero.localeCompare(b.hero) || a.seed - b.seed);
-  return { meta: { minutes: o.minutes, mode: o.mode, seeds: o.seeds, heroes: o.heroes, createdAt: new Date().toISOString() }, runs: results };
+  return { meta: { minutes: o.minutes, mode: o.mode, seeds: o.seeds, heroes: o.heroes, ...(o.fusions ? { fusions: o.fusions } : {}), createdAt: new Date().toISOString() }, runs: results };
 }
 
 /** Per-hero summary over seeds. */

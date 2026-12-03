@@ -25,6 +25,9 @@ import type {
  * damage numbers, screen shake, sound effects, and UI modals — keeping simulation
  * logic 100% decoupled from browser/DOM/Canvas/Audio APIs.
  */
+/** `contact`: a regular enemy touching the player; `ranged`: a regular enemy's projectile; `boss`: any boss attack. */
+export type PlayerDamageSource = 'contact' | 'ranged' | 'boss';
+
 export type SimEvent =
   | {
       type: 'AbilityFired';
@@ -130,6 +133,12 @@ export type SimEvent =
       y: number;
       amount: number;
       remainingHp: number;
+      /** What hit the player (telemetry only, not sent over the wire). */
+      source?: PlayerDamageSource;
+      /** Enemy archetype that hit (regular enemies; `boss` hits leave it unset). */
+      enemyType?: string;
+      /** The hitting enemy was an elite. */
+      elite?: boolean;
     }
   | {
       type: 'PlayerHealed';

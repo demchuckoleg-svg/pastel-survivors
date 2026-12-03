@@ -369,6 +369,7 @@ export function handleCoopUpgradeChoices(
   g: GameEngine,
   msg: Extract<ServerControlMessage, { type: 'UpgradeChoices' }>
 ): void {
+  if (msg.slotId === g.net.getSlotId()) g.telemetry.noteOffered(msg.choices);
   const isNewBatch =
     !g.coopPendingUpgrade || g.coopPendingUpgrade.batchId !== msg.batchId;
   if (isNewBatch && msg.source === 'boss_chest') {
@@ -401,6 +402,7 @@ export function handleCoopUpgradeApplied(
   if (msg.slotId !== selfSlot) {
     return;
   }
+  g.telemetry.recordPick(msg);
 
   const prog = g.coopProgression;
   const lp = g.getCoopLocalPlayer();
