@@ -71,21 +71,27 @@ export function fatEnemyHpMult(minutes: number): number {
  * HP and Max HP are raised by the same factor (its HP % is unchanged, so the bar doesn't jump).
  * Slow fights are never shortened: under-powered parties keep the clock-curve HP.
  */
-export const BOSS_PACE_CHECK_SEC: readonly number[] = [8, 16];
+export const BOSS_PACE_CHECK_SEC: readonly number[] = [3, 8, 16];
 /** Total pace-check growth is capped at this multiple of the boss's spawn HP. */
 export const BOSS_PACE_MAX_MULT = 3;
+/**
+ * Each Twin Macaron is paced on its own (only a twin that is being hit can grow, so a Rose left
+ * alone after Mint melts keeps her spawn HP) against this share of the fight target.
+ */
+export const TWIN_BOSS_PACE_TARGET_SHARE = 0.5;
 
 /** HP multiplier for a pace check (1 = on or behind pace). */
 export function bossPaceHpMult(
   fightSec: number,
   damageTaken: number,
   hp: number,
-  growthSoFar: number
+  growthSoFar: number,
+  targetSec: number = BOSS_TARGET_FIGHT_SEC
 ): number {
   if (fightSec <= 0 || damageTaken <= 0 || hp <= 0) return 1;
   const observedDps = damageTaken / fightSec;
   const projectedRemaining = hp / observedDps;
-  const desiredRemaining = Math.max(0, BOSS_TARGET_FIGHT_SEC - fightSec);
+  const desiredRemaining = Math.max(0, targetSec - fightSec);
   if (projectedRemaining >= desiredRemaining) return 1;
   const headroom = Math.max(1, BOSS_PACE_MAX_MULT / Math.max(1, growthSoFar));
   // Square-root damping: early damage is noisy (a melee hero bursts the boss as it walks in,

@@ -34,7 +34,13 @@ import {
   pickThemedWave,
   type WaveThemeId,
 } from '../data/waves';
-import { BOSS_PACE_CHECK_SEC, bossPaceHpMult, fatEnemyHpMult } from '../data/scaling';
+import {
+  BOSS_PACE_CHECK_SEC,
+  BOSS_TARGET_FIGHT_SEC,
+  TWIN_BOSS_PACE_TARGET_SHARE,
+  bossPaceHpMult,
+  fatEnemyHpMult,
+} from '../data/scaling';
 import { HEART_DROP_CHANCE, MAGNET_DROP_CHANCE, rareDropChanceMult } from '../data/drops';
 import {
   MAX_CRIT_CHANCE,
@@ -151,8 +157,8 @@ export interface StartRunOptions {
 }
 
 interface BossPaceEntry {
-  ids: number[];
   spawnSec: number;
+  targetSec: number;
   damageTaken: number;
   checksDone: number;
   growth: number;
@@ -216,10 +222,7 @@ export class GameSimulation {
   }> = [];
   private kills = 0;
   private bossesDefeated = 0;
-  /**
-   * Boss HP pace check (data/scaling.ts), keyed by boss enemy id. Linked bosses (Twin
-   * Macarons) share one entry, so the pair is paced as one fight.
-   */
+  /** Boss HP pace check (data/scaling.ts), keyed by boss enemy id; each Twin Macaron on its own. */
   private readonly bossPace = new Map<number, BossPaceEntry>();
   /** Themed wave director (data/waves.ts). */
   private waveTheme: WaveThemeId = 'mixed';
@@ -1542,7 +1545,7 @@ export class GameSimulation {
 
     this.enemies.push(boss);
     this.bossAI.registerBoss(boss, bossDef.id, encounterIndex);
-    this.trackBossPace(boss);
+    this.trackBossPace(boss, isTwinMacarons);
 
     // Spawn linked Rose Macaron partner symmetrically opposite Mint Macaron
     if (isTwinMacarons) {
@@ -1600,7 +1603,7 @@ export class GameSimulation {
       boss.linkedBossId = rose.id;
       this.enemies.push(rose);
       this.bossAI.registerBoss(rose, roseDef.id, encounterIndex);
-      this.trackBossPace(rose, boss);
+      this.trackBossPace(rose, true);
     }
 
     const info = this.getActiveBossInfo();
@@ -2796,45 +2799,33 @@ export class GameSimulation {
     }
   }
 
-  private trackBossPace(boss: EnemyEntity, linkedTo?: EnemyEntity): void {
-    const shared = linkedTo ? this.bossPace.get(linkedTo.id) : undefined;
-    if (shared) {
-      shared.ids.push(boss.id);
-      this.bossPace.set(boss.id, shared);
-      return;
-    }
+  private trackBossPace(boss: EnemyEntity, isTwin: boolean): void {
     this.bossPace.set(boss.id, {
-      ids: [boss.id],
       spawnSec: this.elapsedRunSec,
+      targetSec: BOSS_TARGET_FIGHT_SEC * (isTwin ? TWIN_BOSS_PACE_TARGET_SHARE : 1),
       damageTaken: 0,
       checksDone: 0,
       growth: 1,
     });
   }
 
-  /** Raises a boss's HP (keeping its HP %) when the fight is on pace to end too fast. */
+  /** Raises a boss's HP (keeping its HP %) when its fight is on pace to end too fast. */
   private updateBossPace(): void {
     if (this.bossPace.size === 0) return;
     for (const [id, pace] of this.bossPace) {
-      if (pace.ids[0] !== id) continue; // linked partner: handled with the lead boss
-      const bosses = this.enemies.filter(
-        (e) => e.isBoss && e.alive && e.hp > 0 && pace.ids.includes(e.id)
-      );
-      if (bosses.length === 0) {
-        for (const pid of pace.ids) this.bossPace.delete(pid);
+      const boss = this.enemies.find((e) => e.id === id);
+      if (!boss || !boss.alive || boss.hp <= 0) {
+        this.bossPace.delete(id);
         continue;
       }
       if (pace.checksDone >= BOSS_PACE_CHECK_SEC.length) continue;
       const fightSec = this.elapsedRunSec - pace.spawnSec;
       if (fightSec < BOSS_PACE_CHECK_SEC[pace.checksDone]) continue;
       pace.checksDone += 1;
-      const hpLeft = bosses.reduce((sum, b) => sum + b.hp, 0);
-      const mult = bossPaceHpMult(fightSec, pace.damageTaken, hpLeft, pace.growth);
+      const mult = bossPaceHpMult(fightSec, pace.damageTaken, boss.hp, pace.growth, pace.targetSec);
       if (mult > 1) {
-        for (const b of bosses) {
-          b.hp = Math.round(b.hp * mult);
-          b.maxHp = Math.round(b.maxHp * mult);
-        }
+        boss.hp = Math.round(boss.hp * mult);
+        boss.maxHp = Math.round(boss.maxHp * mult);
         pace.growth *= mult;
       }
     }
