@@ -1,0 +1,114 @@
+/**
+ * The headless balance bot shared by `sim-balance.ts` and `sim-suite.ts`: fusion-pair-aware
+ * upgrade picks and a simple kite + gem-collect movement. Keep its behaviour stable: changing it
+ * shifts every harness baseline.
+ */
+import { SYNERGIES } from '../shared/data/synergies';
+import type { GameSimulation } from '../shared/sim/simulation';
+import type { LevelUpChoice, PlayerInput } from '../shared/sim/types';
+
+const PARTNER = new Map<string, string>();
+for (const syn of Object.values(SYNERGIES)) {
+  PARTNER.set(syn.requires[0], syn.requires[1]);
+  PARTNER.set(syn.requires[1], syn.requires[0]);
+}
+
+export interface SimBot {
+  /** Picks any pending upgrade, then writes this tick's movement into `input`. */
+  act(dt: number): void;
+  readonly input: PlayerInput;
+}
+
+export interface SimBotOptions {
+  /**
+   * Keep a weak pull toward the nearest gem even when it is out of reach. Without it the bot can
+   * flee in a straight line from a capped horde forever, leaving every gem behind (a stall no
+   * human would hit). Off by default so `sim:balance` baselines stay byte-for-byte stable.
+   */
+  returnToGems?: boolean;
+}
+
+export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBotOptions = {}): SimBot {
+  const p = sim.getPlayer(playerId)!;
+  const owns = (id: string): boolean => p.activeSlots.some((s) => s.id === id);
+
+  const score = (c: LevelUpChoice): number => {
+    if (c.kind === 'synergy') return 1000 - (c.branchKey === 'A' ? 0 : 1);
+    if (c.kind === 'artifact') return 900;
+    if (c.kind === 'overcharge') return 150 + (c.synergyId ? 20 : 0);
+    if (c.kind === 'mastery') return 1;
+    const partner = c.abilityId ? PARTNER.get(c.abilityId) : undefined;
+    const pairOwned = partner !== undefined && owns(partner);
+    if (!c.isNew) return (pairOwned ? 500 : 300) + (c.nextLevel ?? 0);
+    return pairOwned ? 400 : 200;
+  };
+
+  const input: PlayerInput = { moveX: 0, moveY: 0, aimMode: 'auto' };
+  let orbit = 0;
+
+  const act = (dt: number): void => {
+    const pay = sim.getPersonalUpgradePayload(playerId);
+    if (pay && pay.choices.length > 0) {
+      let best = 0;
+      for (let i = 1; i < pay.choices.length; i++) {
+        if (score(pay.choices[i]) > score(pay.choices[best])) best = i;
+      }
+      sim.pickUpgrade(playerId, best as 0 | 1 | 2);
+    }
+
+    // Kite away from nearby enemies; collect gems when it's calm; slow orbit otherwise.
+    let ax = 0;
+    let ay = 0;
+    let threats = 0;
+    for (const e of sim.enemies) {
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 260 * 260 && d2 > 1) {
+        ax += dx / d2;
+        ay += dy / d2;
+        threats++;
+      }
+    }
+    orbit += dt * 0.4;
+    let mx = Math.cos(orbit) * 0.5;
+    let my = Math.sin(orbit) * 0.5;
+    if (threats > 0) {
+      const len = Math.hypot(ax, ay) || 1;
+      mx += (ax / len) * 0.8;
+      my += (ay / len) * 0.8;
+    }
+    // Always drift toward gems like a human weaving through the horde: strongly when it's
+    // calm, more gently (and only for close gems) while kiting a crowd.
+    {
+      const calm = threats < 4;
+      let best = Infinity;
+      let gx = 0;
+      let gy = 0;
+      for (const g of sim.pickups) {
+        const d2 = (g.x - p.x) ** 2 + (g.y - p.y) ** 2;
+        if (d2 < best) {
+          best = d2;
+          gx = g.x - p.x;
+          gy = g.y - p.y;
+        }
+      }
+      const reach = calm ? 600 : 320;
+      if (best < reach * reach) {
+        const len = Math.hypot(gx, gy) || 1;
+        const pull = calm ? 0.9 : 0.6;
+        mx += (gx / len) * pull;
+        my += (gy / len) * pull;
+      } else if (opts.returnToGems && best < Infinity) {
+        const len = Math.hypot(gx, gy) || 1;
+        mx += (gx / len) * 0.7;
+        my += (gy / len) * 0.7;
+      }
+    }
+    const mlen = Math.hypot(mx, my) || 1;
+    input.moveX = mx / Math.max(1, mlen);
+    input.moveY = my / Math.max(1, mlen);
+  };
+
+  return { act, input };
+}

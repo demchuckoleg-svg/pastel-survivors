@@ -402,7 +402,7 @@ export const MAGE_SWEET_FUSIONS = {
   smores_foundry: buildSynergy({
     id: 'smores_foundry',
     classId: 'mage',
-    name: "S'mores Foundry",
+    name: 'Crystal Pop Foundry',
     projectileSprite: 'fireball',
     color: PALETTE.cream,
     requires: ['marshmallow_turret', 'cotton_candy_mist'],

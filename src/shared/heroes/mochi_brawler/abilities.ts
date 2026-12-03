@@ -353,12 +353,12 @@ export const MOCHI_BRAWLER_ABILITIES = {
   syrup_counter: {
     id: 'syrup_counter',
     classId: 'mochi_brawler',
-    name: 'Mochi Guard Counter',
+    name: 'Mochi Ice Guard',
     iconId: 'syrup_counter',
     color: PALETTE.peach,
     behavior: 'counter_stance',
     description:
-      'Enters a glowing elastic guard; taking damage or expiring unleashes a massive vampiric counter-haymaker.',
+      'Enters a frosty mochi-ice-cream guard; taking damage or expiring unleashes a massive vampiric counter-haymaker.',
     baseStats: {
       damage: 14,
       cooldown: 3.1,
@@ -467,13 +467,13 @@ export const MOCHI_BRAWLER_SWEET_ABILITIES = {
   lychee_haymaker_wave: {
     id: 'lychee_haymaker_wave',
     classId: 'mochi_brawler',
-    name: 'Phantom Afterimage',
+    name: 'Lychee Sorbet Afterimage',
     iconId: 'lychee_haymaker_wave',
     projectileSprite: 'arcane',
     color: PALETTE.rose,
     behavior: 'prism_relay',
     description:
-      'Leaves a glowing mochi afterimage behind the Brawler that mimics the next melee punch 0.4s later for double combos.',
+      'Leaves an icy lychee-sorbet afterimage behind the Brawler that mimics the next melee punch 0.4s later for double combos.',
     baseStats: {
       damage: 20,
       cooldown: 1.4,
@@ -495,9 +495,9 @@ export const MOCHI_BRAWLER_SWEET_ABILITIES = {
       step(9, '-0.1s Cooldown, +9 Damage', { cooldown: -0.1, damage: 9 }),
       step(10, '+12 Damage, +2 Bounces', { damage: 12, pierce: 2 }),
     ],
-    lv5Passive: passive('lychee_haymaker_wave_lv5', '+12% Fruity Damage', { fruityDamage: 0.12 }),
-    lv10Passive: passive('lychee_haymaker_wave_lv10', '+18% Fruity Damage, +1 Pierce to All', {
-      fruityDamage: 0.18,
+    lv5Passive: passive('lychee_haymaker_wave_lv5', '+12% Frosty Damage', { frostyDamage: 0.12 }),
+    lv10Passive: passive('lychee_haymaker_wave_lv10', '+18% Frosty Damage, +1 Pierce to All', {
+      frostyDamage: 0.18,
       pierceBonus: 1,
     }),
   },

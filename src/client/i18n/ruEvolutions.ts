@@ -374,7 +374,7 @@ export const RU_EVOLUTIONS: Record<SynergyId, RuEvolutionText> = {
     },
   },
   smores_foundry: {
-    name: 'Кузня сморс',
+    name: 'Кузня кристальной шипучки',
     description: 'Преломляющие лазерные призмы + трескучие метки из Призмы сахарного стекла + Шипучего проклятия.',
     branches: {
       A: {

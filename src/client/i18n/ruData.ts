@@ -111,9 +111,21 @@ export const RU_ARTIFACTS: Record<string, { name: string; description: string }>
     name: 'Проклятые лакричные кости',
     description: '+25% ко всему урону и +1 переброс на уровне ценой -15% макс. HP.',
   },
+  toasted_marshmallow_torch: {
+    name: 'Факел жареного зефира',
+    description: '+20% к Пряному урону и +12% ко всей области.',
+  },
+  peppermint_snow_globe: {
+    name: 'Мятный снежный шар',
+    description: '+20% к Морозному урону и -10% ко всей перезарядке.',
+  },
+  taffy_pull_anchor: {
+    name: 'Якорь тянучки',
+    description: '+20% к Тягучему урону и +8% к броне.',
+  },
   ascended_relic: {
     name: 'Вознесённый пир',
-    description: 'Собраны все 16 артефактов! Полностью восстанавливает HP и даёт большой бонус опыта.',
+    description: 'Собраны все 19 артефактов! Полностью восстанавливает HP и даёт большой бонус опыта.',
   },
 };
 

@@ -18,7 +18,7 @@
   - `scaling.ts` — Hero % Max HP per level (`HP_PER_LEVEL_PCT`, smaller for Knight / Mochi Brawler), boss HP **pace check** (`bossPaceHpMult`, which raises boss HP and Max HP together at 3 / 8 / 16 s into a fight (square-root damped) that is on pace to end before `BOSS_TARGET_FIGHT_SEC` (45 s), from damage the boss itself took, capped ×3; each Twin Macaron is paced on its own against half the target), and faster HP growth for elite-flagged enemies (`fatEnemyHpMult`).
   - `waves.ts` — Spawn director themes: mixed horde (`MIXED_WEIGHTS`: slimes + golems, few wisps) and 75 s themed waves every ~3 min (`elite` golems, `swarm` jellybeans, `ranged` wisps), never during a boss. `WAVE_THEME_IDS` order is a wire contract (snapshot header bits 5-7). Client telegraph: `client/engine/waveBanner.ts`.
   - `drops.ts` — Magnet / heart drop chances, thinned after minute 8.
-  - `artifacts.ts` — Unified 16-Artifact shared pool (`SHARED_ARTIFACTS`, no class/boss restrictions) + `ascended_relic` (Ascended Feast) fallback. Some artifacts also grant Sugar / Flavor %; Caramelized Hourglass raises party Melt.
+  - `artifacts.ts` — Unified 19-Artifact shared pool (`SHARED_ARTIFACTS`, no class/boss restrictions) + `ascended_relic` (Ascended Feast) fallback. Some artifacts also grant Sugar / Flavor % (one per flavor: Torch Toasty, Snow Globe Frosty, Lemon Fizzy, Jam Jar Fruity, Taffy Anchor Chewy); Caramelized Hourglass raises party Melt.
   - `palette.ts`, `types.ts` — Shared pastel palette and core data types.
 - **`src/shared/sim/`**
   - `simulation.ts` — Core `GameSimulation` loop, waves, periodic Sugar Jellybean Candy Hordes, XP/level-ups, revives, magnet, `damageEnemy` (Cake Stack layers 5–7: Sweet Streak, crit tiers, Melt; contact-damage resist, flat DR, Knight Wafer Aegis shield/shockwave, Mochi Brawler Berry Lifesteal & kill-heal orbs, Alchemist squad revive boost), Golden Spoons on boss kills, Sugar Cubes on elite kills, Overcharge picks, `UPGRADE_INVULN_SEC`.
@@ -33,6 +33,7 @@
   - `roomManager.ts`, `server.ts`, `index.ts` — Room lifecycle, HTTP `/health`, WebSocket server entrypoint.
   - `coopRoom.ts` — Lightweight room wrapper used by headless simulation tests.
   - `sim-balance.ts` — Headless Solo balance harness (`npm run sim:balance`): bot-driven runs per hero reporting level, kills/min, DPS, avg/max hit, Cake Stack layers, fusion timings & boss kill times.
+  - `sim-suite.ts` + `scripts/sim-suite.mjs` — Multi-seed balance suite (`npm run sim:suite`, 5 heroes × 5 seeds × 43 min in parallel; `--compare before.json after.json` for a diff). Default `revive` mode keeps HP real (hearts, lifesteal, regen count) and stands the bot back up on knockout, reporting deaths, HP low points, time under 30% HP, hurt/shield/heal %HP/s, hearts used/wasted, boss fight seconds vs the 45–60 s target, DPS curve and top damage-source share. `simBot.ts` is the bot both harnesses share.
   - `test-ws-integration.ts` (`npm run test:ws`) — Binary protocol round-trip + live WebSocket tests. `test-coop.ts` (`npm run test:server`) is currently stale and hangs after its first suite; don't rely on it.
 - **`src/client/`**
   - `engine/game.ts` — `GameEngine` (~1,300 lines): state, public API for the UI, Solo & Co-op loops, camera. Split out as free functions over the engine: `engine/coopSync.ts` (server messages → engine, co-op update), `engine/simEvents.ts` (solo sim events → sounds/particles/UI), `engine/effects.ts` (hit bursts, decals, trails, particles, floating numbers), `engine/render/{soloRender,coopRender,worldRender}.ts` (explicit 6-layer Canvas Z-order lives in `renderSolo` / `renderCoop`), `engine/gameConstants.ts`.
@@ -53,7 +54,7 @@
   - Only touch `src/shared/protocol.ts` and `src/server/` when network state or events change.
 - **Avoid full-file rewrites on large files:** `simulation.ts`, `protocol.ts`, and `coopVfx.ts` are multi-thousand-line files — always make targeted, contiguous edits.
 - **Verification:** Verify changes with `npm run typecheck` (root + shared + server tsconfigs), `npm run build`, and `npm run build:server`. Run `npm run test:ws` when touching `protocol.ts` / `src/server/`. Don't build ad-hoc integration test loops.
-- **Balance changes must be measured:** For any change to damage, HP, XP, spawn or boss curves, run `npm run sim:balance` (optionally `-- --heroes … --minutes 60 --mode mortal`) before and after, and compare kills/min, level timings, fusion timings and boss kill times. The bot is weak, so compare relative shifts rather than absolute numbers. Runs are reproducible: the same `--seed` gives identical output, so a pure refactor must leave the harness output byte-for-byte unchanged. Never call `Math.random()` in `src/shared/sim/`; use the sim's seeded `rng` (passed into `AbilityRunner` and `BossAIManager`).
+- **Balance changes must be measured:** For any change to damage, HP, XP, spawn or boss curves, run `npm run sim:balance` (optionally `-- --heroes … --minutes 60 --mode mortal`) before and after, and compare kills/min, level timings, fusion timings and boss kill times. For changes to HP, healing or boss HP, also run `npm run sim:suite` on both sides and `--compare` them: single seeds are noisy. The bot is weak, so compare relative shifts rather than absolute numbers. Runs are reproducible: the same `--seed` gives identical output, so a pure refactor must leave the harness output byte-for-byte unchanged. Never call `Math.random()` in `src/shared/sim/`; use the sim's seeded `rng` (passed into `AbilityRunner` and `BossAIManager`).
 
 ## 4. Adding a Hero (shared side)
 1. `src/shared/heroes/<hero>/`: `abilities.ts`, `fusions.ts`, `cast.ts`, `fusionCast.ts` (copy an existing hero's layout).
@@ -79,7 +80,7 @@
   - Roles: **Knight (`TANK`)**, **Mage (`CC / AOE`)**, **Ranger (`BURST`)**, **Alchemist (`SUPPORT`)**, **Mochi Brawler (`VAMP`)**.
 - **Co-op Mechanics:**
   - Asynchronous personal level-ups (never pause other players in co-op; queue overflow choices).
-  - Bosses arrive every 10:00 in Solo and every 5:00 at Co-op pace (`BOSS_ORDER`: King Mochi → Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis, +25% HP per full cycle). `BossDef.spawnMinute` is descriptive only.
+  - Bosses arrive at 10:00 then every 5:00 in Solo (`BOSS_FOLLOWUP_INTERVAL_MIN`), and every 5:00 at Co-op pace (`BOSS_ORDER`: King Mochi → Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis, +25% HP per full cycle). `BossDef.spawnMinute` is descriptive only.
   - Co-op clients rebuild their own `ComputedPlayerStats` from `UpgradeApplied` messages + snapshot `level` / `sugar` / `streakPct` / `bossesDefeated` (`GameEngine.getCakeStackView`). Keep that path in sync when adding stat sources.
   - `2.0s` post-level-up/evolution invulnerability (`invulnTimer = Math.max(invulnTimer, 2.0)`) in both Solo and Co-op with visible shield/shimmer cue.
   - Finite Magnet radius (~700 px) awarding personal XP in Co-op; full-map magnet in Solo Offline.

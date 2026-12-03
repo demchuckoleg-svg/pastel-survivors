@@ -7,8 +7,10 @@ import {
   MAX_FUSION_SLOTS,
 } from '../data/classes';
 import {
+  BOSS_FOLLOWUP_INTERVAL_MIN,
   BOSS_SPAWN_INTERVAL_MIN,
   BOSSES,
+  COOP_BOSS_FOLLOWUP_INTERVAL_MIN,
   COOP_BOSS_SPAWN_INTERVAL_MIN,
   COOP_PACE_TIME_SCALE,
   ENEMIES,
@@ -291,6 +293,13 @@ export class GameSimulation {
     return intervalMin * 60;
   }
 
+  /** Run time (sec) of the given boss encounter: first at the spawn interval, then every follow-up interval. */
+  public getBossEncounterSec(encounterIndex: number): number {
+    const followupMin =
+      this.paceMode === 'coop_pace' ? COOP_BOSS_FOLLOWUP_INTERVAL_MIN : BOSS_FOLLOWUP_INTERVAL_MIN;
+    return this.getBossSpawnIntervalSec() + encounterIndex * followupMin * 60;
+  }
+
   public getPlayerCount(): number {
     return Math.max(1, this.players.size);
   }
@@ -419,7 +428,7 @@ export class GameSimulation {
   }
 
   public getNextBossCountdownSec(): number {
-    const nextSec = (this.nextBossEncounterIndex + 1) * this.getBossSpawnIntervalSec();
+    const nextSec = this.getBossEncounterSec(this.nextBossEncounterIndex);
     return Math.max(0, nextSec - this.elapsedRunSec);
   }
 
@@ -991,7 +1000,7 @@ export class GameSimulation {
       p.hp = p.maxHp;
     }
 
-    // Fallback once all 16 artifacts are owned: bonus heal + XP grant
+    // Fallback once all 19 artifacts are owned: bonus heal + XP grant
     if (def.isFallback && !p.downed) {
       const bonusXp = Math.max(30, Math.round(p.xpToNext * 0.65));
       p.xp += bonusXp;
@@ -2835,15 +2844,14 @@ export class GameSimulation {
     const alivePlayers = this.getAlivePlayers();
     if (alivePlayers.length === 0) return;
 
-    // 1. Scheduled Boss encounters (Standard: 10:00/20:00/30:00, Co-op Pace: 5:00/10:00/15:00/20:00)
-    const bossIntervalSec = this.getBossSpawnIntervalSec();
-    let nextBossSec = (this.nextBossEncounterIndex + 1) * bossIntervalSec;
+    // 1. Scheduled Boss encounters (Standard: 10:00/15:00/20:00/..., Co-op Pace: 5:00/10:00/15:00/...)
+    let nextBossSec = this.getBossEncounterSec(this.nextBossEncounterIndex);
     while (this.elapsedRunSec >= nextBossSec) {
       const encounterIdx = this.nextBossEncounterIndex;
       this.nextBossEncounterIndex += 1;
       const bossDef = getBossForEncounter(encounterIdx);
       this.spawnBoss(bossDef.id, encounterIdx);
-      nextBossSec = (this.nextBossEncounterIndex + 1) * bossIntervalSec;
+      nextBossSec = this.getBossEncounterSec(this.nextBossEncounterIndex);
     }
 
     const minutes = this.getEffectiveMinutes();
@@ -3563,7 +3571,7 @@ export class GameSimulation {
     if (item.kind === 'chest') {
       if (this.asyncLevelUps || this.players.size > 1) {
         // Shared Boss Chest: heal all living players and simultaneously push
-        // deduplicated Boss Artifact choices from the unified 16-artifact pool into EVERY player's queue.
+        // deduplicated Boss Artifact choices from the unified 19-artifact pool into EVERY player's queue.
         for (const p of this.players.values()) {
           if (p.alive && !p.downed) {
             this.healPlayer(Math.round(p.maxHp * 0.35), p.id);

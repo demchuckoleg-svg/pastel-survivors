@@ -5,7 +5,7 @@ Pastel Survivors is a 16x16 pixel-art bullet-heaven roguelite. You can play it S
 - **5 heroes:** Mage (CC / AOE), Ranger (Burst), Knight (Tank), Alchemist (Support), Mochi Brawler (Vamp).
 - **Abilities:** each hero has 16 class-exclusive sweet abilities and 8 fusion recipes. Every fusion has 2 tactical branches (`SWARM` vs `BOSS` / `TEAM`).
 - **Fusion slots:** you can have up to 3 per run. They unlock at Lv 25 / 50 / 75.
-- **Bosses:** a boss arrives every 10:00 in Solo, or every 5:00 at Co-op pace: King Mochi → The Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis. The order then repeats with tougher stats.
+- **Bosses:** the first boss arrives at 10:00 in Solo (then one every 5:00), or every 5:00 at Co-op pace: King Mochi → The Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis. The order then repeats with tougher stats.
 - **Artifacts:** a shared pool of 16, chosen from Boss Chests.
 
 ## Cake Stack damage scaling

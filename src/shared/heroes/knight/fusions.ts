@@ -74,7 +74,7 @@ export const KNIGHT_FUSIONS = {
     name: 'Pudding Quake',
     color: PALETTE.babyBlue,
     requires: ['shield_bash', 'shockwave_stomp'],
-    description: 'Seismic shield shockwaves forged from Wafer Aegis + Pudding Stomp.',
+    description: 'Seismic shield shockwaves forged from Wafer Aegis + Chilled Pudding Stomp.',
     branchA: {
       role: 'SWARM',
       name: 'Flan Tremor',
@@ -202,7 +202,7 @@ export const KNIGHT_FUSIONS = {
     projectileSprite: 'hammer',
     color: PALETTE.butter,
     requires: ['ground_slam', 'holy_hammer'],
-    description: 'Sacred hammers and seismic craters from Fudge Slam + Meringue Hammer.',
+    description: 'Sacred hammers and seismic craters from Fudge Slam + Frozen Meringue Hammer.',
     branchA: {
       role: 'SWARM',
       name: 'Angel Cake Barrage',
