@@ -3,12 +3,6 @@ import { PALETTE } from '../../data/palette';
 import type { AbilityId } from '../../data/types';
 import { PASSIVE_NO_CAST, type AbilityCastFn } from '../../sim/castTypes';
 
-/**
- * Mochi Ice Guard now recasts every 20-30 s instead of ~2.5 s, so each counter blast hits
- * ~8x harder to keep roughly the same damage per minute. Heal on trigger is unchanged.
- */
-export const MOCHI_GUARD_BLAST_MULT = 8;
-
 export const MOCHI_BRAWLER_CASTS = {
   whipped_knuckles: (r, { stats, ctx, damage, area, kb, count }) => {
     const punches = Math.min(4, count);
@@ -308,7 +302,7 @@ export const MOCHI_BRAWLER_CASTS = {
       variant: 'mochi_guard',
       color: PALETTE.peach,
       radius: Math.max(96, area * 1.2),
-      damage: damage * 2.2 * MOCHI_GUARD_BLAST_MULT,
+      damage: damage * 2.2,
       knockback: kb * 1.4,
       age: 0,
       maxLife: 1.5,

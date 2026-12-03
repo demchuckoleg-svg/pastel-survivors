@@ -361,10 +361,7 @@ export const MOCHI_BRAWLER_ABILITIES = {
       'Enters a frosty mochi-ice-cream guard; taking damage or expiring unleashes a massive vampiric counter-haymaker.',
     baseStats: {
       damage: 14,
-      // Heals and blocks a hit, so it is deliberately slow: 30 s at Lv 1 down to 20 s at Lv 10
-      // after the global ×1.12 attack-rate tempo (33.6 / 1.12 = 30, 22.4 / 1.12 = 20).
-      cooldown: 33.6,
-      minCooldown: 20,
+      cooldown: 3.1,
       count: 1,
       area: 92,
       pierce: 999,
@@ -374,12 +371,12 @@ export const MOCHI_BRAWLER_ABILITIES = {
     },
     levels: [
       step(2, '+4 Ring Damage, +10 Radius', { damage: 4, area: 10 }),
-      step(3, '-4.2s Cooldown, +0.35s Duration', { cooldown: -4.2, duration: 0.35 }),
+      step(3, '-0.20s Cooldown, +0.35s Duration', { cooldown: -0.2, duration: 0.35 }),
       step(4, '+5 Ring Damage, +10 Radius', { damage: 5, area: 10 }),
       step(5, '+1 Syrup Ring', { count: 1 }),
-      step(6, '-3.5s Cooldown, +5 Ring Damage', { cooldown: -3.5, damage: 5 }),
+      step(6, '-0.20s Cooldown, +5 Ring Damage', { cooldown: -0.2, damage: 5 }),
       step(7, '+12 Radius, +0.4s Duration', { area: 12, duration: 0.4 }),
-      step(8, '+6 Ring Damage, -3.5s Cooldown', { damage: 6, cooldown: -3.5 }),
+      step(8, '+6 Ring Damage, -0.18s Cooldown', { damage: 6, cooldown: -0.18 }),
       step(9, '+12 Radius, +6 Ring Damage', { area: 12, damage: 6 }),
       step(10, '+10 Ring Damage, +16 Radius', { damage: 10, area: 16 }),
     ],

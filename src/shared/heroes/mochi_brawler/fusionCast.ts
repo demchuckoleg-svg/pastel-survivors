@@ -1,7 +1,6 @@
 /** Mochi Brawler: what each fusion does when it fires. Branch A/B tweaks are stamped afterwards by AbilityRunner.executeSynergy. */
 import type { SynergyId } from '../../data/types';
 import { type FusionCastFn } from '../../sim/castTypes';
-import { MOCHI_GUARD_BLAST_MULT } from './cast';
 
 export const MOCHI_BRAWLER_FUSION_CASTS = {
   mochi_haymaker: (r, { stats, ctx, damage, area, kb, count, branch }) => {
@@ -162,7 +161,7 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
       variant: 'mochi_guard',
       color: branch.color,
       radius: Math.max(125, area * 1.25),
-      damage: (isBossFork ? damage * 2.8 : damage * 2.0) * MOCHI_GUARD_BLAST_MULT,
+      damage: isBossFork ? damage * 2.8 : damage * 2.0,
       knockback: kb * 1.5,
       age: 0,
       maxLife: 1.65,
