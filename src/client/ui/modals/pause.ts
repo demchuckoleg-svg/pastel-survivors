@@ -1,6 +1,6 @@
 /** Pause / build menu: stat sheet, fusions tab, run CSV download. */
 import { ABILITIES } from '@shared/data/abilities';
-import { getArtifactDef } from '@shared/data/artifacts';
+import { getArtifactDef, SHARED_ARTIFACTS } from '@shared/data/artifacts';
 import { formatBig, formatMult } from '@shared/bigNumber';
 import {
   FLAVOR_LIST,
@@ -458,7 +458,7 @@ export function renderPauseModal(ui: UIManager): void {
 
           <h3 class="pause-section-title" style="margin-top:4px">
             <span>${ru ? 'Собранные артефакты' : 'Owned Artifacts'}</span>
-            <span class="px-pill">${ui.game.getOwnedArtifacts().length}/16</span>
+            <span class="px-pill">${ui.game.getOwnedArtifacts().length}/${SHARED_ARTIFACTS.length}</span>
           </h3>
           <div class="pause-artifacts-bar">
             ${

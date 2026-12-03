@@ -468,8 +468,8 @@ export function artifactToLevelUpChoice(artifact: ArtifactDef): LevelUpChoice {
 
 /**
  * Generates up to `count` (default 3) deduplicated Boss Artifact choices from the
- * unified 16-artifact shared pool. Falls back to Ascended Feast (Full Heal + Bonus XP)
- * once a player owns all 16 artifacts.
+ * unified 19-artifact shared pool. Falls back to Ascended Feast (Full Heal + Bonus XP)
+ * once a player owns all 19 artifacts.
  */
 export function generateBossArtifactChoicesForPlayer(
   player: PlayerState,

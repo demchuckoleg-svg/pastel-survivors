@@ -7,6 +7,7 @@ import {
   OVERCHARGE_MULT,
 } from '@shared/data/cakeStack';
 import { MAX_ACTIVE_ABILITY_SLOTS } from '@shared/data/classes';
+import { SHARED_ARTIFACTS } from '@shared/data/artifacts';
 import { findSynergyForAbility, SYNERGIES } from '@shared/data/synergies';
 import type { ArtifactDef, FlavorTag } from '@shared/data/types';
 import type { LevelUpChoice } from '../../engine/game';
@@ -341,7 +342,7 @@ export function renderArtifactModal(ui: UIManager, choices: readonly ArtifactDef
             </div>
             <div class="choice-title-wrap">
               <h3 class="choice-title">${escapeHtml(artName)}</h3>
-              <div class="choice-subtitle">${ru ? 'Общий пул артефактов (всего 16)' : 'Shared Artifact Pool (16 Total)'}</div>
+              <div class="choice-subtitle">${ru ? `Общий пул артефактов (всего ${SHARED_ARTIFACTS.length})` : `Shared Artifact Pool (${SHARED_ARTIFACTS.length} Total)`}</div>
             </div>
           </div>
 

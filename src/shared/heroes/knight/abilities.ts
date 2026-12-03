@@ -34,12 +34,12 @@ export const KNIGHT_ABILITIES = {
       step(9, '+10 Cleave Reach, +10 Damage', { area: 10, damage: 10 }),
       step(10, '+16 Damage, +14 Cleave Reach', { damage: 16, area: 14 }),
     ],
-    lv5Passive: passive('greatsword_cleave_lv5', '+12% Chewy Damage, +3% Armor', {
-      chewyDamage: 0.12,
+    lv5Passive: passive('greatsword_cleave_lv5', '+12% Frosty Damage, +3% Armor', {
+      frostyDamage: 0.12,
       armor: 0.03,
     }),
-    lv10Passive: passive('greatsword_cleave_lv10', '+21% Chewy Damage, +5% Armor', {
-      chewyDamage: 0.21,
+    lv10Passive: passive('greatsword_cleave_lv10', '+21% Frosty Damage, +5% Armor', {
+      frostyDamage: 0.21,
       armor: 0.05,
     }),
   },
@@ -124,11 +124,11 @@ export const KNIGHT_ABILITIES = {
   shockwave_stomp: {
     id: 'shockwave_stomp',
     classId: 'knight',
-    name: 'Pudding Stomp',
+    name: 'Chilled Pudding Stomp',
     iconId: 'shockwave_stomp',
     color: PALETTE.butter,
     behavior: 'nova',
-    description: 'Stomps the ground to unleash a concussive pastel shockwave ring.',
+    description: 'Stomps the ground to unleash a concussive ice-cold pudding shockwave ring.',
     baseStats: {
       damage: 25,
       cooldown: 2.5,
@@ -151,9 +151,9 @@ export const KNIGHT_ABILITIES = {
       step(10, '+16 Damage, +22 Radius', { damage: 16, area: 22 }),
     ],
     lv5Passive: passive('shockwave_stomp_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('shockwave_stomp_lv10', '+15% All Area, +12% Chewy Damage', {
+    lv10Passive: passive('shockwave_stomp_lv10', '+15% All Area, +12% Frosty Damage', {
       areaMult: 0.15,
-      chewyDamage: 0.12,
+      frostyDamage: 0.12,
     }),
   },
 
@@ -268,12 +268,12 @@ export const KNIGHT_ABILITIES = {
   holy_hammer: {
     id: 'holy_hammer',
     classId: 'knight',
-    name: 'Meringue Hammer',
+    name: 'Frozen Meringue Hammer',
     iconId: 'holy_hammer',
     projectileSprite: 'hammer',
     color: PALETTE.butterLight,
     behavior: 'rain',
-    description: 'Drops whipped-gold meringue mallets onto nearby enemies with sweet impact.',
+    description: 'Drops frozen meringue mallets onto nearby enemies with an icy, sweet impact.',
     baseStats: {
       damage: 34,
       cooldown: 2.4,
@@ -286,19 +286,19 @@ export const KNIGHT_ABILITIES = {
     },
     levels: [
       step(2, '+8 Damage, +6 Impact Area', { damage: 8, area: 6 }),
-      step(3, '+1 Meringue Hammer', { count: 1 }),
+      step(3, '+1 Frozen Meringue Hammer', { count: 1 }),
       step(4, '-0.18s Cooldown, +8 Damage', { cooldown: -0.18, damage: 8 }),
       step(5, '+10 Damage, +8 Impact Area', { damage: 10, area: 8 }),
-      step(6, '+1 Meringue Hammer', { count: 1 }),
+      step(6, '+1 Frozen Meringue Hammer', { count: 1 }),
       step(7, '-0.18s Cooldown, +10 Damage', { cooldown: -0.18, damage: 10 }),
       step(8, '+10 Impact Area, +10 Damage', { area: 10, damage: 10 }),
-      step(9, '+1 Meringue Hammer, -0.18s Cooldown', { count: 1, cooldown: -0.18 }),
+      step(9, '+1 Frozen Meringue Hammer, -0.18s Cooldown', { count: 1, cooldown: -0.18 }),
       step(10, '+18 Damage, +12 Impact Area', { damage: 18, area: 12 }),
     ],
     lv5Passive: passive('holy_hammer_lv5', '+0.6 HP/s Regen', { hpRegen: 0.6 }),
-    lv10Passive: passive('holy_hammer_lv10', '+1.2 HP/s Regen, +15% Toasty Damage', {
+    lv10Passive: passive('holy_hammer_lv10', '+1.2 HP/s Regen, +15% Frosty Damage', {
       hpRegen: 1.2,
-      toastyDamage: 0.15,
+      frostyDamage: 0.15,
     }),
   },
 

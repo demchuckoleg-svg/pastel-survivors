@@ -142,7 +142,7 @@ const SCENES: Scene[] = [
   },
   {
     id: 'syrup_counter',
-    name: 'Mochi Guard Counter',
+    name: 'Mochi Ice Guard',
     note: 'A wobbly mochi dough bubble with syrup drips; it tightens and flashes as the guard runs out.',
     period: 1.7,
     enemies: fixed([{ x: 180, y: 90 }, { x: 170, y: 160 }]),
@@ -158,7 +158,7 @@ const SCENES: Scene[] = [
   },
   {
     id: 'lychee_haymaker_wave',
-    name: 'Phantom Afterimage',
+    name: 'Lychee Sorbet Afterimage',
     note: 'A flickering rose ghost of the brawler throws its own punch on each pulse.',
     period: 1.2,
     enemies: fixed([{ x: 200, y: 118 }]),
