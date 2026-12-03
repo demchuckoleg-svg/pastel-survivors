@@ -52,8 +52,9 @@ export const BOSS_TARGET_FIGHT_SEC = 45;
 // ============================================================================
 
 /**
- * Extra HP growth per minute for fat enemies (Porcelain Golems and elite-flagged mobs), on top
- * of the shared enemy HP curve: ×1.1 at 10m, ×1.2 at 20m, ×1.3 at 30m. Slimes stay easy
+ * Extra HP growth per minute for elite-flagged enemies (big golems from elite waves and
+ * overflow), on top of the shared enemy HP curve. Plain golems don't get it: applying it to
+ * every golem slowed melee heroes' early game in the sim: ×1.1 at 10m, ×1.2 at 20m, ×1.3 at 30m. Slimes stay easy
  * fodder while the big ones keep demanding focus as the build grows.
  */
 export const FAT_ENEMY_HP_EXTRA_PER_MIN = 0.01;
@@ -70,7 +71,7 @@ export function fatEnemyHpMult(minutes: number): number {
  * HP and Max HP are raised by the same factor (its HP % is unchanged, so the bar doesn't jump).
  * Slow fights are never shortened: under-powered parties keep the clock-curve HP.
  */
-export const BOSS_PACE_CHECK_SEC: readonly number[] = [6, 15];
+export const BOSS_PACE_CHECK_SEC: readonly number[] = [8, 16];
 /** Total pace-check growth is capped at this multiple of the boss's spawn HP. */
 export const BOSS_PACE_MAX_MULT = 3;
 
@@ -87,5 +88,7 @@ export function bossPaceHpMult(
   const desiredRemaining = Math.max(0, BOSS_TARGET_FIGHT_SEC - fightSec);
   if (projectedRemaining >= desiredRemaining) return 1;
   const headroom = Math.max(1, BOSS_PACE_MAX_MULT / Math.max(1, growthSoFar));
-  return Math.min(headroom, desiredRemaining / Math.max(0.5, projectedRemaining));
+  // Square-root damping: early damage is noisy (a melee hero bursts the boss as it walks in,
+  // then kites), so each check closes only part of the gap to the target.
+  return Math.min(headroom, Math.sqrt(desiredRemaining / Math.max(0.5, projectedRemaining)));
 }

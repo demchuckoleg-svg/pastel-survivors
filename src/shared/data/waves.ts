@@ -6,7 +6,7 @@ import type { EnemySpriteId } from './types';
  * swarm packs and Jellybean candy hordes). Every few minutes a 1-2 minute themed wave takes
  * over the continuous spawner:
  *
- * - `elite`  — fewer spawns, all fat Porcelain Golems (a share flagged elite).
+ * - `elite`  — fewer spawns, mostly fat Porcelain Golems (a share flagged elite).
  * - `swarm`  — far more spawns, all fast frail Jellybeans and slimes.
  * - `ranged` — fewer spawns, mostly Wisteria Wisps (ranged kiters).
  *
@@ -63,10 +63,11 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
   },
   elite: {
     id: 'elite',
-    spawnRateMult: 0.4,
-    xpMult: 1.3,
-    weights: { golem: 100 },
-    eliteChance: 0.2,
+    // Golems with a slime escort: an all-golem wave walled off melee heroes in the sim.
+    spawnRateMult: 0.55,
+    xpMult: 1.2,
+    weights: { golem: 65, slime: 35 },
+    eliteChance: 0.15,
     keepSwarmPacks: false,
     minMinute: 1.5,
     color: '#a8c8f0',

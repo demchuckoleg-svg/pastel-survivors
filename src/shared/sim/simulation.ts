@@ -1372,7 +1372,7 @@ export class GameSimulation {
     const eliteXpMult = isElite ? 2.0 : 1;
     const eliteDmgMult = isElite ? 1.15 : 1;
 
-    const fatHpMult = isElite || archetypeId === 'golem' ? fatEnemyHpMult(minutes) : 1;
+    const fatHpMult = isElite ? fatEnemyHpMult(minutes) : 1;
     const scaledHp =
       scaledEnemyHP(def.baseHp, minutes, playerCount) * overflow.hpMult * eliteHpMult * fatHpMult;
     const maxHp = Math.round(hpOverride ?? scaledHp);
