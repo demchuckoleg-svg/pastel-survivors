@@ -35,41 +35,17 @@ export function levelMaxHpBonus(heroId: HeroId, level: number): number {
 }
 
 // ============================================================================
-// POWER-SIZED BOSS HP
+// BOSS HP PACE CHECK
 // ============================================================================
 
 /**
- * Bosses used to size HP from the clock (× a 0.6-1.4 level factor), while party damage grows
- * with the build, so a strong build melted a 20-minute boss in 10-20 s. Now a boss gets at
- * least enough HP for `BOSS_TARGET_FIGHT_SEC` of the party's recent damage output.
- *
- * Recent output is an exponential moving average of damage dealt to regular enemies (capped
- * at each target's remaining HP, so overkill on slimes doesn't count). Horde damage is
- * mostly AoE spread over many targets, so only `BOSS_DPS_FOCUS` of it is assumed to land
- * on a single boss.
+ * Bosses size HP from the clock (× a 0.6-1.4 level factor), while party damage grows with the
+ * build, so a strong build melted a 20-minute boss in 10-20 s. The pace check sizes up only
+ * from damage the boss itself has taken: horde DPS is a poor guide (AoE builds and melee
+ * heroes do far more to mobs than to one boss), and an earlier horde-DPS floor made fights
+ * for Knight, Mochi and Mage run 2-10× longer in the sim.
  */
-export const BOSS_TARGET_FIGHT_SEC = 50;
-/**
- * Share of recent horde DPS that a build is assumed to put into one boss. Kept low on purpose:
- * single-target output varies a lot by hero (an AoE Mage puts ~5% of its horde DPS into a
- * boss, a Ranger 30-130%), so this only sets a safe starting size and the pace check below
- * does the fine sizing from the boss's own damage taken.
- */
-export const BOSS_DPS_FOCUS = 0.15;
-/** Time constant (s) of the party DPS moving average. */
-export const PARTY_DPS_EMA_SEC = 30;
-/** Power-sized HP never exceeds this multiple of the clock-curve HP (keeps weak bots sane). */
-export const BOSS_POWER_HP_MAX_MULT = 5;
-
-/**
- * Final boss HP (whole encounter, before the Twin Macaron split): the clock curve, raised to
- * the power-sized HP when the party's recent output would melt it, capped at
- * `BOSS_POWER_HP_MAX_MULT` × the curve.
- */
-export function powerSizedBossHp(curveHp: number, recentPartyDps: number): number {
-  const powerHp = Math.max(0, recentPartyDps) * BOSS_DPS_FOCUS * BOSS_TARGET_FIGHT_SEC;
-  return Math.round(Math.max(curveHp, Math.min(powerHp, curveHp * BOSS_POWER_HP_MAX_MULT)));
-}
+export const BOSS_TARGET_FIGHT_SEC = 45;
 
 // ============================================================================
 // FAT ENEMY HP GROWTH
@@ -77,10 +53,10 @@ export function powerSizedBossHp(curveHp: number, recentPartyDps: number): numbe
 
 /**
  * Extra HP growth per minute for fat enemies (Porcelain Golems and elite-flagged mobs), on top
- * of the shared enemy HP curve: ×1.15 at 10m, ×1.3 at 20m, ×1.45 at 30m. Slimes stay easy
+ * of the shared enemy HP curve: ×1.1 at 10m, ×1.2 at 20m, ×1.3 at 30m. Slimes stay easy
  * fodder while the big ones keep demanding focus as the build grows.
  */
-export const FAT_ENEMY_HP_EXTRA_PER_MIN = 0.015;
+export const FAT_ENEMY_HP_EXTRA_PER_MIN = 0.01;
 /** Cap on the extra fat-enemy HP multiplier. */
 export const FAT_ENEMY_HP_EXTRA_MAX = 2.0;
 
@@ -94,9 +70,9 @@ export function fatEnemyHpMult(minutes: number): number {
  * HP and Max HP are raised by the same factor (its HP % is unchanged, so the bar doesn't jump).
  * Slow fights are never shortened: under-powered parties keep the clock-curve HP.
  */
-export const BOSS_PACE_CHECK_SEC: readonly number[] = [4, 10, 18];
+export const BOSS_PACE_CHECK_SEC: readonly number[] = [6, 15];
 /** Total pace-check growth is capped at this multiple of the boss's spawn HP. */
-export const BOSS_PACE_MAX_MULT = 8;
+export const BOSS_PACE_MAX_MULT = 3;
 
 /** HP multiplier for a pace check (1 = on or behind pace). */
 export function bossPaceHpMult(

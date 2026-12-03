@@ -196,9 +196,7 @@ function runHero(hero: HeroId, opts: Options): string[] {
       if (e.isBoss && !bossSeen.has(e.id)) {
         bossSeen.set(e.id, { t, id: e.bossId ?? '?', hp: e.maxHp });
         log.push(
-          `  boss ${e.bossId} spawned ${(t / 60).toFixed(2)}m  HP ${formatBig(e.maxHp)}  (party DPS ${formatBig(
-            Math.round(sim.getRecentPartyDps())
-          )}, Max HP ${Math.round(p.maxHp)})`
+          `  boss ${e.bossId} spawned ${(t / 60).toFixed(2)}m  HP ${formatBig(e.maxHp)}  (hero Max HP ${Math.round(p.maxHp)})`
         );
       }
     }

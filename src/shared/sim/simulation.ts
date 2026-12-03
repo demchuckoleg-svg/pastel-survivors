@@ -34,13 +34,7 @@ import {
   pickThemedWave,
   type WaveThemeId,
 } from '../data/waves';
-import {
-  BOSS_PACE_CHECK_SEC,
-  PARTY_DPS_EMA_SEC,
-  bossPaceHpMult,
-  fatEnemyHpMult,
-  powerSizedBossHp,
-} from '../data/scaling';
+import { BOSS_PACE_CHECK_SEC, bossPaceHpMult, fatEnemyHpMult } from '../data/scaling';
 import { HEART_DROP_CHANCE, MAGNET_DROP_CHANCE, rareDropChanceMult } from '../data/drops';
 import {
   MAX_CRIT_CHANCE,
@@ -222,9 +216,6 @@ export class GameSimulation {
   }> = [];
   private kills = 0;
   private bossesDefeated = 0;
-  /** Damage dealt to regular enemies this tick, and its moving average per second (data/scaling.ts). */
-  private partyDamageThisTick = 0;
-  private recentPartyDps = 0;
   /**
    * Boss HP pace check (data/scaling.ts), keyed by boss enemy id. Linked bosses (Twin
    * Macarons) share one entry, so the pair is paced as one fight.
@@ -754,8 +745,6 @@ export class GameSimulation {
     this.vampOrbs.length = 0;
     this.kills = 0;
     this.bossesDefeated = 0;
-    this.partyDamageThisTick = 0;
-    this.recentPartyDps = 0;
     this.bossPace.clear();
     this.waveTheme = 'mixed';
     this.waveThemeEndSec = 0;
@@ -1468,7 +1457,7 @@ export class GameSimulation {
     const avgPartyLevel =
       partyPlayers.reduce((sum, p) => sum + p.level, 0) / Math.max(1, partyPlayers.length);
     const soloBossHp = getBossScaledHp(bossDef, minutes, encounterIndex, avgPartyLevel);
-    const maxHp = powerSizedBossHp(scaledBossHP(soloBossHp, playerCount), this.recentPartyDps);
+    const maxHp = scaledBossHP(soloBossHp, playerCount);
     const xpValue = Math.max(40, Math.round(scaledEnemyXP(bossDef.baseXp, minutes, playerCount)));
     const contactDamage = bossDef.contactDamage * getBossDamageScale(minutes, encounterIndex);
 
@@ -1762,9 +1751,8 @@ export class GameSimulation {
     }
 
     const dmg = Math.max(1, Math.round(finalDamage));
-    // Party output tracker for power-sized boss HP (overkill on regular enemies doesn't count)
-    if (!enemy.isBoss) this.partyDamageThisTick += Math.min(dmg, Math.max(0, enemy.hp));
-    else {
+    // Boss HP pace check input (data/scaling.ts): damage the boss itself has taken
+    if (enemy.isBoss) {
       const pace = this.bossPace.get(enemy.id);
       if (pace) pace.damageTaken += Math.min(dmg, Math.max(0, enemy.hp));
     }
@@ -2449,7 +2437,6 @@ export class GameSimulation {
 
     this.tickCount += 1;
     this.elapsedRunSec += dt;
-    this.updatePartyDps(dt);
     this.updateBossPace();
 
     this.updatePlayers(dt, inputs);
@@ -2777,14 +2764,6 @@ export class GameSimulation {
     return best;
   }
 
-  /** Folds last tick's regular-enemy damage into the party DPS moving average. */
-  private updatePartyDps(dt: number): void {
-    if (dt <= 0) return;
-    const alpha = Math.min(1, dt / PARTY_DPS_EMA_SEC);
-    this.recentPartyDps += (this.partyDamageThisTick / dt - this.recentPartyDps) * alpha;
-    this.partyDamageThisTick = 0;
-  }
-
   /** Active spawn theme: `mixed` horde or a themed wave (data/waves.ts). */
   public getWaveTheme(): WaveThemeId {
     return this.waveTheme;
@@ -2859,11 +2838,6 @@ export class GameSimulation {
         pace.growth *= mult;
       }
     }
-  }
-
-  /** Moving average of the party's damage per second against regular enemies. */
-  public getRecentPartyDps(): number {
-    return this.recentPartyDps;
   }
 
   private updateWaveSpawner(dt: number): void {
