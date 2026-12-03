@@ -769,7 +769,16 @@ export function renderLiveUpgradeStrip(ui: UIManager): void {
           const partnerLv = ui.game.getAbilityLevel(partnerId);
           recipeHintHtml = `
             <span class="live-upgrade-recipe-hint ${partnerLv > 0 ? 'partner-owned' : ''}">
-              +${escapeHtml(trAbilityName(partnerId, partner.name))} → ${escapeHtml(trSynergyName(syn.id, syn.name))}
+              <span class="recipe-hint-part">+<img class="pixel-art recipe-hint-icon" src="${
+                ui.game.sprites.iconUrls[partner.iconId]
+              }" alt="" /><span class="recipe-hint-name">${escapeHtml(
+                trAbilityName(partnerId, partner.name)
+              )}</span></span>
+              <span class="recipe-hint-part">→<img class="pixel-art recipe-hint-icon" src="${
+                ui.game.sprites.iconUrls[syn.iconId]
+              }" alt="" /><span class="recipe-hint-name">${escapeHtml(
+                trSynergyName(syn.id, syn.name)
+              )}</span></span>
             </span>
           `;
         }

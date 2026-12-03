@@ -198,7 +198,10 @@ export function renderLevelUpModal(ui: UIManager, choices: readonly LevelUpChoic
             <div class="choice-recipe-hint ${partnerLv > 0 ? 'partner-owned' : ''}">
               <span class="choice-recipe-hint-tag">${ru ? 'СЛИЯНИЕ С' : 'FUSES W/'}</span>
               <img class="pixel-art" src="${ui.game.sprites.iconUrls[partner.iconId]}" alt="${escapeHtml(trAbilityName(partnerId, partner.name))}" />
-              <span class="choice-recipe-hint-text">${escapeHtml(trAbilityName(partnerId, partner.name))} → ${escapeHtml(trSynergyName(pairSyn.id, pairSyn.name))}</span>
+              <span class="choice-recipe-hint-text">${escapeHtml(trAbilityName(partnerId, partner.name))}</span>
+              <span>→</span>
+              <img class="pixel-art" src="${ui.game.sprites.iconUrls[pairSyn.iconId]}" alt="${escapeHtml(trSynergyName(pairSyn.id, pairSyn.name))}" />
+              <span class="choice-recipe-hint-text">${escapeHtml(trSynergyName(pairSyn.id, pairSyn.name))}</span>
             </div>
           `;
         }
