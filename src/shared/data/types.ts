@@ -14,7 +14,8 @@ export type PickupSpriteId =
   | 'heart'
   | 'magnet'
   | 'chest'
-  | 'jam_droplet';
+  | 'jam_droplet'
+  | 'xp_cluster';
 export type ProjectileSpriteId =
   | 'fireball'
   | 'ice'

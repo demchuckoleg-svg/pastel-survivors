@@ -1,3 +1,4 @@
+import { PALETTE } from './palette';
 import type {
   AbilityIconId,
   ArtifactIconId,
@@ -279,6 +280,12 @@ export function initSprites(): SpriteAtlas {
     magnet: bakeMatrix(PICKUP_MAGNET),
     chest: bakeMatrix(PICKUP_CHEST),
     jam_droplet: bakeMatrix(PICKUP_JAM_DROPLET),
+    // Merged XP orb: the large gem recoloured rose so a clump reads as one big prize.
+    xp_cluster: bakeMatrix(PICKUP_XP_LARGE, {
+      l: PALETTE.rose,
+      L: PALETTE.roseDark,
+      v: PALETTE.coralLight,
+    }),
   };
 
   const projectiles: Record<ProjectileSpriteId, HTMLCanvasElement> = {

@@ -31,3 +31,36 @@ export function rareDropChanceMult(t: number): number {
   const falloff = Math.pow(LATE_DROP_START_MIN / t, LATE_DROP_FALLOFF_POW);
   return Math.max(LATE_DROP_MIN_MULT, LATE_DROP_STEP_MULT * falloff);
 }
+
+/**
+ * Small swarm enemies (jellybeans, boss minislimes) come in huge packs, so they roll
+ * Magnet / Heart drops at this fraction of the normal chance.
+ */
+export const SMALL_SWARM_RARE_DROP_MULT = 0.25;
+
+/**
+ * Most Hearts / Magnets allowed on the field at once. When a new one drops at the cap,
+ * the oldest one that isn't already flying to a player is removed, so fresh drops near
+ * the fight replace forgotten ones. Co-op adds room per extra player.
+ */
+export const MAX_HEARTS_ON_FIELD = 3;
+export const MAX_MAGNETS_ON_FIELD = 1;
+export const HEARTS_PER_EXTRA_PLAYER = 2;
+export const MAGNETS_PER_EXTRA_PLAYER = 1;
+
+export function maxRareDropsOnField(kind: 'heart' | 'magnet', playerCount: number): number {
+  const extra = Math.max(0, playerCount - 1);
+  return kind === 'heart'
+    ? MAX_HEARTS_ON_FIELD + HEARTS_PER_EXTRA_PLAYER * extra
+    : MAX_MAGNETS_ON_FIELD + MAGNETS_PER_EXTRA_PLAYER * extra;
+}
+
+/**
+ * XP orb merging (performance): once more than `XP_MERGE_THRESHOLD` XP orbs are on the
+ * field, every `XP_MERGE_INTERVAL_SEC` the idle orbs (not flying to a player) that share
+ * a `XP_MERGE_CELL_PX` grid cell are combined into one big `xp_cluster` orb worth their
+ * summed XP. No XP is ever lost.
+ */
+export const XP_MERGE_THRESHOLD = 120;
+export const XP_MERGE_INTERVAL_SEC = 0.5;
+export const XP_MERGE_CELL_PX = 110;

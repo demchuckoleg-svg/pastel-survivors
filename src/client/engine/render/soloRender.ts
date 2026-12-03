@@ -153,14 +153,26 @@ export function renderPickups(g: GameEngine, ctx: CanvasRenderingContext2D): voi
     }
 
     const bob = Math.sin(item.age * 5.2 + i) * 2.5;
-    const scale = item.kind === 'chest' ? 2.6 : item.kind === 'xp_large' ? 2.0 : 1.75;
+    const scale =
+      item.kind === 'chest'
+        ? 2.6
+        : item.kind === 'xp_cluster'
+        ? 2.6
+        : item.kind === 'xp_large'
+        ? 2.0
+        : 1.75;
 
-    if (item.kind === 'chest' || item.kind === 'heart' || item.kind === 'magnet') {
+    if (
+      item.kind === 'chest' ||
+      item.kind === 'heart' ||
+      item.kind === 'magnet' ||
+      item.kind === 'xp_cluster'
+    ) {
       const pulse = 0.5 + 0.5 * Math.sin(item.age * 6.0);
       const glowColor =
         item.kind === 'chest'
           ? PALETTE.butter
-          : item.kind === 'heart'
+          : item.kind === 'heart' || item.kind === 'xp_cluster'
           ? PALETTE.rose
           : PALETTE.periwinkle;
       const glowR = item.kind === 'chest' ? 24 + pulse * 6 : 14 + pulse * 3;

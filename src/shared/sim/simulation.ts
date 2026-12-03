@@ -37,7 +37,16 @@ import {
   type WaveThemeId,
 } from '../data/waves';
 import { fatEnemyHpMult } from '../data/scaling';
-import { HEART_DROP_CHANCE, MAGNET_DROP_CHANCE, rareDropChanceMult } from '../data/drops';
+import {
+  HEART_DROP_CHANCE,
+  MAGNET_DROP_CHANCE,
+  SMALL_SWARM_RARE_DROP_MULT,
+  XP_MERGE_CELL_PX,
+  XP_MERGE_INTERVAL_SEC,
+  XP_MERGE_THRESHOLD,
+  maxRareDropsOnField,
+  rareDropChanceMult,
+} from '../data/drops';
 import {
   MAX_CRIT_CHANCE,
   SUGAR_CUBE_COOLDOWN_SEC,
@@ -194,6 +203,7 @@ export class GameSimulation {
   // Wave director & run counters
   private nextEnemyId = 1;
   private nextPickupId = 1;
+  private xpMergeTimer = 0;
   private nextChoiceBatchId = 1;
   private nextProjectileNetId = 1;
   private readonly replicatedEnemyProjectiles = new Map<number, EnemyProjectile>();
@@ -732,6 +742,7 @@ export class GameSimulation {
     this.zoneHealLastSec.clear();
     this.nextEnemyId = 1;
     this.nextPickupId = 1;
+    this.xpMergeTimer = 0;
     this.nextChoiceBatchId = 1;
     this.nextProjectileNetId = 1;
     this.replicatedEnemyProjectiles.clear();
@@ -1624,9 +1635,26 @@ export class GameSimulation {
       const oldestXp = this.pickups.find((p) => p.kind.startsWith('xp_'));
       if (oldestXp) {
         oldestXp.value += value;
-        oldestXp.kind =
-          oldestXp.value >= 20 ? 'xp_large' : oldestXp.value >= 9 ? 'xp_medium' : 'xp_small';
+        oldestXp.kind = 'xp_cluster';
         return;
+      }
+    }
+
+    // Hearts / Magnets: cap how many sit on the field; at the cap the oldest idle one
+    // makes room for the new drop (data/drops.ts).
+    if (kind === 'heart' || kind === 'magnet') {
+      const cap = maxRareDropsOnField(kind, this.players.size);
+      let count = 0;
+      let oldestIdle = -1;
+      for (let i = 0; i < this.pickups.length; i++) {
+        const p = this.pickups[i];
+        if (p.kind !== kind) continue;
+        count++;
+        if (oldestIdle < 0 && !p.magnetized) oldestIdle = i;
+      }
+      if (count >= cap) {
+        if (oldestIdle < 0) return;
+        this.pickups.splice(oldestIdle, 1);
       }
     }
 
@@ -2401,7 +2429,8 @@ export class GameSimulation {
 
     // Rare regular enemy drops: Magnet Orb & Pastel Heart, thinned late game (data/drops.ts)
     const roll = this.rng.next();
-    const dropMult = rareDropChanceMult(this.getEffectiveMinutes());
+    const dropMult =
+      rareDropChanceMult(this.getEffectiveMinutes()) * (isSmallSwarm ? SMALL_SWARM_RARE_DROP_MULT : 1);
     const magnetChance = MAGNET_DROP_CHANCE * dropMult;
     if (roll < magnetChance) {
       this.spawnPickup('magnet', enemy.x + 8, enemy.y, 0);
@@ -3363,6 +3392,12 @@ export class GameSimulation {
     if (alivePlayers.length === 0) return;
     const drag = Math.exp(-7 * dt);
 
+    this.xpMergeTimer -= dt;
+    if (this.xpMergeTimer <= 0) {
+      this.xpMergeTimer = XP_MERGE_INTERVAL_SEC;
+      this.mergeIdleXpOrbs();
+    }
+
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const item = this.pickups[i];
       item.age += dt;
@@ -3416,10 +3451,62 @@ export class GameSimulation {
     }
   }
 
+  /**
+   * Vampire-Survivors-style orb merging: when the field holds too many XP orbs, idle
+   * orbs sharing a grid cell fold into one `xp_cluster` orb worth their summed XP.
+   * Deterministic (array order, no rng); orbs already flying to a player are left alone.
+   */
+  private mergeIdleXpOrbs(): void {
+    let xpCount = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      if (this.pickups[i].kind.startsWith('xp_')) xpCount++;
+    }
+    if (xpCount <= XP_MERGE_THRESHOLD) return;
+
+    const inv = 1 / XP_MERGE_CELL_PX;
+    const keeperByCell = new Map<number, PickupEntity>();
+    const merged = new Set<PickupEntity>();
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (p.magnetized || !p.kind.startsWith('xp_')) continue;
+      const cx = Math.floor(p.x * inv);
+      const cy = Math.floor(p.y * inv);
+      const key = (cx + 32768) * 65536 + (cy + 32768);
+      const keeper = keeperByCell.get(key);
+      if (!keeper) {
+        keeperByCell.set(key, p);
+        continue;
+      }
+      // Pull the keeper toward the value-weighted centre of the clump.
+      const total = keeper.value + p.value;
+      if (total > 0) {
+        keeper.x = (keeper.x * keeper.value + p.x * p.value) / total;
+        keeper.y = (keeper.y * keeper.value + p.y * p.value) / total;
+      }
+      keeper.value = total;
+      keeper.kind = 'xp_cluster';
+      keeper.age = Math.min(keeper.age, p.age);
+      merged.add(p);
+    }
+    if (merged.size === 0) return;
+
+    let w = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (!merged.has(p)) this.pickups[w++] = p;
+    }
+    this.pickups.length = w;
+  }
+
   private collectPickup(item: PickupEntity, player: PlayerState): void {
     if (!player.alive || player.downed) return;
 
-    if (item.kind === 'xp_small' || item.kind === 'xp_medium' || item.kind === 'xp_large') {
+    if (
+      item.kind === 'xp_small' ||
+      item.kind === 'xp_medium' ||
+      item.kind === 'xp_large' ||
+      item.kind === 'xp_cluster'
+    ) {
       // Strictly personal XP: add XP ONLY to the player who collected the gem
       const gained = Math.max(1, Math.round(item.value * player.computedStats.xpGainMult));
       player.xp += gained;
@@ -3436,7 +3523,7 @@ export class GameSimulation {
       }
 
       const tier: 1 | 2 | 3 =
-        item.kind === 'xp_large' ? 3 : item.kind === 'xp_medium' ? 2 : 1;
+        item.kind === 'xp_large' || item.kind === 'xp_cluster' ? 3 : item.kind === 'xp_medium' ? 2 : 1;
 
       this.emit({
         type: 'PickupCollected',
