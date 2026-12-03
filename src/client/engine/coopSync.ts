@@ -1,4 +1,5 @@
 /** Co-op: applies server messages (match start, snapshots, binary events, upgrades, match end) to the GameEngine, and the per-frame co-op update. */
+import { createWaveBannerState, updateWaveBanner } from './waveBanner';
 import { formatBig, formatMult } from '@shared/bigNumber';
 import { ABILITIES } from '@shared/data/abilities';
 import { getGoldenSpoonMult } from '@shared/data/cakeStack';
@@ -36,6 +37,7 @@ export function handleCoopMatchStarted(
   g.groundDecals.length = 0;
   g.heroAttackTimers.clear();
   g.bossAlertTimer = 0;
+  g.waveBanner = createWaveBannerState();
 
   g.camera.x = 0;
   g.camera.y = 0;
@@ -578,6 +580,7 @@ export function updateCoop(g: GameEngine, dt: number, nowMs: number): void {
   if (g.bossAlertTimer > 0) {
     g.bossAlertTimer = Math.max(0, g.bossAlertTimer - dt);
   }
+  updateWaveBanner(g, g.coopWorld?.waveTheme ?? 'mixed', dt);
 
   const move = g.input.getMoveVector();
   const aimMode = g.input.getAimMode();

@@ -19,6 +19,7 @@ import {
 } from '../data/cakeStack';
 import { PALETTE } from '../data/palette';
 import { PLAYER_SPEED_MULT } from '../data/tempo';
+import { levelMaxHpBonus } from '../data/scaling';
 import { getEvolutionBranchDef, getSynergiesForClass, getSynergyDef } from '../data/synergies';
 import type {
   AbilityLevelStep,
@@ -257,7 +258,13 @@ export function buildComputedStats(
   const sweetnessMult = Math.max(0.1, 1 + damageMultBonus + retributionBonus) * classDmgMult;
 
   return {
-    maxHp: Math.max(40, Math.round((base.maxHp + maxHpFlat) * Math.max(0.4, 1 + maxHpMult))),
+    maxHp: Math.max(
+      40,
+      Math.round(
+        (base.maxHp + maxHpFlat) *
+          Math.max(0.4, 1 + maxHpMult + levelMaxHpBonus(player.heroId, level))
+      )
+    ),
     moveSpeed:
       base.moveSpeed * (1 + moveSpeedMult + hasteMoveBonus + compassHasteBonus) * PLAYER_SPEED_MULT,
     pickupRadius: base.pickupRadius * (1 + pickupRadiusMult),

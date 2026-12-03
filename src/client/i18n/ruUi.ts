@@ -183,4 +183,12 @@ export const RU_UI: Record<string, string> = {
   'gameover.mainMenu': 'Главное меню',
   'gameover.backToLobby': 'В лобби',
   'gameover.squadSummary': 'Итоги отряда',
+
+  // Themed waves
+  'wave.eliteTitle': 'ФАРФОРОВЫЙ ПАРАД',
+  'wave.eliteSub': 'Врагов меньше, но все тяжёлые големы',
+  'wave.swarmTitle': 'САХАРНЫЙ НАПЛЫВ',
+  'wave.swarmSub': 'Поток быстрых мармеладок',
+  'wave.rangedTitle': 'ГЛИЦИНИЕВЫЙ ЗАЛП',
+  'wave.rangedSub': 'Стрелки-огоньки, не стойте на месте',
 };

@@ -64,6 +64,7 @@ function runHero(hero: HeroId, opts: Options): string[] {
   const bossSeen = new Map<number, { t: number; id: string; hp: number }>();
   let t = 0;
   let fusions = 0;
+  let lastWaveTheme = 'mixed';
   let windowHits = 0;
   let windowDamage = 0;
   let windowMaxHit = 0;
@@ -114,16 +115,25 @@ function runHero(hero: HeroId, opts: Options): string[] {
     }
 
     for (const e of sim.enemies) {
+      const seen = e.isBoss ? bossSeen.get(e.id) : undefined;
+      if (seen && seen.t >= 0) seen.hp = e.maxHp;
       if (e.isBoss && !bossSeen.has(e.id)) {
         bossSeen.set(e.id, { t, id: e.bossId ?? '?', hp: e.maxHp });
-        log.push(`  boss ${e.bossId} spawned ${(t / 60).toFixed(2)}m  HP ${formatBig(e.maxHp)}`);
+        log.push(
+          `  boss ${e.bossId} spawned ${(t / 60).toFixed(2)}m  HP ${formatBig(e.maxHp)}  (hero Max HP ${Math.round(p.maxHp)})`
+        );
       }
     }
     for (const [id, info] of bossSeen) {
       if (info.t >= 0 && !sim.enemies.some((e) => e.id === id)) {
-        log.push(`  boss ${info.id} killed in ${(t - info.t).toFixed(0)}s`);
+        log.push(`  boss ${info.id} killed in ${(t - info.t).toFixed(0)}s  (final HP ${formatBig(info.hp)})`);
         bossSeen.set(id, { ...info, t: -1 });
       }
+    }
+
+    if (sim.getWaveTheme() !== lastWaveTheme) {
+      lastWaveTheme = sim.getWaveTheme();
+      if (lastWaveTheme !== 'mixed') log.push(`  wave ${lastWaveTheme} at ${(t / 60).toFixed(2)}m`);
     }
 
     if (p.ownedSynergies.size !== fusions) {

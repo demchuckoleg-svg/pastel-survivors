@@ -19,16 +19,17 @@ export const MAGE_FUSIONS = {
       shortTag: 'SWARM · VORTEX',
       color: PALETTE.coral,
       description:
-        'Five fire tornadoes spin out from you, suck enemies in and haul them away before they blow.',
+        'Four fire tornadoes spin out from you, suck enemies in and haul them away before they blow.',
       evolvedSpec: {
         behavior: 'boomerang',
         summary:
           'Fire tornadoes spin outward and never come back, dragging whatever they catch along with them, then explode.',
         specialMechanics: ['pull_vortex', 'burn_dot', 'explosive_finish'],
+        // Trimmed from 74 dmg × 5 tornadoes (~-33% output): it did 60-76% of Mage's damage in the sim.
         stats: {
-          damage: 74,
+          damage: 62,
           cooldown: 1.18,
-          count: 5,
+          count: 4,
           area: 78,
           pierce: 999,
           duration: 2.7,

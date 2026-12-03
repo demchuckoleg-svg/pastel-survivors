@@ -16,7 +16,6 @@ import {
   ENEMIES,
   enemyDamage,
   getBossForEncounter,
-  pickWaveArchetype,
   scaledBossHP,
   scaledEnemyHP,
   scaledEnemyXP,
@@ -27,6 +26,24 @@ import {
   densityXpMult,
   xpNeeded,
 } from '../data/enemies';
+import {
+  THEMED_WAVE_AFTER_BOSS_DELAY_SEC,
+  THEMED_WAVE_DURATION_SEC,
+  THEMED_WAVE_FIRST_SEC,
+  THEMED_WAVE_GAP_SEC,
+  WAVE_THEMES,
+  pickThemedArchetype,
+  pickThemedWave,
+  type WaveThemeId,
+} from '../data/waves';
+import {
+  BOSS_PACE_CHECK_SEC,
+  BOSS_TARGET_FIGHT_SEC,
+  TWIN_BOSS_PACE_TARGET_SHARE,
+  bossPaceHpMult,
+  fatEnemyHpMult,
+} from '../data/scaling';
+import { HEART_DROP_CHANCE, MAGNET_DROP_CHANCE, rareDropChanceMult } from '../data/drops';
 import {
   MAX_CRIT_CHANCE,
   SUGAR_CUBE_COOLDOWN_SEC,
@@ -141,6 +158,14 @@ export interface StartRunOptions {
   asyncLevelUps?: boolean;
 }
 
+interface BossPaceEntry {
+  spawnSec: number;
+  targetSec: number;
+  damageTaken: number;
+  checksDone: number;
+  growth: number;
+}
+
 export interface OverflowMultipliers {
   hpMult: number;
   xpMult: number;
@@ -199,6 +224,13 @@ export class GameSimulation {
   }> = [];
   private kills = 0;
   private bossesDefeated = 0;
+  /** Boss HP pace check (data/scaling.ts), keyed by boss enemy id; each Twin Macaron on its own. */
+  private readonly bossPace = new Map<number, BossPaceEntry>();
+  /** Themed wave director (data/waves.ts). */
+  private waveTheme: WaveThemeId = 'mixed';
+  private waveThemeEndSec = 0;
+  private nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
+  private lastThemedWave: WaveThemeId = 'mixed';
 
   // Reusable buffers
   private readonly sepQueryBuf: EnemyEntity[] = [];
@@ -725,6 +757,11 @@ export class GameSimulation {
     this.vampOrbs.length = 0;
     this.kills = 0;
     this.bossesDefeated = 0;
+    this.bossPace.clear();
+    this.waveTheme = 'mixed';
+    this.waveThemeEndSec = 0;
+    this.nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
+    this.lastThemedWave = 'mixed';
 
     this.enemies.length = 0;
     this.enemyProjectiles.length = 0;
@@ -1190,8 +1227,9 @@ export class GameSimulation {
   private triggerSinglePersonalLevelUp(player: PlayerState): void {
     player.level += 1;
     player.xpToNext = xpNeeded(player.level);
-    // Cake Stack: every level adds Sugar (flat per-hit damage)
-    this.recomputeStats(player, false);
+    // Cake Stack: every level adds Sugar (flat per-hit damage) and % Max HP (data/scaling.ts);
+    // the Max HP gained on level-up is granted as current HP too.
+    this.recomputeStats(player, true);
 
     // Immediately roll valid upgrade choices and push into this player's personal queue.
     const rolled = this.generateLevelUpChoices(3, player.id);
@@ -1329,7 +1367,7 @@ export class GameSimulation {
     x: number,
     y: number,
     hpOverride?: number,
-    opts?: { forceElite?: boolean; skipOverflow?: boolean }
+    opts?: { forceElite?: boolean; skipOverflow?: boolean; xpMult?: number; eliteChance?: number }
   ): EnemyEntity {
     const def = ENEMIES[archetypeId];
     const minutes = this.getEffectiveMinutes();
@@ -1339,18 +1377,27 @@ export class GameSimulation {
       : this.getOverflowMultipliers();
 
     const isElite =
-      opts?.forceElite ?? (overflow.eliteChance > 0 && this.rng.next() < overflow.eliteChance);
+      opts?.forceElite ??
+      ((overflow.eliteChance > 0 && this.rng.next() < overflow.eliteChance) ||
+        ((opts?.eliteChance ?? 0) > 0 && this.rng.next() < (opts?.eliteChance ?? 0)));
     const eliteHpMult = isElite ? 1.6 : 1;
     const eliteXpMult = isElite ? 2.0 : 1;
     const eliteDmgMult = isElite ? 1.15 : 1;
 
-    const scaledHp = scaledEnemyHP(def.baseHp, minutes, playerCount) * overflow.hpMult * eliteHpMult;
+    const fatHpMult = isElite ? fatEnemyHpMult(minutes) : 1;
+    const scaledHp =
+      scaledEnemyHP(def.baseHp, minutes, playerCount) * overflow.hpMult * eliteHpMult * fatHpMult;
     const maxHp = Math.round(hpOverride ?? scaledHp);
     // Regular enemies share XP across the denser hordes; stochastic rounding keeps the
     // expected value exact for low-XP mobs (a 0.6 XP slime is worth 1 XP 60% of the time).
     const hordeXpMult =
       densityXpMult(minutes) * (this.bossesDefeated >= 1 ? POST_FIRST_BOSS_XP_MULT : 1);
-    const rawXp = scaledEnemyXP(def.baseXp, minutes, playerCount) * overflow.xpMult * eliteXpMult * hordeXpMult;
+    const rawXp =
+      scaledEnemyXP(def.baseXp, minutes, playerCount) *
+      overflow.xpMult *
+      eliteXpMult *
+      hordeXpMult *
+      (opts?.xpMult ?? 1);
     const xpValue = Math.max(1, Math.floor(rawXp + this.rng.next()));
     const nearest = this.findNearestAlivePlayer(x, y);
 
@@ -1507,6 +1554,7 @@ export class GameSimulation {
 
     this.enemies.push(boss);
     this.bossAI.registerBoss(boss, bossDef.id, encounterIndex);
+    this.trackBossPace(boss, isTwinMacarons);
 
     // Spawn linked Rose Macaron partner symmetrically opposite Mint Macaron
     if (isTwinMacarons) {
@@ -1564,6 +1612,7 @@ export class GameSimulation {
       boss.linkedBossId = rose.id;
       this.enemies.push(rose);
       this.bossAI.registerBoss(rose, roseDef.id, encounterIndex);
+      this.trackBossPace(rose, true);
     }
 
     const info = this.getActiveBossInfo();
@@ -1714,6 +1763,11 @@ export class GameSimulation {
     }
 
     const dmg = Math.max(1, Math.round(finalDamage));
+    // Boss HP pace check input (data/scaling.ts): damage the boss itself has taken
+    if (enemy.isBoss) {
+      const pace = this.bossPace.get(enemy.id);
+      if (pace) pace.damageTaken += Math.min(dmg, Math.max(0, enemy.hp));
+    }
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.11;
 
@@ -2366,11 +2420,13 @@ export class GameSimulation {
       this.spawnPickup(xpTier, enemy.x, enemy.y, enemy.xpValue);
     }
 
-    // Rare regular enemy drops: Magnet Orb (0.55%) & Pastel Heart (1.25%)
+    // Rare regular enemy drops: Magnet Orb & Pastel Heart, thinned late game (data/drops.ts)
     const roll = this.rng.next();
-    if (roll < 0.0055) {
+    const dropMult = rareDropChanceMult(this.getEffectiveMinutes());
+    const magnetChance = MAGNET_DROP_CHANCE * dropMult;
+    if (roll < magnetChance) {
       this.spawnPickup('magnet', enemy.x + 8, enemy.y, 0);
-    } else if (roll < 0.018) {
+    } else if (roll < magnetChance + HEART_DROP_CHANCE * dropMult) {
       this.spawnPickup('heart', enemy.x + 8, enemy.y, 0);
     }
   }
@@ -2393,6 +2449,7 @@ export class GameSimulation {
 
     this.tickCount += 1;
     this.elapsedRunSec += dt;
+    this.updateBossPace();
 
     this.updatePlayers(dt, inputs);
     this.updateReviveCircles(dt);
@@ -2719,6 +2776,70 @@ export class GameSimulation {
     return best;
   }
 
+  /** Active spawn theme: `mixed` horde or a themed wave (data/waves.ts). */
+  public getWaveTheme(): WaveThemeId {
+    return this.waveTheme;
+  }
+
+  /** Seconds left in the active themed wave (0 during the mixed horde). */
+  public getWaveThemeRemainingSec(): number {
+    return this.waveTheme === 'mixed' ? 0 : Math.max(0, this.waveThemeEndSec - this.elapsedRunSec);
+  }
+
+  /** Starts / ends themed waves. Waves never start during a boss and end early when one arrives. */
+  private updateThemedWave(bossActive: boolean): void {
+    const now = this.elapsedRunSec;
+    if (bossActive) {
+      if (this.waveTheme !== 'mixed') this.waveTheme = 'mixed';
+      this.nextThemedWaveSec = Math.max(this.nextThemedWaveSec, now + THEMED_WAVE_AFTER_BOSS_DELAY_SEC);
+      return;
+    }
+    if (this.waveTheme !== 'mixed') {
+      if (now >= this.waveThemeEndSec) {
+        this.waveTheme = 'mixed';
+        this.nextThemedWaveSec = now + THEMED_WAVE_GAP_SEC;
+      }
+      return;
+    }
+    if (now >= this.nextThemedWaveSec) {
+      this.waveTheme = pickThemedWave(this.getEffectiveMinutes(), this.lastThemedWave, this.rng.next());
+      this.lastThemedWave = this.waveTheme;
+      this.waveThemeEndSec = now + THEMED_WAVE_DURATION_SEC;
+    }
+  }
+
+  private trackBossPace(boss: EnemyEntity, isTwin: boolean): void {
+    this.bossPace.set(boss.id, {
+      spawnSec: this.elapsedRunSec,
+      targetSec: BOSS_TARGET_FIGHT_SEC * (isTwin ? TWIN_BOSS_PACE_TARGET_SHARE : 1),
+      damageTaken: 0,
+      checksDone: 0,
+      growth: 1,
+    });
+  }
+
+  /** Raises a boss's HP (keeping its HP %) when its fight is on pace to end too fast. */
+  private updateBossPace(): void {
+    if (this.bossPace.size === 0) return;
+    for (const [id, pace] of this.bossPace) {
+      const boss = this.enemies.find((e) => e.id === id);
+      if (!boss || !boss.alive || boss.hp <= 0) {
+        this.bossPace.delete(id);
+        continue;
+      }
+      if (pace.checksDone >= BOSS_PACE_CHECK_SEC.length) continue;
+      const fightSec = this.elapsedRunSec - pace.spawnSec;
+      if (fightSec < BOSS_PACE_CHECK_SEC[pace.checksDone]) continue;
+      pace.checksDone += 1;
+      const mult = bossPaceHpMult(fightSec, pace.damageTaken, boss.hp, pace.growth, pace.targetSec);
+      if (mult > 1) {
+        boss.hp = Math.round(boss.hp * mult);
+        boss.maxHp = Math.round(boss.maxHp * mult);
+        pace.growth *= mult;
+      }
+    }
+  }
+
   private updateWaveSpawner(dt: number): void {
     const alivePlayers = this.getAlivePlayers();
     if (alivePlayers.length === 0) return;
@@ -2737,10 +2858,13 @@ export class GameSimulation {
     const playerCount = this.getPlayerCount();
     const bossActive = this.bossAI.hasActiveBoss();
     const spawnRadius = Math.hypot(this.arenaWidth * 0.5, this.arenaHeight * 0.5) + 75;
+    this.updateThemedWave(bossActive);
+    const theme = WAVE_THEMES[this.waveTheme];
 
     // 2. Continuous scaled wave spawning (eased slightly during boss fights for readability)
     const surgeMult = this.bossesDefeated >= 1 ? POST_FIRST_BOSS_SPAWN_MULT : 1;
-    const rate = scaledSpawnRate(minutes, playerCount) * (bossActive ? 0.55 : 1) * surgeMult;
+    const rate =
+      scaledSpawnRate(minutes, playerCount) * (bossActive ? 0.55 : 1) * surgeMult * theme.spawnRateMult;
     this.spawnAccumulator += rate * dt;
 
     // Hard Active Enemy Cap (MAX_ENEMIES per room). Above the cap, stop adding entities and
@@ -2759,12 +2883,15 @@ export class GameSimulation {
       while (this.spawnAccumulator >= 1 && this.enemies.length < MAX_ENEMIES) {
         this.spawnAccumulator -= 1;
         const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-        const archetype = pickWaveArchetype(minutes, this.rng.next());
+        const archetypeId = pickThemedArchetype(theme.id, minutes, this.rng.next());
         const angle = this.rng.next() * Math.PI * 2;
         const dist = spawnRadius + this.rng.next() * 80;
         const sx = anchor.x + Math.cos(angle) * dist;
         const sy = anchor.y + Math.sin(angle) * dist;
-        this.spawnEnemy(archetype.id, sx, sy);
+        this.spawnEnemy(archetypeId, sx, sy, undefined, {
+          xpMult: theme.xpMult,
+          eliteChance: theme.eliteChance,
+        });
       }
 
       if (this.enemies.length >= MAX_ENEMIES && this.spawnAccumulator >= 1) {
@@ -2775,8 +2902,10 @@ export class GameSimulation {
     }
 
     // 3. Periodic coordinated swarm clusters (every 50s when no boss is active)
-    if (!bossActive && this.elapsedRunSec >= this.nextSwarmWaveSec) {
-      this.nextSwarmWaveSec += 50;
+    //    (skipped, not delayed, during elite / ranged themed waves)
+    const swarmPackDue = !bossActive && this.elapsedRunSec >= this.nextSwarmWaveSec;
+    if (swarmPackDue) this.nextSwarmWaveSec += 50;
+    if (swarmPackDue && theme.keepSwarmPacks) {
       const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
       const packSize = Math.min(
         120,
@@ -2806,8 +2935,9 @@ export class GameSimulation {
     }
 
     // 4. Periodic colorful Sugar Jellybean Candy Hordes (2-3 tight-knit packs of 16-24 fast frail enemies)
-    if (!bossActive && this.elapsedRunSec >= this.nextCandyHordeSec) {
-      this.nextCandyHordeSec += 34;
+    const candyHordeDue = !bossActive && this.elapsedRunSec >= this.nextCandyHordeSec;
+    if (candyHordeDue) this.nextCandyHordeSec += 34;
+    if (candyHordeDue && theme.keepSwarmPacks) {
       const packCount = 2 + (this.rng.next() < 0.5 ? 1 : 0); // 2..3 hordes at a time
       const baseHordeAngle = this.rng.next() * Math.PI * 2;
       for (let pack = 0; pack < packCount; pack++) {

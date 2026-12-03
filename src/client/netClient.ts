@@ -1,3 +1,4 @@
+import type { WaveThemeId } from '@shared/data/waves';
 import type { HeroId, PickupSpriteId } from '@shared/data/types';
 import {
   BinaryOpcode,
@@ -87,6 +88,7 @@ export interface InterpolatedWorldState {
   nextBossSec: number;
   paceMode: RoomPaceMode;
   state: GameState;
+  waveTheme: WaveThemeId;
   selfSlotId: number;
   selfXp: number;
   selfXpToNext: number;
@@ -703,6 +705,7 @@ export class NetClient {
       nextBossSec: snap.nextBossSec,
       paceMode: snap.paceMode,
       state: snap.state,
+      waveTheme: snap.waveTheme,
       selfSlotId,
       selfXp,
       selfXpToNext: Math.max(1, selfXpToNext),
