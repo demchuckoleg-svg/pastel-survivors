@@ -3,7 +3,9 @@
  * upgrade picks and a simple kite + gem-collect movement. Keep its behaviour stable: changing it
  * shifts every harness baseline.
  */
+import { MAX_ACTIVE_ABILITY_SLOTS } from '../shared/data/classes';
 import { SYNERGIES } from '../shared/data/synergies';
+import type { SimEvent } from '../shared/sim/events';
 import type { GameSimulation } from '../shared/sim/simulation';
 import type { LevelUpChoice, PlayerInput } from '../shared/sim/types';
 
@@ -14,8 +16,11 @@ for (const syn of Object.values(SYNERGIES)) {
 }
 
 export interface SimBot {
-  /** Picks any pending upgrade, then writes this tick's movement into `input`. */
-  act(dt: number): void;
+  /**
+   * Picks any pending upgrade, then writes this tick's movement into `input`. Returns the events
+   * the pick emitted (`UpgradePicked`...), which `sim.step` won't return again.
+   */
+  act(dt: number): SimEvent[];
   readonly input: PlayerInput;
 }
 
@@ -32,15 +37,31 @@ export interface SimBotOptions {
   branch?: 'A' | 'B';
 }
 
+/** Every fusion branch id for a hero (`<synergy>_a` / `<synergy>_b`), for `--fusions all`. */
+export function fusionBranchIds(heroId: string): string[] {
+  return Object.values(SYNERGIES)
+    .filter((s) => s.classId === heroId)
+    .flatMap((s) => [`${s.id}_a`, `${s.id}_b`]);
+}
+
 export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBotOptions = {}): SimBot {
   const p = sim.getPlayer(playerId)!;
   const owns = (id: string): boolean => p.activeSlots.some((s) => s.id === id);
 
   const preferB = opts.branch === 'B';
   const focus = opts.focusFusion ? SYNERGIES[opts.focusFusion as keyof typeof SYNERGIES] : undefined;
+  if (opts.focusFusion && !focus) throw new Error(`unknown fusion ${opts.focusFusion}`);
   const focusIds = new Set<string>(focus ? focus.requires : []);
+  const focusOwned = (): boolean => !!focus && p.ownedSynergies.has(focus.id);
 
   const score = (c: LevelUpChoice): number => {
+    if (focus && !focusOwned()) {
+      // Until the focus fusion is built: don't spend the first fusion slot on another fusion, and
+      // keep ability slots free for its components that are still missing.
+      if (c.kind === 'synergy' && c.synergyId !== focus.id) return 250 - ((c.branchKey === 'A') !== preferB ? 0 : 1);
+      const missing = focus.requires.filter((id) => !owns(id)).length;
+      if (c.kind === 'ability' && c.isNew && !(c.abilityId && focusIds.has(c.abilityId)) && MAX_ACTIVE_ABILITY_SLOTS - p.activeSlots.length <= missing) return 50;
+    }
     if (c.kind === 'synergy') {
       const focusBonus = focus && c.synergyId === focus.id ? 50 : 0;
       return 1000 + focusBonus - ((c.branchKey === 'A') !== preferB ? 0 : 1);
@@ -58,14 +79,23 @@ export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBot
   const input: PlayerInput = { moveX: 0, moveY: 0, aimMode: 'auto' };
   let orbit = 0;
 
-  const act = (dt: number): void => {
-    const pay = sim.getPersonalUpgradePayload(playerId);
+  const act = (dt: number): SimEvent[] => {
+    let picked: SimEvent[] = [];
+    let pay = sim.getPersonalUpgradePayload(playerId);
+    // Focused builds reroll (when the run has rerolls) a card set with nothing toward the fusion.
+    if (pay && focus && !focusOwned() && sim.getRerollsLeftForPlayer(playerId) > 0) {
+      const useful = pay.choices.some((c) => score(c) >= 800);
+      if (!useful && pay.choices.every((c) => c.kind === 'ability' || c.kind === 'mastery' || c.kind === 'overcharge')) {
+        picked = sim.rerollUpgrade(playerId);
+        pay = sim.getPersonalUpgradePayload(playerId);
+      }
+    }
     if (pay && pay.choices.length > 0) {
       let best = 0;
       for (let i = 1; i < pay.choices.length; i++) {
         if (score(pay.choices[i]) > score(pay.choices[best])) best = i;
       }
-      sim.pickUpgrade(playerId, best as 0 | 1 | 2);
+      picked = [...picked, ...sim.pickUpgrade(playerId, best as 0 | 1 | 2)];
     }
 
     // Kite away from nearby enemies; collect gems when it's calm; slow orbit otherwise.
@@ -120,6 +150,7 @@ export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBot
     const mlen = Math.hypot(mx, my) || 1;
     input.moveX = mx / Math.max(1, mlen);
     input.moveY = my / Math.max(1, mlen);
+    return picked;
   };
 
   return { act, input };

@@ -12,15 +12,36 @@ then confirm any fix with `npm run sim:balance` (see AGENTS.md §3).
 ## File format
 
 ```
-# key,value            ← metadata: mode (solo/coop), hero, players, run_sec, final_level,
-                         kills, bosses_defeated, total_damage, total_damage_taken
+# key,value            ← metadata: telemetry_version, source (player/sim), tag, mode (solo/coop), hero, players,
+                         run_sec, final_level, kills, bosses_defeated, total_damage, total_damage_taken,
+                         taken_contact / taken_ranged / taken_boss (solo), total_heal
 [timeline]              ← one row per 10 s window
 t_sec,level,kills_total,kpm,alive,boss_alive,bosses_defeated,dmg_window,dps,hits,avg_hit,max_hit,
 dmg_taken_window,hp,max_hp,sugar,sweetness_mult,cake_tier_mult,fusions,spoons,streak_pct,
-crit_pct,crit_mult,total_mult,enemy_hp_mult,dps_per_enemy_hp,top_source,top_source_share
+crit_pct,crit_mult,total_mult,enemy_hp_mult,dps_per_enemy_hp,top_source,top_source_share,
+heal_window,hearts_got,magnets_got,chests_got,gems_got,hearts_screen,magnets_screen,gems_screen,
+hearts_screen_max,magnets_screen_max,move_speed,still_pct,near_enemy_pct,crowd_300,nearest_enemy,
+hp_full_pct,picks,taken_contact,taken_ranged,taken_boss,elites_alive,elite_kills
 [damage_by_source]      ← whole run, sorted by damage
 source_id,name,total_damage,share_pct,hits,crit_pct,avg_hit,max_hit
+[damage_taken_by_enemy] ← enemy,source(contact/ranged/boss),total_taken,share_pct,hits,avg_hit
+[kills_by_type]         ← enemy,kills ("golem (elite)" etc.)
+[elites]                ← minute,enemy,spawned,killed,life_med_sec,life_max_sec,max_hp,hp_over_curve,
+                          player_dps_at_spawn,hp_over_dps_sec
+[bosses]                ← boss,spawn_sec,end_sec,fight_sec,killed,max_hp,hp_over_curve,level,
+                          player_dps_at_spawn,hp_over_dps_sec
+[picks]                 ← t_sec,level,kind,id,branch,next_level,offered,fusion_offered,fusion_wait_sec
 ```
+
+Files from before telemetry v2 have only `[timeline]` (first 28 columns) and `[damage_by_source]`.
+"Screen" counts use a fixed 1280×720 box around the hero (not the device viewport). Fusion damage is
+split between the fusion id (`eclipse_singularity`) and its branch id (`eclipse_singularity_a`):
+pool them when judging dominance.
+
+To see where the sim bot plays differently from a person, write bot runs in the same format and
+compare: `npm run sim:suite -- --heroes mage --minutes 17 --csv-dir sim-out/csv` (add
+`--fusions eclipse_singularity_a` to force a build), then
+`node scripts/telemetry-compare.mjs --player <your csvs> --sim sim-out/csv --out report.md`.
 
 Parse it by splitting on the blank line / `[section]` headers; skip `#` lines for the tables.
 Example (Python, run with `-I`):

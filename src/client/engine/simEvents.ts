@@ -21,6 +21,7 @@ import { spawnHitBurst, spawnDeathPuff, spawnGroundDecal } from './effects';
 export function processSimEvents(g: GameEngine, events: readonly SimEvent[]): void {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
+    g.telemetry.consumeSimEvent(ev, DEFAULT_LOCAL_PLAYER_ID);
     switch (ev.type) {
       case 'AbilityFired': {
         g.triggerHeroAttack(ev.playerId);
@@ -28,9 +29,6 @@ export function processSimEvents(g: GameEngine, events: readonly SimEvent[]): vo
       }
 
       case 'DamageDealt': {
-        if (ev.playerId === DEFAULT_LOCAL_PLAYER_ID) {
-          g.telemetry.recordDamage(ev.sourceId, ev.amount, ev.isCrit);
-        }
         const critTier = ev.critTier ?? (ev.isCrit ? 1 : 0);
         g.spawnFloatingText(
           ev.x + (Math.random() - 0.5) * 14,
@@ -93,7 +91,6 @@ export function processSimEvents(g: GameEngine, events: readonly SimEvent[]): vo
       }
 
       case 'PlayerDamaged': {
-        g.telemetry.recordDamageTaken(ev.amount);
         g.audio.playPlayerHit();
         g.addScreenShake(5.5, 0.18);
         g.spawnFloatingText(ev.x, ev.y - 24, `-${ev.amount}`, PALETTE.coral, true);

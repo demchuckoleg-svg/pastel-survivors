@@ -14,7 +14,7 @@ import type {
   SynergyDef,
   SynergyId,
 } from '@shared/data/types';
-import { WirePlayerFlag, type MatchSummaryPlayer, type RoomStatePayload } from '@shared/protocol';
+import { WireEnemyFlag, WirePlayerFlag, type MatchSummaryPlayer, type RoomStatePayload } from '@shared/protocol';
 import {
   buildComputedStats,
   formatFusionSlotStatus,
@@ -46,7 +46,7 @@ import {
   type NetConnectionState,
 } from '../netClient';
 import { AudioManager } from './audio';
-import { RunTelemetry, downloadCsv, type TelemetrySnapshot, type TelemetryMeta } from './runTelemetry';
+import { RunTelemetry, downloadCsv, type TelemetrySnapshot, type TelemetryMeta, type TelemetryWorld } from './runTelemetry';
 import { CoopVfxSystem } from './coopVfx';
 import { InputManager } from './input';
 import { AbilityRenderer } from './renderer/abilityRenderer';
@@ -1258,7 +1258,24 @@ export class GameEngine {
       const hp = this.getLocalHp();
       this.telemetry.trackHp(hp.hp, hp.downed);
     }
-    this.telemetry.tick(this.buildTelemetrySnapshot(), this.buildTelemetryMeta());
+    this.telemetry.tick(this.buildTelemetrySnapshot(), this.buildTelemetryMeta(), this.buildTelemetryWorld());
+  }
+
+  private buildTelemetryWorld(): TelemetryWorld | undefined {
+    if (this.sessionMode === 'coop') {
+      const world = this.coopWorld;
+      const lp = this.getCoopLocalPlayer();
+      if (!world || !lp) return undefined;
+      const enemies = world.enemies.map((e) => ({
+        x: e.x,
+        y: e.y,
+        id: e.id,
+        archetypeId: e.type,
+        isElite: (e.flags & WireEnemyFlag.ELITE) !== 0,
+      }));
+      return { x: lp.x, y: lp.y, enemies, pickups: world.pickups };
+    }
+    return { x: this.player.x, y: this.player.y, enemies: this.sim.enemies, pickups: this.sim.pickups };
   }
 
   public hasRunTelemetry(): boolean {

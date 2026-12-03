@@ -80,7 +80,7 @@ import {
   getBossScaledHp,
   type BossAIContext,
 } from './bossAI';
-import type { SimEvent } from './events';
+import type { PlayerDamageSource, SimEvent } from './events';
 import {
   buildComputedStats,
   canEvolveMoreFusions,
@@ -2145,7 +2145,7 @@ export class GameSimulation {
   public damagePlayer(
     rawDamage: number,
     playerId?: PlayerId,
-    opts?: { isContact?: boolean }
+    opts?: { isContact?: boolean; source?: PlayerDamageSource; enemyType?: string; elite?: boolean }
   ): void {
     const p = this.resolvePlayer(playerId);
     if (!p.alive || p.downed || p.invulnTimer > 0 || this.state !== 'playing') return;
@@ -2227,6 +2227,9 @@ export class GameSimulation {
       y: p.y,
       amount: mitigated,
       remainingHp: p.hp,
+      source: opts?.source ?? (opts?.isContact ? 'contact' : 'boss'),
+      ...(opts?.enemyType ? { enemyType: opts.enemyType } : {}),
+      ...(opts?.elite ? { elite: true } : {}),
     });
 
     // Retribution Aegis artifact special effect
@@ -3062,7 +3065,7 @@ export class GameSimulation {
             const bdy = pl.y - e.y;
             const hitDist = pl.radius + e.radius - 3;
             if (bdx * bdx + bdy * bdy <= hitDist * hitDist) {
-              this.damagePlayer(e.damage, pl.id, { isContact: true });
+              this.damagePlayer(e.damage, pl.id, { isContact: true, source: 'boss' });
             }
           }
         }
@@ -3120,6 +3123,7 @@ export class GameSimulation {
                 life: 0,
                 maxLife: 2.8,
                 color: PALETTE.lavender,
+                ownerType: e.archetypeId,
               });
               this.emit({
                 type: 'VfxBurst',
@@ -3220,7 +3224,7 @@ export class GameSimulation {
         const cdy = pl.y - e.y;
         const hitDist = pl.radius + e.radius - 2;
         if (cdx * cdx + cdy * cdy <= hitDist * hitDist) {
-          this.damagePlayer(e.damage, pl.id, { isContact: true });
+          this.damagePlayer(e.damage, pl.id, { isContact: true, enemyType: e.archetypeId, elite: e.isElite });
         }
       }
     }
@@ -3320,7 +3324,7 @@ export class GameSimulation {
         const dy = pl.y - proj.y;
         const hitR = pl.radius + proj.radius;
         if (dx * dx + dy * dy <= hitR * hitR) {
-          this.damagePlayer(proj.damage, pl.id);
+          this.damagePlayer(proj.damage, pl.id, { source: proj.fromBoss ? 'boss' : 'ranged', enemyType: proj.ownerType });
           this.emit({
             type: 'VfxBurst',
             x: proj.x,
@@ -3903,6 +3907,7 @@ export class GameSimulation {
           life: 0,
           maxLife: opts.maxLife,
           color: opts.color,
+          fromBoss: true,
         });
       },
       spawnMinion: (archetypeId, x, y, impulseX = 0, impulseY = 0) => {

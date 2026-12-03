@@ -8,12 +8,16 @@
  *   `god`: HP refilled every tick, exactly like `sim:balance` (damage curve in isolation).
  *
  * Usage: node dist-server/sim-suite.js --hero ranger --seed 7 --minutes 40 [--mode revive|god] [--every 5]
+ *          [--csv out/run.csv]   (also write the run as a game-format telemetry CSV)
+ *          [--list-fusions mage]   (print that hero's fusion branch ids and exit)
  */
+import { writeFileSync } from 'node:fs';
 import type { HeroId } from '../shared/data/types';
 import type { SimEvent } from '../shared/sim/events';
 import { GameSimulation } from '../shared/sim/simulation';
 import type { PlayerInput } from '../shared/sim/types';
-import { createSimBot } from './simBot';
+import { createSimBot, fusionBranchIds } from './simBot';
+import { SimTelemetry } from './simTelemetry';
 
 interface Options {
   hero: HeroId;
@@ -21,12 +25,13 @@ interface Options {
   minutes: number;
   mode: 'revive' | 'god';
   every: number;
+  csv: string | null;
   fusion?: string;
   branch?: 'A' | 'B';
 }
 
 function parseArgs(argv: readonly string[]): Options {
-  const o: Options = { hero: 'ranger', seed: 1234, minutes: 43, mode: 'revive', every: 5 };
+  const o: Options = { hero: 'ranger', seed: 1234, minutes: 43, mode: 'revive', every: 5, csv: null };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     const v = argv[i + 1];
@@ -35,6 +40,11 @@ function parseArgs(argv: readonly string[]): Options {
     else if (k === '--minutes' && v) o.minutes = Number(v);
     else if (k === '--mode' && (v === 'revive' || v === 'god')) o.mode = v;
     else if (k === '--every' && v) o.every = Number(v);
+    else if (k === '--csv' && v) o.csv = v;
+    else if (k === '--list-fusions' && v) {
+      console.log(JSON.stringify(fusionBranchIds(v)));
+      process.exit(0);
+    }
     else if (k === '--fusion' && v) o.fusion = v;
     else if (k === '--branch' && (v === 'A' || v === 'B')) o.branch = v;
   }
@@ -85,6 +95,7 @@ function run(o: Options): unknown {
   const p = sim.getPlayer('p1')!;
   const bot = createSimBot(sim, 'p1', { returnToGems: true, focusFusion: o.fusion, branch: o.branch });
   const inputs = new Map<string, PlayerInput>([['p1', bot.input]]);
+  const tel = o.csv ? new SimTelemetry(sim, 'p1', o.hero, `seed=${o.seed} mode=${o.mode}${o.fusion ? ` fusion=${o.fusion}_${(o.branch ?? 'A').toLowerCase()}` : ''}`) : null;
 
   const dt = 1 / 20;
   const totalSec = o.minutes * 60;
@@ -115,7 +126,7 @@ function run(o: Options): unknown {
   let nextWin = winSec;
 
   while (t < totalSec) {
-    bot.act(dt);
+    const pickEvents = bot.act(dt);
     const shieldBefore = p.shieldHp;
     const events: SimEvent[] = sim.step(dt, inputs);
     if (p.shieldHp < shieldBefore && p.shieldTimer > 0) wShield += shieldBefore - p.shieldHp;
@@ -149,6 +160,7 @@ function run(o: Options): unknown {
       }
     }
     if (heartPending) heartsWasted++;
+    if (tel) tel.step(t, pickEvents.length > 0 ? [...pickEvents, ...events] : events);
 
     const knocked = p.downed || !p.alive || sim.getState() === 'gameover';
     if (o.mode === 'god') {
@@ -253,6 +265,8 @@ function run(o: Options): unknown {
     });
   }
 
+  if (tel && o.csv) writeFileSync(o.csv, tel.csv(t));
+
   const runTop = [...runSources.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
@@ -260,6 +274,7 @@ function run(o: Options): unknown {
 
   return {
     hero: o.hero,
+    ...(o.fusion ? { targetFusion: `${o.fusion}_${(o.branch ?? 'A').toLowerCase()}` } : {}),
     seed: o.seed,
     minutes: o.minutes,
     mode: o.mode,
