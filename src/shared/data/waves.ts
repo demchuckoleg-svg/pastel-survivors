@@ -114,16 +114,19 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
     eliteChance: 0,
     keepSwarmPacks: true,
     minMinute: 3,
-    // Double weight: with six themes it still comes up about as often per hour as when it
-    // was one of three (the only wave with Wisps, and the one swarm builds feel most).
-    pickWeight: 2,
+    // 1.5x weight: with six themes it still comes up a little more often per hour than when
+    // it was one of three (the only wave with Wisps, and the one swarm builds feel most).
+    // At 2x the melee bots fell behind on XP (Wisps kite away from them).
+    pickWeight: 1.5,
     color: '#c9b3f0',
   },
   stampede: {
     id: 'stampede',
-    // Charging lanes (see STAMPEDE_*) on top of a thinner mixed horde.
-    spawnRateMult: 0.7,
-    xpMult: 1.1,
+    // Charging lanes (see STAMPEDE_*) on top of a slightly thinner mixed horde. Chargers that
+    // run off-screen drop nothing, so the horde pays a bit more (at 0.7x / 1.1 XP a forced
+    // stampede-only run left the knight bot 4 levels behind by 25:00).
+    spawnRateMult: 0.9,
+    xpMult: 1.25,
     weights: { slime: 70, golem: 30 },
     eliteChance: 0,
     keepSwarmPacks: true,
@@ -146,8 +149,8 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
   siege: {
     id: 'siege',
     // Closing golem rings (see SIEGE_*) on top of a thinner mixed horde.
-    spawnRateMult: 0.7,
-    xpMult: 1.05,
+    spawnRateMult: 0.8,
+    xpMult: 1.1,
     weights: { slime: 80, golem: 20 },
     eliteChance: 0,
     keepSwarmPacks: true,
@@ -185,7 +188,7 @@ export const SIEGE_RING_RADIUS = 470;
  */
 export const SIEGE_HP_MULT = 2.5;
 export const SIEGE_SPEED_MULT = 1.6;
-export const SIEGE_XP_MULT = 1.5;
+export const SIEGE_XP_MULT = 2;
 /** Share of ring golems flagged elite. */
 export const SIEGE_ELITE_CHANCE = 0.2;
 
