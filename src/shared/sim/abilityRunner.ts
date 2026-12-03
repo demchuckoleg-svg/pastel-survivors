@@ -383,7 +383,11 @@ export class AbilityRunner {
                 slot.overcharge ?? 0
               )
             );
-            const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
+            const effectiveCd = Math.max(
+              0.14,
+              stats.minCooldown ?? 0,
+              stats.cooldown * ctx.stats.cooldownMult
+            );
             slot.cooldownTimer = effectiveCd;
             this.currentSourceId = def.id;
             this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
@@ -402,7 +406,11 @@ export class AbilityRunner {
                 slot.overcharge ?? 0
               )
             );
-            const effectiveCd = Math.max(0.14, stats.cooldown * ctx.stats.cooldownMult);
+            const effectiveCd = Math.max(
+              0.14,
+              stats.minCooldown ?? 0,
+              stats.cooldown * ctx.stats.cooldownMult
+            );
             slot.cooldownTimer = effectiveCd;
             this.currentSourceId = branch.id;
             this.castWithMirageBell(ctx, branch.id, true, branch.color, (aimAngle, runCtx) =>

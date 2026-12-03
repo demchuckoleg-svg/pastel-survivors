@@ -290,7 +290,8 @@ export const MOCHI_BRAWLER_FUSIONS = {
         specialMechanics: ['gravity_vortex', 'freeze_slow', 'wide_zone'],
         stats: {
           damage: 46,
-          cooldown: 2.6,
+          cooldown: 22.4,
+          minCooldown: 20,
           count: 2,
           area: 155,
           pierce: 999,
@@ -318,7 +319,8 @@ export const MOCHI_BRAWLER_FUSIONS = {
         specialMechanics: ['armor_shred_25', 'ally_haste_buff', 'freeze_slow'],
         stats: {
           damage: 58,
-          cooldown: 2.5,
+          cooldown: 22.4,
+          minCooldown: 20,
           count: 2,
           area: 145,
           pierce: 999,

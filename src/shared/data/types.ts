@@ -353,6 +353,11 @@ export interface AbilityStats {
    * `damage`. Heals, shields and shred strength derive from this so they don't explode.
    */
   recipeDamage?: number;
+  /**
+   * Optional hard floor, in seconds, on the effective time between casts. Applied after the
+   * global tempo and every % cooldown reduction, so nothing can push the ability below it.
+   */
+  minCooldown?: number;
 }
 
 export interface AbilityLevelStep {
