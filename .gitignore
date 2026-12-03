@@ -5,3 +5,4 @@ dist-server/
 *.local
 *.log
 dist-showcase/
+sim-out/

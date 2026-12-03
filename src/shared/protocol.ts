@@ -466,6 +466,10 @@ export const ARTIFACT_IDS: readonly ArtifactId[] = [
   'macaron_resonance_charm',
   'cursed_licorice_dice',
   'ascended_relic',
+  // Appended after the fallback so existing artifact codes never shift.
+  'toasted_marshmallow_torch',
+  'peppermint_snow_globe',
+  'taffy_pull_anchor',
 ] as const;
 
 const ARTIFACT_TO_CODE = new Map<string, number>(

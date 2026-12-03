@@ -963,7 +963,7 @@ export class GameSimulation {
       p.hp = p.maxHp;
     }
 
-    // Fallback once all 16 artifacts are owned: bonus heal + XP grant
+    // Fallback once all 19 artifacts are owned: bonus heal + XP grant
     if (def.isFallback && !p.downed) {
       const bonusXp = Math.max(30, Math.round(p.xpToNext * 0.65));
       p.xp += bonusXp;
@@ -3441,7 +3441,7 @@ export class GameSimulation {
     if (item.kind === 'chest') {
       if (this.asyncLevelUps || this.players.size > 1) {
         // Shared Boss Chest: heal all living players and simultaneously push
-        // deduplicated Boss Artifact choices from the unified 16-artifact pool into EVERY player's queue.
+        // deduplicated Boss Artifact choices from the unified 19-artifact pool into EVERY player's queue.
         for (const p of this.players.values()) {
           if (p.alive && !p.downed) {
             this.healPlayer(Math.round(p.maxHp * 0.35), p.id);

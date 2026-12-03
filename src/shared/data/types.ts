@@ -180,7 +180,7 @@ export type SynergyIconId =
   | 'tropical_brawl_pit';
 
 export type ArtifactIconId =
-  // Unified 16-Artifact Shared Pool (6 merged core + 10 new pastel artifacts)
+  // Unified 19-Artifact Shared Pool (6 merged core + 10 pastel + 3 flavor artifacts)
   | 'prismatic_focus'
   | 'mana_conduit'
   | 'quicksilver_quiver'
@@ -197,7 +197,10 @@ export type ArtifactIconId =
   | 'double_scoop_sundae'
   | 'macaron_resonance_charm'
   | 'cursed_licorice_dice'
-  // Fallback once all 16 are owned
+  | 'toasted_marshmallow_torch'
+  | 'peppermint_snow_globe'
+  | 'taffy_pull_anchor'
+  // Fallback once all 19 are owned
   | 'ascended_relic';
 
 export type IconId = AbilityIconId | SynergyIconId | ArtifactIconId;

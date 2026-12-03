@@ -146,10 +146,13 @@ export const MAGE_ABILITIES = {
       step(9, '-0.20s Cooldown, +10 Damage', { cooldown: -0.2, damage: 10 }),
       step(10, '+15 Damage, +12 Radius', { damage: 15, area: 12 }),
     ],
-    lv5Passive: passive('frost_nova_lv5', '+10% All Area', { areaMult: 0.1 }),
-    lv10Passive: passive('frost_nova_lv10', '+15% All Area, +15% Frosty Damage', {
+    lv5Passive: passive('frost_nova_lv5', '+10% All Area, +12% Frosty Damage', {
+      areaMult: 0.1,
+      frostyDamage: 0.12,
+    }),
+    lv10Passive: passive('frost_nova_lv10', '+15% All Area, +21% Frosty Damage', {
       areaMult: 0.15,
-      frostyDamage: 0.15,
+      frostyDamage: 0.21,
     }),
   },
 
@@ -469,9 +472,9 @@ export const MAGE_SWEET_ABILITIES = {
       step(10, '+1 Dispenser, +10 Damage', { count: 1, damage: 10 }),
     ],
     lv5Passive: passive('marshmallow_turret_lv5', '+8% All Area', { areaMult: 0.08 }),
-    lv10Passive: passive('marshmallow_turret_lv10', '+12% All Area, +12% Toasty Damage', {
+    lv10Passive: passive('marshmallow_turret_lv10', '+12% All Area, +12% Frosty Damage', {
       areaMult: 0.12,
-      toastyDamage: 0.12,
+      frostyDamage: 0.12,
     }),
   },
 

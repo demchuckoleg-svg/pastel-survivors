@@ -2,8 +2,8 @@ import { PALETTE } from './palette';
 import type { ArtifactDef, ArtifactId, ClassId } from './types';
 
 /**
- * Unified 16-Artifact Shared Pool (no class or boss drop restrictions)
- * plus the fallback relic granted once a player owns all 16 artifacts.
+ * Unified 19-Artifact Shared Pool (no class or boss drop restrictions)
+ * plus the fallback relic granted once a player owns all 19 artifacts.
  */
 export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
   // ==========================================================================
@@ -291,7 +291,62 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
   },
 
   // ==========================================================================
-  // FALLBACK REWARD (WHEN ALL 16 ARTIFACTS ARE OWNED)
+  // 17-19: FLAVOR ARTIFACTS (Toasty / Frosty / Chewy; Fizzy & Fruity live on
+  // Sour Lemon Battery & Strawberry Jam Jar)
+  // ==========================================================================
+  toasted_marshmallow_torch: {
+    id: 'toasted_marshmallow_torch',
+    classId: 'any',
+    name: 'Toasted Marshmallow Torch',
+    iconId: 'toasted_marshmallow_torch',
+    color: PALETTE.coral,
+    description: '+20% Toasty Damage and +12% All Area.',
+    passive: {
+      id: 'artifact_toasted_marshmallow_torch',
+      label: '+20% Toasty Damage, +12% All Area',
+      modifiers: {
+        toastyDamage: 0.2,
+        areaMult: 0.12,
+      },
+    },
+  },
+
+  peppermint_snow_globe: {
+    id: 'peppermint_snow_globe',
+    classId: 'any',
+    name: 'Peppermint Snow Globe',
+    iconId: 'peppermint_snow_globe',
+    color: PALETTE.babyBlue,
+    description: '+20% Frosty Damage and -10% All Cooldowns.',
+    passive: {
+      id: 'artifact_peppermint_snow_globe',
+      label: '+20% Frosty Damage, -10% All Cooldowns',
+      modifiers: {
+        frostyDamage: 0.2,
+        cooldownReduction: 0.1,
+      },
+    },
+  },
+
+  taffy_pull_anchor: {
+    id: 'taffy_pull_anchor',
+    classId: 'any',
+    name: 'Taffy-Pull Anchor',
+    iconId: 'taffy_pull_anchor',
+    color: PALETTE.peach,
+    description: '+20% Chewy Damage and +8% Armor.',
+    passive: {
+      id: 'artifact_taffy_pull_anchor',
+      label: '+20% Chewy Damage, +8% Armor',
+      modifiers: {
+        chewyDamage: 0.2,
+        armor: 0.08,
+      },
+    },
+  },
+
+  // ==========================================================================
+  // FALLBACK REWARD (WHEN ALL 19 ARTIFACTS ARE OWNED)
   // ==========================================================================
   ascended_relic: {
     id: 'ascended_relic',
@@ -299,7 +354,7 @@ export const ARTIFACTS: Record<ArtifactId, ArtifactDef> = {
     name: 'Ascended Feast',
     iconId: 'ascended_relic',
     color: PALETTE.cream,
-    description: 'All 16 Artifacts owned! Restores Full HP and grants a large bonus XP surge.',
+    description: 'All 19 Artifacts owned! Restores Full HP and grants a large bonus XP surge.',
     passive: {
       id: 'artifact_ascended_relic',
       label: 'Full Heal + Bonus XP Surge',
@@ -328,8 +383,8 @@ export function getArtifactsForClass(_classId?: ClassId): ArtifactDef[] {
 }
 
 /**
- * Returns all unowned artifacts from the unified 16-artifact shared pool,
- * or falls back to Ascended Feast once the player owns all 16.
+ * Returns all unowned artifacts from the unified 19-artifact shared pool,
+ * or falls back to Ascended Feast once the player owns all 19.
  */
 export function getAvailableBossArtifacts(
   ownedIds: ReadonlySet<ArtifactId>
