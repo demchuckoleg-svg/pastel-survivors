@@ -604,6 +604,8 @@ export interface BossRuntime {
   encounterIndex: number;
   cycle: number;
   enraged: boolean;
+  /** Seconds since this boss spawned; at `BOSS_ENRAGE_TIMER_SEC` it enrages regardless of HP. */
+  aliveSec: number;
   state: BossPhaseState;
   currentAttack: BossAttackSpec | null;
   stateElapsed: number;

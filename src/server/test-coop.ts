@@ -446,6 +446,21 @@ runTest('Player-count scaling (1P vs 4P), 350 enemy cap overflow, and Standard v
     [600, 900, 1200],
     'Standard mode: first boss at 10:00, then every 5:00 (15:00, 20:00)'
   );
+
+  // Bosses enrage after 90s alive even above 50% HP
+  const enrageRoom = new CoopRoom({ roomId: 'enrage-test', seed: 11, paceMode: 'standard' });
+  enrageRoom.addPlayer('p1', 'mage');
+  enrageRoom.startMatch();
+  for (const pl of enrageRoom.sim.getPlayers()) {
+    pl.activeSlots = [];
+    pl.invulnTimer = 99999;
+  }
+  const rose = enrageRoom.sim.spawnBoss('twin_macaron_rose');
+  for (let i = 0; i < 89 * 20; i++) enrageRoom.step(0.05);
+  assert.equal(enrageRoom.sim.bossAI.getRuntime(rose.id)?.enraged, false, 'Boss must not enrage before 90s');
+  assert.ok(rose.hp > rose.maxHp * 0.5, 'Enrage-timer boss must still be above 50% HP');
+  for (let i = 0; i < 2 * 20; i++) enrageRoom.step(0.05);
+  assert.equal(enrageRoom.sim.bossAI.getRuntime(rose.id)?.enraged, true, 'Boss must enrage after 90s alive');
 });
 
 // ============================================================================
