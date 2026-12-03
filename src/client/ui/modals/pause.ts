@@ -1,4 +1,4 @@
-/** Pause / build menu: stat sheet, fusions tab, run CSV download. */
+/** Pause / build menu: stat sheet, fusions tab, options tab, run CSV download. */
 import { ABILITIES } from '@shared/data/abilities';
 import { getArtifactDef, SHARED_ARTIFACTS } from '@shared/data/artifacts';
 import { formatBig, formatMult } from '@shared/bigNumber';
@@ -21,7 +21,9 @@ import type {
 } from '@shared/data/types';
 import type { GameEngine } from '../../engine/game';
 import {
+  getLanguage,
   isRu,
+  setLanguage,
   t,
   trAbilityName,
   trArtifactDesc,
@@ -50,7 +52,10 @@ import {
   formatTeammateEffectsLabel,
   updateTeammateEffectsButton,
   updateGraphicsButtons,
+  syncHudStaticLabels,
 } from '../hud';
+import { setLanguagePreference } from '../../engine/storage';
+import type { Language } from '../../i18n';
 import { renderFlavorChipsHtml } from './levelUp';
 
 /**
@@ -367,6 +372,9 @@ export function renderPauseModal(ui: UIManager): void {
 
   const statsHidden = ui.pauseTab !== 'stats' ? 'pause-panel-hidden' : '';
   const synHidden = ui.pauseTab !== 'synergies' ? 'pause-panel-hidden' : '';
+  const optionsHidden = ui.pauseTab !== 'options' ? 'pause-panel-hidden' : '';
+  const shakeOn = ui.game.isScreenShakeEnabled();
+  const lang = getLanguage();
 
   ui.pauseLayer.classList.toggle('coop-live-pause', isCoop);
 
@@ -406,30 +414,6 @@ export function renderPauseModal(ui: UIManager): void {
               `
           }
           ${renderRunCsvButtonHtml(ui)}
-          <button type="button" class="px-btn ${aimMode === 'mouse' ? 'px-btn-blue' : ''}" data-pause-aim>
-            ${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}
-          </button>
-          <button type="button" class="px-btn ${
-            teammateFx === 'full'
-              ? 'px-btn-mint'
-              : teammateFx === 'dimmed'
-              ? 'px-btn-lavender'
-              : 'px-btn-coral'
-          }" data-pause-teammate-fx title="${
-            ru
-              ? 'Прозрачность эффектов и снарядов союзников (Полные / Приглуш. / Выкл)'
-              : 'Toggle Co-op Teammate Projectile & Ability Opacity (Full / Dimmed / Off)'
-          }">
-            ${ru ? 'ЭФФЕКТЫ СОЮЗНИКОВ' : 'TEAMMATE EFFECTS'}: ${formatTeammateEffectsLabel(ui, teammateFx)}
-          </button>
-          <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-pause-graphics title="${
-            ru ? 'Качество графики (Низк. / Средн. / Высок.)' : 'Toggle Canvas Graphics Tier (Low / Medium / High)'
-          }">
-            ${t('settings.graphicsShort', 'GRAPHICS')}: ${formatGraphicsLabel(graphics)}
-          </button>
-          <button type="button" class="px-btn ${muted ? 'px-btn-coral' : 'px-btn-butter'}" data-pause-mute>
-            ${muted ? t('settings.soundOff', 'SFX: OFF') : t('settings.soundOn', 'SFX: ON')}
-          </button>
         </div>
       </div>
 
@@ -449,6 +433,9 @@ export function renderPauseModal(ui: UIManager): void {
         </button>
         <button type="button" class="px-btn pause-tab-btn ${ui.pauseTab === 'synergies' ? 'active' : ''}" data-pause-tab="synergies" title="${ru ? 'Переключить: Tab' : 'Switch tabs: Tab'}">
           ${ru ? 'СЛИЯНИЯ' : 'FUSIONS'} (${fp.active}/${fp.max})
+        </button>
+        <button type="button" class="px-btn pause-tab-btn ${ui.pauseTab === 'options' ? 'active' : ''}" data-pause-tab="options" title="${ru ? 'Переключить: Tab' : 'Switch tabs: Tab'}">
+          ${ru ? 'НАСТРОЙКИ' : 'OPTIONS'}
         </button>
       </div>
 
@@ -500,6 +487,80 @@ export function renderPauseModal(ui: UIManager): void {
           </h3>
           <div class="synergy-ref-list">
             ${synergyRowsHtml}
+          </div>
+        </div>
+
+        <div class="pause-section ${optionsHidden}" data-pause-panel="options">
+          <h3 class="pause-section-title">
+            <span>${t('settings.title', 'Settings')}</span>
+            <span class="px-pill">${t('settings.subtitleShort', 'AUTO-SAVED')}</span>
+          </h3>
+          <div class="settings-list pause-options-list">
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-title">${t('settings.sound', 'Sound Effects')}</div>
+                <div class="settings-row-desc">${t('settings.soundDesc', 'Procedural Web Audio pastel chiptune SFX for hits, XP, and level-ups.')}</div>
+              </div>
+              <button type="button" class="px-btn ${muted ? 'px-btn-coral' : 'px-btn-butter'}" data-pause-mute>
+                ${muted ? t('settings.soundOff', 'SFX: OFF') : t('settings.soundOn', 'SFX: ON')}
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-title">${t('settings.screenShake', 'Screen Shake')}</div>
+                <div class="settings-row-desc">${t('settings.screenShakeDesc', 'Camera shake on big hits, boss slams and knockdowns. Low graphics also turns it off.')}</div>
+              </div>
+              <button type="button" class="px-btn ${shakeOn ? 'px-btn-mint' : 'px-btn-coral'}" data-pause-shake>
+                ${shakeOn ? t('settings.shakeOn', 'SHAKE: ON') : t('settings.shakeOff', 'SHAKE: OFF')}
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-title">${t('settings.graphics', 'Graphics Quality')}</div>
+                <div class="settings-row-desc">${t('settings.graphicsDesc', 'Adjusts canvas particle density & VFX budget (Low / Medium / High).')}</div>
+              </div>
+              <button type="button" class="px-btn ${graphicsBtnClass(graphics)}" data-pause-graphics>
+                ${t('settings.graphicsShort', 'GRAPHICS')}: ${formatGraphicsLabel(graphics)}
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-title">${t('settings.aimMode', 'Aiming Mode')}</div>
+                <div class="settings-row-desc">${t('settings.aimDesc', 'Auto-aim targets the nearest enemy; Mouse aims toward your cursor.')} ${ru ? 'Клавиша M.' : 'Hotkey: M.'}</div>
+              </div>
+              <button type="button" class="px-btn ${aimMode === 'mouse' ? 'px-btn-blue' : ''}" data-pause-aim>
+                ${aimMode === 'mouse' ? t('hud.aimMouse', 'AIM: MOUSE') : t('hud.aimAuto', 'AIM: AUTO')}
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-title">${t('settings.teammateEffects', 'Teammate Effects')}</div>
+                <div class="settings-row-desc">${
+                  ru
+                    ? 'Прозрачность эффектов и снарядов союзников в коопе (Полные / Приглуш. / Выкл).'
+                    : 'Co-op teammate projectile & ability opacity (Full / Dimmed / Off).'
+                }</div>
+              </div>
+              <button type="button" class="px-btn ${
+                teammateFx === 'full' ? 'px-btn-mint' : teammateFx === 'dimmed' ? 'px-btn-lavender' : 'px-btn-coral'
+              }" data-pause-teammate-fx>
+                ${ru ? 'ЭФФЕКТЫ СОЮЗНИКОВ' : 'TEAMMATE EFFECTS'}: ${formatTeammateEffectsLabel(ui, teammateFx)}
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <div class="settings-row-title">${t('settings.language', 'Language / Язык')}</div>
+                <div class="settings-row-desc">${t('settings.languageHint', 'Switches UI, abilities, fusions, and artifacts between English and Russian.')}</div>
+              </div>
+              <button type="button" class="px-btn px-btn-lavender" data-pause-lang>
+                ${lang === 'ru' ? '🌐 РУССКИЙ' : '🌐 ENGLISH'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -655,7 +716,27 @@ export function renderPauseModal(ui: UIManager): void {
     updateMuteButtons(ui, ui.game.audio.isMuted());
   });
 
-  // Bind Pause Tabs (Stats / Fusions) — same on desktop and mobile
+  ui.pauseLayer.querySelector('[data-pause-shake]')?.addEventListener('click', () => {
+    ui.game.audio.unlock();
+    ui.game.audio.playClick();
+    ui.game.toggleScreenShake();
+    renderPauseModal(ui);
+  });
+
+  ui.pauseLayer.querySelector('[data-pause-lang]')?.addEventListener('click', () => {
+    const next: Language = getLanguage() === 'ru' ? 'en' : 'ru';
+    setLanguage(next);
+    setLanguagePreference(next);
+    updateAimButtons(ui, ui.game.input.getAimMode());
+    updateMuteButtons(ui, ui.game.audio.isMuted());
+    resetHudCaches(ui);
+    syncHudStaticLabels(ui);
+    ui.game.audio.unlock();
+    ui.game.audio.playClick();
+    renderPauseModal(ui);
+  });
+
+  // Bind Pause Tabs (Stats / Fusions / Options) — same on desktop and mobile
   const tabBtns = ui.pauseLayer.querySelectorAll<HTMLButtonElement>('[data-pause-tab]');
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {

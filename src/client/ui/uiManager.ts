@@ -33,7 +33,7 @@ import { renderGameOverModal, renderCoopMatchEndModal } from './modals/runEnd';
  *  - Game Over & Co-op Match Summary Modals
  */
 
-export type PauseTab = 'stats' | 'synergies';
+export type PauseTab = 'stats' | 'synergies' | 'options';
 export type MenuView =
   | 'title'
   | 'class_select'
@@ -81,8 +81,6 @@ export class UIManager {
   /** @internal */ hudNextBoss!: HTMLDivElement;
   /** @internal */ hudCoopMeta!: HTMLDivElement;
   /** @internal */ hudReconnectBadge!: HTMLDivElement;
-  /** @internal */ hudAimBtn!: HTMLButtonElement;
-  /** @internal */ hudMuteBtn!: HTMLButtonElement;
   /** @internal */ hudPauseBtn!: HTMLButtonElement;
   /** @internal */ hudBossBar!: HTMLDivElement;
   /** @internal */ hudBossCanvas!: HTMLCanvasElement;
@@ -369,7 +367,7 @@ export class UIManager {
       return;
     }
 
-    // Tab switches the pause menu between Stats and Fusions (desktop)
+    // Tab cycles the pause menu: Stats → Fusions → Options (Shift+Tab goes back)
     if (
       !e.repeat &&
       e.key === 'Tab' &&
@@ -381,7 +379,9 @@ export class UIManager {
         (this.game.isCoopMode() && state === 'playing' && this.game.isCoopPauseOpen()))
     ) {
       e.preventDefault();
-      this.pauseTab = this.pauseTab === 'stats' ? 'synergies' : 'stats';
+      const order: PauseTab[] = ['stats', 'synergies', 'options'];
+      const idx = order.indexOf(this.pauseTab);
+      this.pauseTab = order[(idx + (e.shiftKey ? order.length - 1 : 1)) % order.length];
       this.game.audio.playClick();
       renderPauseModal(this);
       return;

@@ -53,8 +53,10 @@ import { AbilityRenderer } from './renderer/abilityRenderer';
 import { BossRenderer } from './renderer/bossRenderer';
 import {
   getGraphicsQualityPreference,
+  getScreenShakePreference,
   getTeammateEffectsPreference,
   setGraphicsQualityPreference,
+  setScreenShakePreference,
   setTeammateEffectsPreference,
   type AimMode,
   type GraphicsQuality,
@@ -252,6 +254,7 @@ export class GameEngine {
   /** @internal */ readonly heroAttackTimers = new Map<string | number, number>();
   /** @internal */ trailEmitAccum = 0;
   /** @internal */ graphicsQuality: GraphicsQuality = getGraphicsQualityPreference();
+  /** @internal */ screenShakeEnabled: boolean = getScreenShakePreference();
 
   /** @internal */ readonly abilityRenderer = new AbilityRenderer();
   /** @internal */ readonly bossRenderer = new BossRenderer();
@@ -396,6 +399,23 @@ export class GameEngine {
     if (quality !== 'high') {
       this.groundDecals.length = 0;
     }
+  }
+
+  /** Camera shake toggle (Options), persisted in `localStorage`. Low graphics also suppresses shake. */
+  public isScreenShakeEnabled(): boolean {
+    return this.screenShakeEnabled;
+  }
+
+  public toggleScreenShake(): boolean {
+    this.screenShakeEnabled = !this.screenShakeEnabled;
+    setScreenShakePreference(this.screenShakeEnabled);
+    if (!this.screenShakeEnabled) {
+      this.camera.shakeIntensity = 0;
+      this.camera.shakeTimeLeft = 0;
+      this.camera.shakeOffsetX = 0;
+      this.camera.shakeOffsetY = 0;
+    }
+    return this.screenShakeEnabled;
   }
 
   public cycleGraphicsQuality(): GraphicsQuality {
@@ -950,7 +970,7 @@ export class GameEngine {
   }
 
   public addScreenShake(intensity: number, durationSec: number): void {
-    if (this.graphicsQuality === 'low') return;
+    if (!this.screenShakeEnabled || this.graphicsQuality === 'low') return;
     const scaled = this.graphicsQuality === 'medium' ? intensity * 0.72 : intensity;
     if (scaled >= this.camera.shakeIntensity) {
       this.camera.shakeIntensity = scaled;

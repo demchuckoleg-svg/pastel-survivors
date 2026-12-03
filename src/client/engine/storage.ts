@@ -33,6 +33,8 @@ export interface GameSettings {
   aimMode: AimMode;
   teammateEffects: TeammateEffectsMode;
   graphicsQuality: GraphicsQuality;
+  /** Camera shake on big hits / boss slams (default on; Low graphics also disables it). */
+  screenShake: boolean;
   nickname: string;
   serverUrlOverride: string;
   language: Language;
@@ -66,6 +68,7 @@ function createDefaultSaveData(): SaveData {
       aimMode: 'auto',
       teammateEffects: 'full',
       graphicsQuality: 'medium',
+      screenShake: true,
       nickname: '',
       serverUrlOverride: '',
       language: detectDefaultLanguage(),
@@ -156,6 +159,7 @@ export function loadSaveData(): SaveData {
           rawSettings.graphicsQuality === 'low' || rawSettings.graphicsQuality === 'high'
             ? rawSettings.graphicsQuality
             : 'medium',
+        screenShake: rawSettings.screenShake !== false,
         nickname:
           typeof rawSettings.nickname === 'string'
             ? rawSettings.nickname.trim().slice(0, 20)
@@ -286,6 +290,17 @@ export function setGraphicsQualityPreference(quality: GraphicsQuality): void {
   const data = loadSaveData();
   if (data.settings.graphicsQuality === quality) return;
   data.settings.graphicsQuality = quality;
+  persistSaveData(data);
+}
+
+export function getScreenShakePreference(): boolean {
+  return loadSaveData().settings.screenShake;
+}
+
+export function setScreenShakePreference(enabled: boolean): void {
+  const data = loadSaveData();
+  if (data.settings.screenShake === enabled) return;
+  data.settings.screenShake = enabled;
   persistSaveData(data);
 }
 

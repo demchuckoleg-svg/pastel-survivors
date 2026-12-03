@@ -661,3 +661,29 @@
   padding: 11px 16px;
   font-size: 14px;
 }
+
+/* Options tab: compact rows, button stays beside the label even on phones. */
+.pause-options-list .settings-row {
+  flex-wrap: nowrap;
+  padding: 9px 12px;
+  gap: 10px;
+}
+.pause-options-list .settings-row-text {
+  min-width: 0;
+}
+.pause-options-list .settings-row .px-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .pause-options-list .settings-row {
+    padding: 7px 8px;
+  }
+  .pause-options-list .settings-row-desc {
+    font-size: 10px;
+  }
+  .pause-options-list .settings-row .px-btn {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+}

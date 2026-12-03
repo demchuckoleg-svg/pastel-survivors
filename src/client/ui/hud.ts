@@ -88,9 +88,7 @@ export function buildHudDom(ui: UIManager): void {
         </div>
 
         <div class="hud-right-col">
-          <button type="button" class="px-btn hud-icon-btn" data-hud-aim title="Toggle Aim Mode (M)">AUTO</button>
-          <button type="button" class="px-btn hud-icon-btn" data-hud-mute title="Toggle Sound">SFX</button>
-          <button type="button" class="px-btn px-btn-lavender hud-icon-btn" data-hud-pause title="Pause / Build (ESC / P)">II</button>
+          <button type="button" class="px-btn px-btn-lavender hud-icon-btn" data-hud-pause title="Pause / Build / Options (ESC / P)">II</button>
         </div>
       </div>
 
@@ -134,8 +132,6 @@ export function buildHudDom(ui: UIManager): void {
   ui.hudNextBoss = ui.hudLayer.querySelector('[data-hud-next-boss]')!;
   ui.hudCoopMeta = ui.hudLayer.querySelector('[data-hud-coop-meta]')!;
   ui.hudReconnectBadge = ui.hudLayer.querySelector('[data-hud-reconnect]')!;
-  ui.hudAimBtn = ui.hudLayer.querySelector('[data-hud-aim]')!;
-  ui.hudMuteBtn = ui.hudLayer.querySelector('[data-hud-mute]')!;
   ui.hudPauseBtn = ui.hudLayer.querySelector('[data-hud-pause]')!;
   ui.hudBossBar = ui.hudLayer.querySelector('[data-hud-boss-bar]')!;
   ui.hudBossCanvas = ui.hudLayer.querySelector('[data-hud-boss-canvas]')!;
@@ -150,19 +146,6 @@ export function buildHudDom(ui: UIManager): void {
   ui.hudSpoonText = ui.hudLayer.querySelector('[data-hud-spoons-text]')!;
   ui.hudSlotsStrip = ui.hudLayer.querySelector('[data-hud-slots]')!;
   ui.hudArtifactsStrip = ui.hudLayer.querySelector('[data-hud-artifacts]')!;
-
-  ui.hudAimBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    ui.game.audio.unlock();
-    const next = ui.game.input.toggleAimMode();
-    updateAimButtons(ui, next);
-  });
-
-  ui.hudMuteBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    ui.game.audio.toggleMute();
-    updateMuteButtons(ui, ui.game.audio.isMuted());
-  });
 
   ui.hudPauseBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -187,14 +170,8 @@ export function syncHudStaticLabels(ui: UIManager): void {
       ? 'Сладкая серия: +1% урона за каждые 10 недавних убийств (макс. +60%)'
       : 'Sweet Streak: +1% damage per 10 recent kills (max +60%)';
   }
-  if (ui.hudAimBtn) {
-    ui.hudAimBtn.title = ru ? 'Переключить прицеливание (M)' : 'Toggle Aim Mode (M)';
-  }
-  if (ui.hudMuteBtn) {
-    ui.hudMuteBtn.title = ru ? 'Вкл/Выкл звук' : 'Toggle Sound';
-  }
   if (ui.hudPauseBtn) {
-    ui.hudPauseBtn.title = ru ? 'Пауза / Сборка (ESC / P)' : 'Pause / Build (ESC / P)';
+    ui.hudPauseBtn.title = ru ? 'Пауза / Сборка / Настройки (ESC / P)' : 'Pause / Build / Options (ESC / P)';
   }
 }
 
@@ -226,11 +203,7 @@ export function resetHudCaches(ui: UIManager): void {
 }
 
 export function updateAimButtons(ui: UIManager, mode: AimMode): void {
-  const ru = isRu();
   const isMouse = mode === 'mouse';
-  ui.hudAimBtn.textContent = isMouse ? (ru ? 'МЫШЬ' : 'MOUSE') : ru ? 'АВТО' : 'AUTO';
-  ui.hudAimBtn.classList.toggle('active-mouse', isMouse);
-
   const aimText = isMouse
     ? t('hud.aimMouse', 'AIM: MOUSE')
     : t('hud.aimAuto', 'AIM: AUTO');
@@ -249,10 +222,6 @@ export function updateAimButtons(ui: UIManager, mode: AimMode): void {
 }
 
 export function updateMuteButtons(ui: UIManager, muted: boolean): void {
-  const ru = isRu();
-  ui.hudMuteBtn.textContent = muted ? (ru ? 'ТИХО' : 'MUTE') : ru ? 'ЗВУК' : 'SFX';
-  ui.hudMuteBtn.classList.toggle('muted', muted);
-
   const muteText = muted
     ? t('settings.soundOff', 'SFX: OFF')
     : t('settings.soundOn', 'SFX: ON');

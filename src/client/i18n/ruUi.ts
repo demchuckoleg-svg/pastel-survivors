@@ -80,6 +80,11 @@ export const RU_UI: Record<string, string> = {
   // Settings
   'settings.title': 'Настройки',
   'settings.subtitle': 'Настройки сохраняются автоматически',
+  'settings.subtitleShort': 'АВТОСОХРАНЕНИЕ',
+  'settings.screenShake': 'Тряска экрана',
+  'settings.screenShakeDesc': 'Тряска камеры от сильных ударов, атак боссов и нокдаунов. Низкая графика тоже её отключает.',
+  'settings.shakeOn': 'ТРЯСКА: ВКЛ',
+  'settings.shakeOff': 'ТРЯСКА: ВЫКЛ',
   'settings.language': 'Язык / Language',
   'settings.languageHint': 'Переключает интерфейс, способности, слияния и артефакты.',
   'settings.sound': 'Звук',
