@@ -16,7 +16,8 @@
     "build": "vite build",
     "build:server": "esbuild src/server/index.ts --bundle --platform=node --target=node22 --format=esm --banner:js=\"import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);\" --outfile=dist-server/index.js",
     "preview": "vite preview",
-    "build:showcase": "node scripts/build-showcase.mjs"
+    "build:showcase": "node scripts/build-showcase.mjs",
+    "sim:suite": "node scripts/sim-suite.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
