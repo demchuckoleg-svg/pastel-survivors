@@ -28,7 +28,9 @@ export const MAGE_FUSION_CASTS = {
           radius,
           // Persistent carry tornado re-hits caught enemies every 0.28s, so each tick is light
           damage: damage * TOFFEE_TWISTER_TICK_DAMAGE_MULT,
-          finishDamage: damage * 0.8,
+          // Finish blast trimmed (0.8 -> 0.5, radius ×1.35 -> ×1.15): the carried clump made Toffee
+          // Twister 60-76% of Mage's damage even after the base trim.
+          finishDamage: damage * 0.5,
           knockback: 0,
           pierceLeft: Math.max(3, pierce),
           age: 0,
@@ -48,7 +50,7 @@ export const MAGE_FUSION_CASTS = {
           burnDps: damage * 0.1,
           burnDuration: 2.5,
           burnColor: PALETTE.coral,
-          explosiveRadius: area * 1.35,
+          explosiveRadius: area * 1.15,
           explosiveFinish: true,
         });
       }

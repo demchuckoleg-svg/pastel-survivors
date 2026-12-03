@@ -251,13 +251,15 @@ export const KNIGHT_FUSION_CASTS = {
         radius: isBossFork ? 44 : 26,
         maxRadius: isBossFork ? 66 : 48,
         color: branch.color,
-        damage: isBossFork ? damage * 2.1 : damage * 1.25,
+        // Swarm fork trimmed (×1.25 -> ×0.85, growth +10% -> +4% per flattened foe): growth compounded
+        // to ×2.6 per boulder and the fork did 85-91% of Knight's damage in the sim.
+        damage: isBossFork ? damage * 2.1 : damage * 0.85,
         knockback: Math.max(250, kb * 1.8),
         age: 0,
         maxLife: 3.1,
         rotation: angle,
         bouncesLeft: 0,
-        bounceDamageBonus: 0.1,
+        bounceDamageBonus: isBossFork ? 0.1 : 0.04,
         splitCount: 0,
         armorShredBonus: isBossFork ? 0.3 : 0.15,
         stunDuration: isBossFork ? 1.1 : 0.45,
