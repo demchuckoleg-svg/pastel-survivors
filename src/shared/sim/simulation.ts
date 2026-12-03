@@ -36,13 +36,7 @@ import {
   pickThemedWave,
   type WaveThemeId,
 } from '../data/waves';
-import {
-  BOSS_PACE_CHECK_SEC,
-  BOSS_TARGET_FIGHT_SEC,
-  TWIN_BOSS_PACE_TARGET_SHARE,
-  bossPaceHpMult,
-  fatEnemyHpMult,
-} from '../data/scaling';
+import { fatEnemyHpMult } from '../data/scaling';
 import { HEART_DROP_CHANCE, MAGNET_DROP_CHANCE, rareDropChanceMult } from '../data/drops';
 import {
   MAX_CRIT_CHANCE,
@@ -158,14 +152,6 @@ export interface StartRunOptions {
   asyncLevelUps?: boolean;
 }
 
-interface BossPaceEntry {
-  spawnSec: number;
-  targetSec: number;
-  damageTaken: number;
-  checksDone: number;
-  growth: number;
-}
-
 export interface OverflowMultipliers {
   hpMult: number;
   xpMult: number;
@@ -224,8 +210,6 @@ export class GameSimulation {
   }> = [];
   private kills = 0;
   private bossesDefeated = 0;
-  /** Boss HP pace check (data/scaling.ts), keyed by boss enemy id; each Twin Macaron on its own. */
-  private readonly bossPace = new Map<number, BossPaceEntry>();
   /** Themed wave director (data/waves.ts). */
   private waveTheme: WaveThemeId = 'mixed';
   private waveThemeEndSec = 0;
@@ -757,7 +741,6 @@ export class GameSimulation {
     this.vampOrbs.length = 0;
     this.kills = 0;
     this.bossesDefeated = 0;
-    this.bossPace.clear();
     this.waveTheme = 'mixed';
     this.waveThemeEndSec = 0;
     this.nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
@@ -1554,7 +1537,6 @@ export class GameSimulation {
 
     this.enemies.push(boss);
     this.bossAI.registerBoss(boss, bossDef.id, encounterIndex);
-    this.trackBossPace(boss, isTwinMacarons);
 
     // Spawn linked Rose Macaron partner symmetrically opposite Mint Macaron
     if (isTwinMacarons) {
@@ -1612,7 +1594,6 @@ export class GameSimulation {
       boss.linkedBossId = rose.id;
       this.enemies.push(rose);
       this.bossAI.registerBoss(rose, roseDef.id, encounterIndex);
-      this.trackBossPace(rose, true);
     }
 
     const info = this.getActiveBossInfo();
@@ -1763,11 +1744,6 @@ export class GameSimulation {
     }
 
     const dmg = Math.max(1, Math.round(finalDamage));
-    // Boss HP pace check input (data/scaling.ts): damage the boss itself has taken
-    if (enemy.isBoss) {
-      const pace = this.bossPace.get(enemy.id);
-      if (pace) pace.damageTaken += Math.min(dmg, Math.max(0, enemy.hp));
-    }
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.11;
 
@@ -2449,7 +2425,6 @@ export class GameSimulation {
 
     this.tickCount += 1;
     this.elapsedRunSec += dt;
-    this.updateBossPace();
 
     this.updatePlayers(dt, inputs);
     this.updateReviveCircles(dt);
@@ -2805,38 +2780,6 @@ export class GameSimulation {
       this.waveTheme = pickThemedWave(this.getEffectiveMinutes(), this.lastThemedWave, this.rng.next());
       this.lastThemedWave = this.waveTheme;
       this.waveThemeEndSec = now + THEMED_WAVE_DURATION_SEC;
-    }
-  }
-
-  private trackBossPace(boss: EnemyEntity, isTwin: boolean): void {
-    this.bossPace.set(boss.id, {
-      spawnSec: this.elapsedRunSec,
-      targetSec: BOSS_TARGET_FIGHT_SEC * (isTwin ? TWIN_BOSS_PACE_TARGET_SHARE : 1),
-      damageTaken: 0,
-      checksDone: 0,
-      growth: 1,
-    });
-  }
-
-  /** Raises a boss's HP (keeping its HP %) when its fight is on pace to end too fast. */
-  private updateBossPace(): void {
-    if (this.bossPace.size === 0) return;
-    for (const [id, pace] of this.bossPace) {
-      const boss = this.enemies.find((e) => e.id === id);
-      if (!boss || !boss.alive || boss.hp <= 0) {
-        this.bossPace.delete(id);
-        continue;
-      }
-      if (pace.checksDone >= BOSS_PACE_CHECK_SEC.length) continue;
-      const fightSec = this.elapsedRunSec - pace.spawnSec;
-      if (fightSec < BOSS_PACE_CHECK_SEC[pace.checksDone]) continue;
-      pace.checksDone += 1;
-      const mult = bossPaceHpMult(fightSec, pace.damageTaken, boss.hp, pace.growth, pace.targetSec);
-      if (mult > 1) {
-        boss.hp = Math.round(boss.hp * mult);
-        boss.maxHp = Math.round(boss.maxHp * mult);
-        pace.growth *= mult;
-      }
     }
   }
 

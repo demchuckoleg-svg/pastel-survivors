@@ -1,9 +1,8 @@
 import type { HeroId } from './types';
 
 /**
- * Run-scaling knobs that tie survival and boss toughness to the player's build instead of
- * the clock alone: hero Max HP per level, power-sized boss HP, and faster HP growth for
- * fat enemies (Porcelain Golems and elite-flagged mobs). One place to tune.
+ * Run-scaling knobs: hero Max HP per level and faster HP growth for elite-flagged enemies.
+ * Bosses don't grow mid-fight: a build strong enough to one-shot them is meant to. One place to tune.
  */
 
 // ============================================================================
@@ -35,19 +34,6 @@ export function levelMaxHpBonus(heroId: HeroId, level: number): number {
 }
 
 // ============================================================================
-// BOSS HP PACE CHECK
-// ============================================================================
-
-/**
- * Bosses size HP from the clock (× a 0.6-1.4 level factor), while party damage grows with the
- * build, so a strong build melted a 20-minute boss in 10-20 s. The pace check sizes up only
- * from damage the boss itself has taken: horde DPS is a poor guide (AoE builds and melee
- * heroes do far more to mobs than to one boss), and an earlier horde-DPS floor made fights
- * for Knight, Mochi and Mage run 2-10× longer in the sim.
- */
-export const BOSS_TARGET_FIGHT_SEC = 45;
-
-// ============================================================================
 // FAT ENEMY HP GROWTH
 // ============================================================================
 
@@ -63,38 +49,4 @@ export const FAT_ENEMY_HP_EXTRA_MAX = 2.0;
 
 export function fatEnemyHpMult(minutes: number): number {
   return Math.min(FAT_ENEMY_HP_EXTRA_MAX, 1 + FAT_ENEMY_HP_EXTRA_PER_MIN * Math.max(0, minutes));
-}
-
-/**
- * Boss pace check: at each of these fight seconds, the boss's damage taken so far is turned
- * into a projected kill time. If the fight would end before `BOSS_TARGET_FIGHT_SEC`, the boss's
- * HP and Max HP are raised by the same factor (its HP % is unchanged, so the bar doesn't jump).
- * Slow fights are never shortened: under-powered parties keep the clock-curve HP.
- */
-export const BOSS_PACE_CHECK_SEC: readonly number[] = [3, 8, 16];
-/** Total pace-check growth is capped at this multiple of the boss's spawn HP. */
-export const BOSS_PACE_MAX_MULT = 3;
-/**
- * Each Twin Macaron is paced on its own (only a twin that is being hit can grow, so a Rose left
- * alone after Mint melts keeps her spawn HP) against this share of the fight target.
- */
-export const TWIN_BOSS_PACE_TARGET_SHARE = 0.5;
-
-/** HP multiplier for a pace check (1 = on or behind pace). */
-export function bossPaceHpMult(
-  fightSec: number,
-  damageTaken: number,
-  hp: number,
-  growthSoFar: number,
-  targetSec: number = BOSS_TARGET_FIGHT_SEC
-): number {
-  if (fightSec <= 0 || damageTaken <= 0 || hp <= 0) return 1;
-  const observedDps = damageTaken / fightSec;
-  const projectedRemaining = hp / observedDps;
-  const desiredRemaining = Math.max(0, targetSec - fightSec);
-  if (projectedRemaining >= desiredRemaining) return 1;
-  const headroom = Math.max(1, BOSS_PACE_MAX_MULT / Math.max(1, growthSoFar));
-  // Square-root damping: early damage is noisy (a melee hero bursts the boss as it walks in,
-  // then kites), so each check closes only part of the gap to the target.
-  return Math.min(headroom, Math.sqrt(desiredRemaining / Math.max(0.5, projectedRemaining)));
 }

@@ -6,15 +6,18 @@ import type { EnemySpriteId } from './types';
  * swarm packs and Jellybean candy hordes). Every few minutes a 1-2 minute themed wave takes
  * over the continuous spawner:
  *
- * - `elite`  — fewer spawns, mostly fat Porcelain Golems (a share flagged elite).
+ * - `elite`  — somewhat fewer spawns, mostly fat Porcelain Golems (a share flagged elite).
  * - `swarm`  — far more spawns, all fast frail Jellybeans and slimes.
- * - `ranged` — fewer spawns, mostly Wisteria Wisps (ranged kiters).
+ * - `ranged` — somewhat fewer spawns, mostly Wisteria Wisps (ranged kiters).
  *
- * Ranged Wisps mostly arrive in their own wave, so they come in bursts you can plan around
+ * Elite and ranged waves used to halve spawns and pause swarm packs / candy hordes, which
+ * emptied the screen; they now run at 0.75-0.8x and keep the packs.
+ *
+ * Ranged Wisps only ever spawn in their own wave, so they come in bursts you can plan around
  * instead of forcing active play the whole run. Swarm waves use the cheapest enemies and the
  * existing MAX_ENEMIES cap, so they stay cheap for the server.
  *
- * Waves run on real run time (like candy hordes) and never start while a boss is up; a wave
+ * Waves start at 5:00, run on real run time (like candy hordes) and never start while a boss is up; a wave
  * that is running when a boss arrives ends early. The active theme is sent to co-op clients in
  * the snapshot header (`WAVE_THEME_IDS` index), so this order is a wire contract: append only.
  */
@@ -44,10 +47,9 @@ export interface WaveThemeDef {
 
 /** Default horde mix (replaces `ENEMIES[*].spawnWeight` for the continuous spawner). */
 export const MIXED_WEIGHTS: Partial<Record<EnemySpriteId, number>> = {
-  slime: 70,
-  golem: 24,
-  // A sprinkle of ranged Wisps between ranged waves (was 18 of 100).
-  wisp: 6,
+  slime: 74,
+  golem: 26,
+  // No ranged Wisps outside the ranged wave.
 };
 
 export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
@@ -64,11 +66,11 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
   elite: {
     id: 'elite',
     // Golems with a slime escort: an all-golem wave walled off melee heroes in the sim.
-    spawnRateMult: 0.55,
-    xpMult: 1.2,
+    spawnRateMult: 0.8,
+    xpMult: 1.05,
     weights: { golem: 65, slime: 35 },
     eliteChance: 0.15,
-    keepSwarmPacks: false,
+    keepSwarmPacks: true,
     minMinute: 1.5,
     color: '#a8c8f0',
   },
@@ -84,18 +86,22 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
   },
   ranged: {
     id: 'ranged',
-    spawnRateMult: 0.5,
-    xpMult: 1.4,
+    spawnRateMult: 0.75,
+    xpMult: 1.15,
     weights: { wisp: 80, slime: 20 },
     eliteChance: 0,
-    keepSwarmPacks: false,
+    keepSwarmPacks: true,
     minMinute: 3,
     color: '#c9b3f0',
   },
 };
 
-/** Run second the first themed wave starts. */
-export const THEMED_WAVE_FIRST_SEC = 150;
+/**
+ * Run second the first themed wave starts. Continuous spawns ramp with the base horde density
+ * (×1 → ×2.5 by minute 8): ~4.7/s at 3:00, ~8.3/s at 5:00, ~15.7/s at 8:00. A half-spawn
+ * elite/ranged wave at 2:30 left minute 3 nearly empty; from 5:00 there's enough horde to halve.
+ */
+export const THEMED_WAVE_FIRST_SEC = 300;
 /** How long a themed wave lasts (s). */
 export const THEMED_WAVE_DURATION_SEC = 75;
 /** Mixed horde between themed waves (s). */
