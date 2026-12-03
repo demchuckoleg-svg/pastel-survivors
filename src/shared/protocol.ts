@@ -266,6 +266,7 @@ export const PICKUP_KINDS: readonly PickupSpriteId[] = [
   'magnet',
   'chest',
   'jam_droplet',
+  'xp_cluster', // append-only: wire code 7
 ] as const;
 
 export function encodePickupKind(kind: PickupSpriteId): number {
