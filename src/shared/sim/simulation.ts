@@ -31,6 +31,22 @@ import {
   THEMED_WAVE_DURATION_SEC,
   THEMED_WAVE_FIRST_SEC,
   THEMED_WAVE_GAP_SEC,
+  SHOWER_BASE_DAMAGE,
+  SHOWER_FUSE_SEC,
+  SHOWER_RADIUS,
+  SHOWER_STRAY_INTERVAL_SEC,
+  SHOWER_TARGETED_INTERVAL_SEC,
+  SIEGE_ELITE_CHANCE,
+  SIEGE_HP_MULT,
+  SIEGE_SPEED_MULT,
+  SIEGE_XP_MULT,
+  SIEGE_RING_INTERVAL_SEC,
+  SIEGE_RING_RADIUS,
+  STAMPEDE_CHARGE_SEC,
+  STAMPEDE_DAMAGE_MULT,
+  STAMPEDE_HP_MULT,
+  STAMPEDE_LANE_INTERVAL_SEC,
+  STAMPEDE_SPEED,
   WAVE_THEMES,
   pickThemedArchetype,
   pickThemedWave,
@@ -227,6 +243,20 @@ export class GameSimulation {
   private waveThemeEndSec = 0;
   private nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
   private lastThemedWave: WaveThemeId = 'mixed';
+  /** Next Stampede lane / Siege ring (run seconds). */
+  private nextWaveEventSec = 0;
+  /** Next Shower meteor aimed at each hero / stray meteor (run seconds). */
+  private nextShowerTargetSec = 0;
+  private nextShowerStraySec = 0;
+  /** Pending Shower meteors (rendered in solo; sent to co-op as `meteor_mark` hazards). */
+  private readonly waveHazards: Array<{
+    x: number;
+    y: number;
+    radius: number;
+    age: number;
+    fuse: number;
+    damage: number;
+  }> = [];
 
   // Reusable buffers
   private readonly sepQueryBuf: EnemyEntity[] = [];
@@ -759,6 +789,10 @@ export class GameSimulation {
     this.waveThemeEndSec = 0;
     this.nextThemedWaveSec = THEMED_WAVE_FIRST_SEC;
     this.lastThemedWave = 'mixed';
+    this.nextWaveEventSec = 0;
+    this.nextShowerTargetSec = 0;
+    this.nextShowerStraySec = 0;
+    this.waveHazards.length = 0;
 
     this.enemies.length = 0;
     this.enemyProjectiles.length = 0;
@@ -2461,6 +2495,7 @@ export class GameSimulation {
     this.updatePlayers(dt, inputs);
     this.updateReviveCircles(dt);
     this.updateWaveSpawner(dt);
+    this.updateWaveHazards(dt);
     this.updateEnemies(dt);
     this.updateEnemyProjectiles(dt);
     this.updateVampOrbs(dt);
@@ -2816,6 +2851,155 @@ export class GameSimulation {
       this.waveTheme = pickThemedWave(this.getEffectiveMinutes(), this.lastThemedWave, this.rng.next());
       this.lastThemedWave = this.waveTheme;
       this.waveThemeEndSec = now + THEMED_WAVE_DURATION_SEC;
+      // A short beat after the banner before the first lane / ring / meteor.
+      this.nextWaveEventSec = now + 1.5;
+      this.nextShowerTargetSec = now + 1.5;
+      this.nextShowerStraySec = now + 2;
+    }
+  }
+
+  /** Pending Shower meteors, for the solo renderer (`age` / `fuse` gives the fill). */
+  public getWaveHazards(): ReadonlyArray<{ x: number; y: number; radius: number; age: number; fuse: number }> {
+    return this.waveHazards;
+  }
+
+  /**
+   * Stampede lanes, Shower meteors and Siege rings for the active themed wave (data/waves.ts).
+   * Only runs while a wave is up, so never during a boss.
+   */
+  private updateThemedWaveEvents(
+    alivePlayers: PlayerState[],
+    minutes: number,
+    playerCount: number,
+    spawnRadius: number
+  ): void {
+    const now = this.elapsedRunSec;
+    const coopMult = 1 + 0.35 * (playerCount - 1);
+    const pickAnchor = () => alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
+
+    if (this.waveTheme === 'stampede' && now >= this.nextWaveEventSec) {
+      this.nextWaveEventSec = now + STAMPEDE_LANE_INTERVAL_SEC / coopMult;
+      this.spawnStampedeLane(pickAnchor(), minutes, spawnRadius);
+    } else if (this.waveTheme === 'siege' && now >= this.nextWaveEventSec) {
+      this.nextWaveEventSec = now + SIEGE_RING_INTERVAL_SEC / coopMult;
+      this.spawnSiegeRing(pickAnchor(), minutes);
+    } else if (this.waveTheme === 'shower') {
+      if (now >= this.nextShowerTargetSec) {
+        this.nextShowerTargetSec = now + SHOWER_TARGETED_INTERVAL_SEC;
+        // One meteor on every hero's current spot: whoever keeps walking is never there.
+        for (const p of alivePlayers) {
+          if (p.downed) continue;
+          this.spawnShowerMeteor(p.x, p.y, minutes);
+        }
+      }
+      if (now >= this.nextShowerStraySec) {
+        this.nextShowerStraySec = now + SHOWER_STRAY_INTERVAL_SEC / coopMult;
+        // Strays land around a hero so the safe ground keeps moving.
+        const anchor = pickAnchor();
+        const a = this.rng.next() * Math.PI * 2;
+        const r = 90 + this.rng.next() * 260;
+        this.spawnShowerMeteor(anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, minutes);
+      }
+    }
+  }
+
+  /** A column of slimes behind a golem lead, charging straight through `anchor`'s spot. */
+  private spawnStampedeLane(anchor: PlayerState, minutes: number, spawnRadius: number): void {
+    const count = Math.min(16, 7 + Math.floor(minutes * 0.25));
+    const angle = this.rng.next() * Math.PI * 2;
+    const dirX = -Math.cos(angle);
+    const dirY = -Math.sin(angle);
+    const startDist = spawnRadius * 0.8;
+    // Two abreast, a few px apart, so the lane is wide enough to read but easy to sidestep.
+    const sideX = -dirY;
+    const sideY = dirX;
+    for (let i = 0; i < count; i++) {
+      if (this.enemies.length >= MAX_ENEMIES) break;
+      const row = Math.floor(i / 2);
+      const side = i % 2 === 0 ? -1 : 1;
+      const back = startDist + row * 34;
+      const x = anchor.x - dirX * back + sideX * side * 15;
+      const y = anchor.y - dirY * back + sideY * side * 15;
+      const e = this.spawnEnemy(i === 0 ? 'golem' : 'slime', x, y);
+      e.aiState = 'charge';
+      e.aiTimer = STAMPEDE_CHARGE_SEC + row * 0.1;
+      e.lungeDirX = dirX;
+      e.lungeDirY = dirY;
+      e.speed = STAMPEDE_SPEED;
+      e.damage *= STAMPEDE_DAMAGE_MULT;
+      e.maxHp = Math.round(e.maxHp * STAMPEDE_HP_MULT);
+      e.hp = e.maxHp;
+      e.knockbackResist = Math.max(e.knockbackResist, 0.9);
+      e.facingLeft = dirX < 0;
+    }
+  }
+
+  /** A ring of golems around `anchor` that walks inward and closes into a wall. */
+  private spawnSiegeRing(anchor: PlayerState, minutes: number): void {
+    const count = Math.min(30, Math.round((14 + minutes * 0.4) * Math.min(1.5, spawnDensityMult(minutes))));
+    const offset = this.rng.next() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      if (this.enemies.length >= MAX_ENEMIES) break;
+      const a = offset + (i / count) * Math.PI * 2;
+      const e = this.spawnEnemy(
+        'golem',
+        anchor.x + Math.cos(a) * SIEGE_RING_RADIUS,
+        anchor.y + Math.sin(a) * SIEGE_RING_RADIUS,
+        undefined,
+        { eliteChance: SIEGE_ELITE_CHANCE, xpMult: SIEGE_XP_MULT }
+      );
+      e.maxHp = Math.round(e.maxHp * SIEGE_HP_MULT);
+      e.hp = e.maxHp;
+      e.speed *= SIEGE_SPEED_MULT;
+      // Walk in together: no lunges until the ring has closed most of the way.
+      e.aiCooldown = 4;
+    }
+  }
+
+  private spawnShowerMeteor(x: number, y: number, minutes: number): void {
+    const hazard = {
+      x,
+      y,
+      radius: SHOWER_RADIUS,
+      age: 0,
+      fuse: SHOWER_FUSE_SEC,
+      damage: enemyDamage(SHOWER_BASE_DAMAGE, minutes),
+    };
+    this.waveHazards.push(hazard);
+    this.emit({
+      type: 'BossHazard',
+      hazardKind: 'meteor_mark',
+      x,
+      y,
+      targetX: 0,
+      targetY: 0,
+      radius: SHOWER_RADIUS,
+      durationMs: Math.round(SHOWER_FUSE_SEC * 1000),
+      active: true,
+    });
+  }
+
+  /** Ticks Shower meteor fuses and lands the ones that are due. */
+  private updateWaveHazards(dt: number): void {
+    for (let i = this.waveHazards.length - 1; i >= 0; i--) {
+      const h = this.waveHazards[i];
+      h.age += dt;
+      if (h.age < h.fuse) continue;
+      this.waveHazards.splice(i, 1);
+      for (const p of this.players.values()) {
+        if (!p.alive || p.downed) continue;
+        const d = Math.hypot(p.x - h.x, p.y - h.y);
+        if (d <= h.radius + p.radius * 0.5) this.damagePlayer(h.damage, p.id);
+      }
+      this.emit({ type: 'VfxRing', x: h.x, y: h.y, color: PALETTE.coral, maxRadius: h.radius + 12, duration: 0.38 });
+      this.emit({
+        type: 'VfxBurst',
+        x: h.x,
+        y: h.y,
+        color: PALETTE.butter,
+        count: 10,
+        opts: { speedMin: 60, speedMax: 180, sizeMin: 3, sizeMax: 5 },
+      });
     }
   }
 
@@ -2878,6 +3062,11 @@ export class GameSimulation {
         this.spawnAccumulator -= overflowUnits;
         this.addOverflowPressure(overflowUnits);
       }
+    }
+
+    // 2b. Stampede lanes / Shower meteors / Siege rings of the active themed wave
+    if (!bossActive && theme.id !== 'mixed') {
+      this.updateThemedWaveEvents(alivePlayers, minutes, playerCount, spawnRadius);
     }
 
     // 3. Periodic coordinated swarm clusters (every 50s when no boss is active)
@@ -3076,6 +3265,35 @@ export class GameSimulation {
       const dx = chaseX - e.x;
       const dy = chaseY - e.y;
       const distSq = dx * dx + dy * dy;
+
+      // Stampede chargers run straight along their lane (no homing, no recycling), then leave.
+      if (e.aiState === 'charge') {
+        e.aiTimer = (e.aiTimer ?? 0) - dt;
+        if ((e.aiTimer ?? 0) <= 0) {
+          e.alive = false; // left the screen: no kill, no XP
+          continue;
+        }
+        const immobile = e.freezeTimer > 0 || e.stunTimer > 0;
+        const spd = immobile ? 0 : e.speed * (e.slowTimer > 0 ? e.slowFactor : 1);
+        e.vx = (e.lungeDirX ?? 0) * spd;
+        e.vy = (e.lungeDirY ?? 0) * spd;
+        e.walkTime += dt;
+        e.x += (e.vx + e.kbVx) * dt;
+        e.y += (e.vy + e.kbVy) * dt;
+        e.kbVx *= kbDecay;
+        e.kbVy *= kbDecay;
+        for (let pi = 0; pi < alivePlayers.length; pi++) {
+          const pl = alivePlayers[pi];
+          if (!pl.alive) continue;
+          const cdx = pl.x - e.x;
+          const cdy = pl.y - e.y;
+          const hitDist = pl.radius + e.radius - 2;
+          if (cdx * cdx + cdy * cdy <= hitDist * hitDist) {
+            this.damagePlayer(e.damage, pl.id, { isContact: true });
+          }
+        }
+        continue;
+      }
 
       // Recycle far-away standard enemies back around the arena edge (measured from player)
       const playerDistSq = (target.x - e.x) * (target.x - e.x) + (target.y - e.y) * (target.y - e.y);

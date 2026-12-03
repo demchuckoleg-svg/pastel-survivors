@@ -191,4 +191,10 @@ export const RU_UI: Record<string, string> = {
   'wave.swarmSub': 'Поток быстрых мармеладок',
   'wave.rangedTitle': 'ГЛИЦИНИЕВЫЙ ЗАЛП',
   'wave.rangedSub': 'Стрелки-огоньки, не стойте на месте',
+  'wave.stampedeTitle': 'МАРМЕЛАДНОЕ НАШЕСТВИЕ',
+  'wave.stampedeSub': 'Атака по линиям, уходите в сторону',
+  'wave.showerTitle': 'ДОЖДЬ ИЗ ПОСЫПКИ',
+  'wave.showerSub': 'Метеоры падают туда, где вы стоите',
+  'wave.siegeTitle': 'ФАРФОРОВАЯ ОСАДА',
+  'wave.siegeSub': 'Кольцо големов сжимается, прорывайтесь',
 };

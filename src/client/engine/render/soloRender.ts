@@ -108,6 +108,7 @@ export function renderSolo(g: GameEngine): void {
     (id) => g.sim.bossAI.getRuntime(id),
     toScreen
   );
+  renderWaveHazards(g, ctx);
   renderEnemyProjectiles(g, ctx);
 
   // Layer 6: Health bars, floating damage numbers, and HUD overlays
@@ -403,6 +404,20 @@ export function renderSoloHealthBars(g: GameEngine, ctx: CanvasRenderingContext2
     ctx.fillRect(bx, by, barW, barH);
     ctx.fillStyle = hpRatio > 0.35 ? PALETTE.mintDark : PALETTE.coral;
     ctx.fillRect(bx, by, Math.round(barW * hpRatio), barH);
+  }
+}
+
+/** Sprinkle Shower meteor marks (same look as co-op `meteor_mark` hazards in coopVfx). */
+function renderWaveHazards(g: GameEngine, ctx: CanvasRenderingContext2D): void {
+  const vfx = g.sprites.vfx;
+  const hazards = g.sim.getWaveHazards();
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i];
+    const s = g.worldToScreen(h.x, h.y);
+    const prog = Math.min(1, h.age / Math.max(0.01, h.fuse));
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, h.radius, PALETTE.coral, 0.2 + prog * 0.22);
+    drawTintedPixelRing(ctx, vfx.zoneFill, s.x, s.y, Math.max(4, h.radius * prog), PALETTE.peach, 0.32 + prog * 0.28);
+    drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, h.radius, PALETTE.outline, 0.88);
   }
 }
 
