@@ -440,10 +440,10 @@ export function renderHowToPlayView(ui: UIManager): void {
           <ul>
             ${
               ru
-                ? `<li>Каждые <strong>10:00</strong> (5:00 в коопе) появляется Босс — <em>Король Моти</em>, <em>Близнецы Макарон</em>, <em>Леди Глициния</em>, <em>Графиня Тирамису</em>, <em>Эгида</em> — с телеграфируемыми атаками.</li>
+                ? `<li>Первый Босс появляется на <strong>10:00</strong>, далее каждые <strong>5:00</strong> (в коопе — каждые 5:00) — <em>Король Моти</em>, <em>Близнецы Макарон</em>, <em>Леди Глициния</em>, <em>Графиня Тирамису</em>, <em>Эгида</em> — с телеграфируемыми атаками.</li>
                    <li>За победу над боссом выпадает <strong>Сундук босса</strong> с выбором <strong>Артефакта</strong> и командная <strong>Золотая ложка</strong>.</li>
                    <li>Подбирайте редкие <strong>Пастельные сердца</strong> (лечение) и <strong>Магниты</strong> (притягивают весь опыт).</li>`
-                : `<li>Every <strong>10:00</strong> (5:00 in Co-op pace) a Boss arrives — <em>King Mochi</em>, <em>The Twin Macarons</em>, <em>Lady Wisteria</em>, <em>Countess Tiramisu</em>, <em>Aegis</em> — with telegraphed attacks.</li>
+                : `<li>The first Boss arrives at <strong>10:00</strong>, then every <strong>5:00</strong> (every 5:00 in Co-op pace) — <em>King Mochi</em>, <em>The Twin Macarons</em>, <em>Lady Wisteria</em>, <em>Countess Tiramisu</em>, <em>Aegis</em> — with telegraphed attacks.</li>
                    <li>Defeating a Boss drops a <strong>Boss Chest</strong> with a choice of shared-pool <strong>Artifacts</strong> and awards a party-wide <strong>Golden Spoon</strong>.</li>
                    <li>Watch for rare <strong>Pastel Hearts</strong> (healing) and <strong>Magnet Orbs</strong> (pull all XP gems).</li>`
             }

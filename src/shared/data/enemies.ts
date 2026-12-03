@@ -98,8 +98,8 @@ export const STANDARD_ENEMY_ARCHETYPES: readonly EnemyArchetypeDef[] = [
 ];
 
 /**
- * Boss roster. Encounters follow `BOSS_ORDER` every `BOSS_SPAWN_INTERVAL_MIN` (solo) or
- * `COOP_BOSS_SPAWN_INTERVAL_MIN` (co-op pace) and cycle with +25% HP per full loop.
+ * Boss roster. Encounters follow `BOSS_ORDER`: the first at `BOSS_SPAWN_INTERVAL_MIN` (solo) or
+ * `COOP_BOSS_SPAWN_INTERVAL_MIN` (co-op pace), then every `*_FOLLOWUP_INTERVAL_MIN`, and cycle with +25% HP per full loop.
  * `spawnMinute` is descriptive metadata only; the sim schedules by encounter index.
  */
 export const BOSSES: Record<BossId, BossDef> = {
@@ -344,8 +344,12 @@ export const BOSS_ORDER: readonly BossId[] = [
   'aegis',
 ];
 export const BOSS_LIST: readonly BossDef[] = BOSS_ORDER.map((id) => BOSSES[id]);
+/** Solo: first boss at 10:00, then one every `BOSS_FOLLOWUP_INTERVAL_MIN` (15:00, 20:00, ...). */
 export const BOSS_SPAWN_INTERVAL_MIN = 10;
+export const BOSS_FOLLOWUP_INTERVAL_MIN = 5;
+/** Co-op pace: first boss at 5:00, then every 5:00. */
 export const COOP_BOSS_SPAWN_INTERVAL_MIN = 5;
+export const COOP_BOSS_FOLLOWUP_INTERVAL_MIN = 5;
 export const COOP_PACE_TIME_SCALE = 1.5;
 
 export function getEnemyDef(id: EnemySpriteId): EnemyArchetypeDef {

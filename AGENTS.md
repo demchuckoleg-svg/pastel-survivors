@@ -77,7 +77,7 @@
   - Roles: **Knight (`TANK`)**, **Mage (`CC / AOE`)**, **Ranger (`BURST`)**, **Alchemist (`SUPPORT`)**, **Mochi Brawler (`VAMP`)**.
 - **Co-op Mechanics:**
   - Asynchronous personal level-ups (never pause other players in co-op; queue overflow choices).
-  - Bosses arrive every 10:00 in Solo and every 5:00 at Co-op pace (`BOSS_ORDER`: King Mochi → Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis, +25% HP per full cycle). `BossDef.spawnMinute` is descriptive only.
+  - Bosses arrive at 10:00 then every 5:00 in Solo (`BOSS_FOLLOWUP_INTERVAL_MIN`), and every 5:00 at Co-op pace (`BOSS_ORDER`: King Mochi → Twin Macarons → Lady Wisteria → Countess Tiramisu → Aegis, +25% HP per full cycle). `BossDef.spawnMinute` is descriptive only.
   - Co-op clients rebuild their own `ComputedPlayerStats` from `UpgradeApplied` messages + snapshot `level` / `sugar` / `streakPct` / `bossesDefeated` (`GameEngine.getCakeStackView`). Keep that path in sync when adding stat sources.
   - `2.0s` post-level-up/evolution invulnerability (`invulnTimer = Math.max(invulnTimer, 2.0)`) in both Solo and Co-op with visible shield/shimmer cue.
   - Finite Magnet radius (~700 px) awarding personal XP in Co-op; full-map magnet in Solo Offline.

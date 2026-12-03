@@ -160,8 +160,11 @@ export function getBossScaledHp(
   return Math.round(baseScaled * (1 + cycle * 0.25));
 }
 
+/** A boss still alive this long after spawning enrages even above 50% HP. */
+export const BOSS_ENRAGE_TIMER_SEC = 90;
+
 /**
- * Faster cooldown multiplier as bosses cycle every 10 minutes (and -15% when Enraged <50% HP).
+ * Faster cooldown multiplier as bosses cycle through `BOSS_ORDER` (and -15% when Enraged: <50% HP or alive 90s).
  */
 export function getBossCooldownScale(encounterIndex: number, enraged: boolean): number {
   const cycle = getBossCycle(encounterIndex);
@@ -280,6 +283,7 @@ export class BossAIManager {
       encounterIndex,
       cycle,
       enraged: false,
+      aliveSec: 0,
       state: 'chase',
       currentAttack: null,
       stateElapsed: 0,
@@ -363,8 +367,9 @@ export class BossAIManager {
     const rt = this.runtimes.get(enemy.id);
     if (!rt || !enemy.alive) return true;
 
-    // Trigger Phase 2 / Enrage at 50% HP
-    if (!rt.enraged && enemy.hp <= enemy.maxHp * 0.5) {
+    // Trigger Phase 2 / Enrage at 50% HP, or once the fight has dragged on past the enrage timer
+    rt.aliveSec += dt;
+    if (!rt.enraged && (enemy.hp <= enemy.maxHp * 0.5 || rt.aliveSec >= BOSS_ENRAGE_TIMER_SEC)) {
       rt.enraged = true;
       ctx.spawnRingParticle(enemy.x, enemy.y, rt.def.accentColor, 130, 0.5);
       ctx.spawnParticles(enemy.x, enemy.y, rt.def.accentColor, 20, {
@@ -512,9 +517,13 @@ export class BossAIManager {
       const ny = dy / dist;
 
       if (rt.bossId === 'twin_macaron_rose') {
-        // Rose Macaron orbits gracefully at range (~240px) firing spirals & maintaining tether angle
-        const approachWeight = dist < 190 ? -0.55 : dist > 290 ? 0.65 : 0.1;
-        const strafeWeight = 0.9 * rt.orbitDir;
+        // Rose Macaron orbits at range (~240px) firing spirals & keeping the tether angle, then
+        // closes in over the enrage timer (fully once enraged) so she can't be kited forever.
+        const closeIn = rt.enraged ? 1 : Math.min(1, rt.aliveSec / BOSS_ENRAGE_TIMER_SEC);
+        const innerR = 190 - 120 * closeIn;
+        const outerR = 290 - 150 * closeIn;
+        const approachWeight = dist < innerR ? -0.55 : dist > outerR ? 0.65 : 0.1;
+        const strafeWeight = (0.9 - 0.35 * closeIn) * rt.orbitDir;
         const mvx = nx * approachWeight - ny * strafeWeight;
         const mvy = ny * approachWeight + nx * strafeWeight;
         const mLen = Math.hypot(mvx, mvy) || 1;
