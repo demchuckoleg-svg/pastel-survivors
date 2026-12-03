@@ -26,7 +26,7 @@ import {
 } from '../shared/protocol';
 import { getSweetStreakBonus } from '../shared/data/cakeStack';
 import { MAX_FUSION_SLOTS } from '../shared/data/classes';
-import type { HeroId } from '../shared/data/types';
+import type { CombatSourceId, HeroId } from '../shared/data/types';
 import type { SimEvent } from '../shared/sim/events';
 import { getUnlockedFusionSlots } from '../shared/sim/progression';
 import { GameSimulation, type PlayerInitConfig } from '../shared/sim/simulation';
@@ -1035,6 +1035,7 @@ export class GameRoom {
             doubleDip: (ev.critTier ?? 0) >= 2,
             shattered: ev.shattered,
             silent: Boolean(ev.silent),
+            sourceId: ev.sourceId as CombatSourceId | undefined,
           });
           break;
         }

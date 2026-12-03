@@ -184,6 +184,8 @@ export class GameSimulation {
   private asyncLevelUps = false;
   private tickCount = 0;
   private elapsedRunSec = 0;
+  /** Last heal-zone tick per `${playerId}|${sourceId}` (see healAlliesInRadius stackKey). */
+  private readonly zoneHealLastSec = new Map<string, number>();
 
   // Reference viewport / arena dimensions used for wave spawn & recycle rings
   private arenaWidth = 1280;
@@ -628,7 +630,7 @@ export class GameSimulation {
         retributionBuffTimer: 0,
         activeSlots: [],
         goldenSpoons: this.bossesDefeated,
-      }),
+      }, { coop: this.mode === 'coop' }),
       masteryCount: 0,
       sugarBonus: 0,
       nextSugarCubeSec: 0,
@@ -727,6 +729,7 @@ export class GameSimulation {
 
     this.tickCount = 0;
     this.elapsedRunSec = 0;
+    this.zoneHealLastSec.clear();
     this.nextEnemyId = 1;
     this.nextPickupId = 1;
     this.nextChoiceBatchId = 1;
@@ -1331,7 +1334,7 @@ export class GameSimulation {
 
   private recomputeStats(player: PlayerState, healOnMaxHpGain: boolean): void {
     const prevMaxHp = player.maxHp;
-    player.computedStats = buildComputedStats(player);
+    player.computedStats = buildComputedStats(player, { coop: this.mode === 'coop' });
     player.speed = player.computedStats.moveSpeed;
     player.maxHp = player.computedStats.maxHp;
     if (!player.downed && healOnMaxHpGain && player.maxHp > prevMaxHp) {
@@ -2442,6 +2445,7 @@ export class GameSimulation {
 
     // Execute all active abilities & evolved synergies for every alive (non-downed) player
     for (const player of this.players.values()) {
+      if (player.downed) this.abilityRunners.get(player.id)?.ageTotemsWhileDowned(dt);
       if (!player.alive || player.downed) continue;
       const runner = this.abilityRunners.get(player.id);
       if (!runner) continue;
@@ -2700,7 +2704,10 @@ export class GameSimulation {
       // Check if any deployed Revive Totem / Aegis Lantern covers this downed ally
       let totemBoostMult = 1.0;
       let totemSoloRate = 0;
-      for (const runner of this.abilityRunners.values()) {
+      for (const [ownerId, runner] of this.abilityRunners) {
+        // A totem's solo self-revive is for teammates: an Alchemist downed inside their own
+        // totem could revive alone forever, which made them unkillable in co-op.
+        const isOwnTotem = ownerId === downedPlayer.id;
         const totems = runner.getActiveTotems();
         for (let ti = 0; ti < totems.length; ti++) {
           const t = totems[ti];
@@ -2708,7 +2715,7 @@ export class GameSimulation {
           const tdy = t.y - downedPlayer.y;
           if (tdx * tdx + tdy * tdy <= t.radius * t.radius) {
             totemBoostMult = Math.max(totemBoostMult, t.reviveBoostMult);
-            totemSoloRate = Math.max(totemSoloRate, t.soloReviveRate);
+            if (!isOwnTotem) totemSoloRate = Math.max(totemSoloRate, t.soloReviveRate);
           }
         }
       }
@@ -3632,7 +3639,7 @@ export class GameSimulation {
         const ally = this.players.get(id);
         return ally && ally.alive && !ally.downed ? { x: ally.x, y: ally.y } : null;
       },
-      healAlliesInRadius: (x, y, radius, amount, allowOverhealShield = false) => {
+      healAlliesInRadius: (x, y, radius, amount, allowOverhealShield = false, stackKey, stackWindowSec) => {
         const rSq = radius * radius;
         let count = 0;
         for (const ally of this.players.values()) {
@@ -3640,6 +3647,13 @@ export class GameSimulation {
           const dx = ally.x - x;
           const dy = ally.y - y;
           if (dx * dx + dy * dy <= rSq) {
+            if (stackKey && stackWindowSec) {
+              // Overlapping heal pools of the same kind heal once per tick, not once per pool.
+              const key = `${ally.id}|${stackKey}`;
+              const last = this.zoneHealLastSec.get(key);
+              if (last !== undefined && this.elapsedRunSec - last < stackWindowSec * 0.9) continue;
+              this.zoneHealLastSec.set(key, this.elapsedRunSec);
+            }
             this.healPlayer(
               amount,
               ally.id,

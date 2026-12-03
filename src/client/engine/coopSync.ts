@@ -206,7 +206,7 @@ export function handleCoopBinaryEvents(g: GameEngine, events: readonly BinaryCom
           ev.playerId !== undefined && ev.playerId !== 0 && ev.playerId === selfSlotId;
         // Suppress floating damage numbers from teammates' hits to keep mobile FPS crisp
         if (isOwnHit) {
-          g.telemetry.recordDamage('coop_unknown', ev.amount, ev.isCrit);
+          g.telemetry.recordDamage(ev.sourceId ?? 'coop_other', ev.amount, ev.isCrit);
           g.spawnFloatingText(
             ev.x + (Math.random() - 0.5) * 14,
             ev.y - 16,
@@ -545,7 +545,7 @@ export function handleCoopUpgradeApplied(
     level: lp?.level ?? 1,
     ownedSynergies: prog.ownedSynergies,
     goldenSpoons: g.coopWorld?.bossesDefeated ?? 0,
-  });
+  }, { coop: true });
 
   // Clear active strip immediately when no more queued batches remain
   if (msg.remainingQueueCount === 0) {

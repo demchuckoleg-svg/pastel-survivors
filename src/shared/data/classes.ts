@@ -89,6 +89,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       critMultiplier: 1.5,
       hpRegen: 0.35,
       baseDamageMult: 0.68,
+      coopDamageMult: 0.88,
       reviveSpeedMult: 1.85,
       reviveRadiusMult: 1.65,
     },

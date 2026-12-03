@@ -29,7 +29,7 @@ import type {
 // PROTOCOL CONSTANTS & OPCODES
 // ============================================================================
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const SERVER_TICK_RATE = 20;
 export const SERVER_FIXED_DT = 1 / SERVER_TICK_RATE;
 export const MAX_ROOM_PLAYERS = 4;
@@ -444,6 +444,9 @@ const ABILITY_TO_CODE = new Map<string, number>(
   ABILITY_AND_SYNERGY_IDS.map((id, i) => [id, i])
 );
 
+/** DamageNumber source code for hits whose source isn't in ABILITY_AND_SYNERGY_IDS. */
+const DAMAGE_SOURCE_UNKNOWN = 0xffff;
+
 export function encodeAbilityId(id: CombatSourceId): number {
   return ABILITY_TO_CODE.get(id) ?? 0;
 }
@@ -656,6 +659,8 @@ export type BinaryCombatEvent =
       doubleDip?: boolean;
       shattered: boolean;
       silent: boolean;
+      /** Ability / fusion / branch that dealt the hit (protocol v4); undefined for sources outside ABILITY_AND_SYNERGY_IDS (burn, artifacts...). */
+      sourceId?: CombatSourceId;
     }
   | {
       type: 'EnemyKilled';
@@ -1406,7 +1411,7 @@ function getBinaryEventByteSize(ev: BinaryCombatEvent): number {
     case 'AbilityFired':
       return 11;
     case 'DamageNumber':
-      return 10;
+      return 12;
     case 'EnemyKilled':
       return 9;
     case 'BossTelegraph':
@@ -1495,6 +1500,12 @@ export function encodeBinaryEvents(
         }
         view.setUint8(offset, flags);
         offset += 1;
+        view.setUint16(
+          offset,
+          ev.sourceId ? ABILITY_TO_CODE.get(ev.sourceId) ?? DAMAGE_SOURCE_UNKNOWN : DAMAGE_SOURCE_UNKNOWN,
+          true
+        );
+        offset += 2;
         break;
       }
 
@@ -1720,6 +1731,8 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
         const flags = view.getUint8(offset);
         offset += 1;
         const playerId = (flags & DamageNumberFlag.PLAYER_ID_MASK) >>> DamageNumberFlag.PLAYER_ID_SHIFT;
+        const sourceCode = view.getUint16(offset, true);
+        offset += 2;
         out.push({
           type: 'DamageNumber',
           enemyId,
@@ -1731,6 +1744,7 @@ export function decodeBinaryEvents(input: ArrayBuffer | Uint8Array): BinaryComba
           doubleDip: (flags & DamageNumberFlag.DOUBLE_DIP) !== 0,
           shattered: (flags & DamageNumberFlag.SHATTERED) !== 0,
           silent: (flags & DamageNumberFlag.SILENT) !== 0,
+          sourceId: sourceCode === DAMAGE_SOURCE_UNKNOWN ? undefined : ABILITY_AND_SYNERGY_IDS[sourceCode],
         });
         break;
       }

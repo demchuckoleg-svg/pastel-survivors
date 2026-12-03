@@ -123,7 +123,8 @@ export function buildComputedStats(
         | 'sugarBonus'
         | 'goldenSpoons'
       >
-    >
+    >,
+  opts: { coop?: boolean } = {}
 ): ComputedPlayerStats {
   const base = CLASSES[player.heroId].baseStats;
   let maxHpFlat = 0;
@@ -208,7 +209,7 @@ export function buildComputedStats(
         cooldownReduction += slot.level * 0.012;
         break;
       case 'vanilla_censer':
-        hpRegenBonus += slot.level * 0.35;
+        hpRegenBonus += slot.level * 0.2;
         pickupRadiusMult += slot.level * 0.06;
         break;
       case 'mochi_glaze_wraps':
@@ -253,7 +254,8 @@ export function buildComputedStats(
 
   const hasMacaronResonanceCharm = player.ownedArtifacts.includes('macaron_resonance_charm');
   const hasCursedLicoriceDice = player.ownedArtifacts.includes('cursed_licorice_dice');
-  const classDmgMult = base.baseDamageMult ?? 1.0;
+  const classDmgMult =
+    (base.baseDamageMult ?? 1.0) * (opts.coop ? (base.coopDamageMult ?? 1.0) : 1.0);
   const classAreaMult = base.baseAreaMult ?? 1.0;
   const sweetnessMult = Math.max(0.1, 1 + damageMultBonus + retributionBonus) * classDmgMult;
 

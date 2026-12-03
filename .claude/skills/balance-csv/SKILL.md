@@ -46,8 +46,9 @@ Column notes:
   pace; rising steeply ≈ the player is outscaling (game gets easier); falling ≈ a wall.
 - `top_source` / `top_source_share` — the window's main damage dealer (ability id or fusion branch id
   such as `smart_bullets_a`; `burn` = DoT ticks; `trail` = ground trails).
-- Co-op files: damage is own hits only and all of it is under `coop_unknown` (the wire format has no
-  source); `dmg_taken_window` is derived from HP drops. Bosses come every 5 min instead of 10.
+- Co-op files: damage is own hits only, by ability/fusion id like solo; hits from sources outside the
+  ability list (burn, artifacts) are pooled as `coop_other`. Older co-op files (protocol v3) put
+  everything under `coop_unknown`. `dmg_taken_window` is derived from HP drops. Bosses come every 5 min instead of 10.
 
 ## What to look for
 

@@ -8,8 +8,9 @@
 // can be analysed in a spreadsheet or with the `balance-csv` agent skill.
 //
 // Solo: damage sources come from `DamageDealt.sourceId`, damage taken from
-// `PlayerDamaged`. Co-op: the wire `DamageNumber` carries no source, so own hits
-// are pooled under `coop_unknown`, and damage taken comes from HP drops.
+// `PlayerDamaged`. Co-op: the wire `DamageNumber` carries the ability/fusion id
+// (protocol v4); other own hits (burn, artifacts...) are pooled under `coop_other`,
+// and damage taken comes from HP drops.
 
 import { ABILITIES } from '@shared/data/abilities';
 import { enemyHpMultiplier } from '@shared/data/enemies';
@@ -72,6 +73,7 @@ export function telemetrySourceName(id: string): string {
   if (id === 'burn') return 'Burn (DoT)';
   if (id === 'trail') return 'Ground trail';
   if (id === 'coop_unknown') return 'Co-op hits (source not sent)';
+  if (id === 'coop_other') return 'Co-op other hits (burn, artifacts...)';
   if (id === 'unknown') return 'Unattributed';
   return id;
 }
@@ -208,7 +210,7 @@ export class RunTelemetry {
     lines.push(`# total_damage,${Math.round(totalDamage)}`);
     lines.push(`# total_damage_taken,${Math.round(this.totalTaken)}`);
     if (this.meta.mode === 'coop') {
-      lines.push('# note,co-op damage is own hits only (no per-source data); damage taken is derived from HP drops');
+      lines.push('# note,co-op damage is own hits only (burn/artifact hits pooled as coop_other); damage taken is derived from HP drops');
     }
     lines.push('');
 

@@ -90,7 +90,10 @@ export interface CombatContext {
     y: number,
     radius: number,
     amount: number,
-    allowOverhealShield?: boolean
+    allowOverhealShield?: boolean,
+    /** Heal zones: one heal per player per `stackKey` per `stackWindowSec`, so overlapping pools of the same kind don't stack. */
+    stackKey?: string,
+    stackWindowSec?: number
   ) => number;
   grantShieldInRadius?: (
     x: number,
@@ -215,6 +218,18 @@ export class AbilityRunner {
 
   public getActiveTotems(): readonly ActiveTotem[] {
     return this.totems;
+  }
+
+  /**
+   * While the owner is downed the runner doesn't update, so placed totems would never expire.
+   * Age them (no pulses or bolts) so a downed Alchemist's totems run out on schedule.
+   */
+  public ageTotemsWhileDowned(dt: number): void {
+    for (let i = this.totems.length - 1; i >= 0; i--) {
+      const t = this.totems[i];
+      t.age += dt;
+      if (t.age >= t.maxLife) this.totems.splice(i, 1);
+    }
   }
 
   /**
