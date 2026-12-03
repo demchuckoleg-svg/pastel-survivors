@@ -14,7 +14,7 @@ import type { EnemySpriteId } from './types';
  * instead of forcing active play the whole run. Swarm waves use the cheapest enemies and the
  * existing MAX_ENEMIES cap, so they stay cheap for the server.
  *
- * Waves run on real run time (like candy hordes) and never start while a boss is up; a wave
+ * Waves start after the first boss, run on real run time (like candy hordes) and never start while a boss is up; a wave
  * that is running when a boss arrives ends early. The active theme is sent to co-op clients in
  * the snapshot header (`WAVE_THEME_IDS` index), so this order is a wire contract: append only.
  */
@@ -94,8 +94,12 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
   },
 };
 
-/** Run second the first themed wave starts. */
-export const THEMED_WAVE_FIRST_SEC = 150;
+/**
+ * Themed waves start once the party has beaten this many bosses (then `THEMED_WAVE_AFTER_BOSS_DELAY_SEC`
+ * after the boss dies). Before that the early game is the full mixed horde: a 2:30 elite or ranged
+ * wave cut spawns to ~half and paused swarm packs, which left the screen nearly empty at minute 3.
+ */
+export const THEMED_WAVE_MIN_BOSSES_DEFEATED = 1;
 /** How long a themed wave lasts (s). */
 export const THEMED_WAVE_DURATION_SEC = 75;
 /** Mixed horde between themed waves (s). */
