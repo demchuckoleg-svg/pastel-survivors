@@ -173,11 +173,11 @@
 .live-upgrade-recipe-hint {
   flex-basis: 100%;
   text-align: left;
-  color: rgba(253, 246, 227, 0.78);
+  color: var(--text-muted);
 }
 
 .live-upgrade-recipe-hint.partner-owned {
-  color: #a8ecc6;
+  color: #1f6f4a;
 }
 
 .live-upgrade-recipe-hint .recipe-hint-part {
@@ -191,7 +191,7 @@
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  border: 1px solid rgba(253, 246, 227, 0.7);
+  border: 1px solid var(--outline);
 }
 
 /* Upgrade & Evolution Card Word-Wrapping & Overflow Prevention */
