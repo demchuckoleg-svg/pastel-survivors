@@ -17,13 +17,14 @@ import type { EnemySpriteId } from './types';
  *   out through the gaps before it tightens into a wall.
  *
  * The last three are aimed at semi-AFK builds that clear the horde on their own: they hurt
- * whoever stands still, not whoever lacks damage. None of them spawn Wisps.
+ * whoever stands still, not whoever lacks damage.
  *
  * Elite and ranged waves used to halve spawns and pause swarm packs / candy hordes, which
  * emptied the screen; they now run at 0.75-0.8x and keep the packs.
  *
- * Ranged Wisps only ever spawn in their own wave, so they come in bursts you can plan around
- * instead of forcing active play the whole run. Swarm waves use the cheapest enemies and the
+ * Ranged Wisps come mostly in their own wave, so they arrive in bursts you can plan around.
+ * Outside it there's only a light sprinkle: ~5% of the mixed horde (from 3:00) and ~8% of
+ * the elite and siege waves. Swarm waves use the cheapest enemies and the
  * existing MAX_ENEMIES cap, so they stay cheap for the server.
  *
  * Waves start at 5:00, run on real run time (like candy hordes) and never start while a boss is up; a wave
@@ -66,9 +67,10 @@ export interface WaveThemeDef {
 
 /** Default horde mix (replaces `ENEMIES[*].spawnWeight` for the continuous spawner). */
 export const MIXED_WEIGHTS: Partial<Record<EnemySpriteId, number>> = {
-  slime: 74,
-  golem: 26,
-  // No ranged Wisps outside the ranged wave.
+  slime: 70,
+  golem: 25,
+  // A light sprinkle of ranged Wisps (from 3:00); the bulk comes in the ranged wave.
+  wisp: 5,
 };
 
 export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
@@ -88,7 +90,7 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
     // Golems with a slime escort: an all-golem wave walled off melee heroes in the sim.
     spawnRateMult: 0.8,
     xpMult: 1.05,
-    weights: { golem: 65, slime: 35 },
+    weights: { golem: 60, slime: 32, wisp: 8 },
     eliteChance: 0.15,
     keepSwarmPacks: true,
     minMinute: 1.5,
@@ -151,7 +153,7 @@ export const WAVE_THEMES: Record<WaveThemeId, WaveThemeDef> = {
     // Closing golem rings (see SIEGE_*) on top of a thinner mixed horde.
     spawnRateMult: 0.8,
     xpMult: 1.1,
-    weights: { slime: 80, golem: 20 },
+    weights: { slime: 74, golem: 18, wisp: 8 },
     eliteChance: 0,
     keepSwarmPacks: true,
     minMinute: 0,
