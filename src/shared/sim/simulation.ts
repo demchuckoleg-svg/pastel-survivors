@@ -20,8 +20,8 @@ import {
   scaledEnemyHP,
   scaledEnemyXP,
   scaledSpawnRate,
-  POST_FIRST_BOSS_SPAWN_MULT,
-  POST_FIRST_BOSS_XP_MULT,
+  postBossSpawnMult,
+  postBossXpMult,
   spawnDensityMult,
   densityXpMult,
   xpNeeded,
@@ -139,7 +139,7 @@ import {
 
 export const DEFAULT_LOCAL_PLAYER_ID: PlayerId = 'local';
 export const MAX_PLAYERS = 4;
-export const MAX_ENEMIES = 650;
+export const MAX_ENEMIES = 1000;
 export const MAX_PICKUPS = 400;
 
 /** Over-cap pressure ceiling; multipliers scale linearly up to it. */
@@ -1422,7 +1422,7 @@ export class GameSimulation {
     // Regular enemies share XP across the denser hordes; stochastic rounding keeps the
     // expected value exact for low-XP mobs (a 0.6 XP slime is worth 1 XP 60% of the time).
     const hordeXpMult =
-      densityXpMult(minutes) * (this.bossesDefeated >= 1 ? POST_FIRST_BOSS_XP_MULT : 1);
+      densityXpMult(minutes) * postBossXpMult(this.bossesDefeated);
     const rawXp =
       scaledEnemyXP(def.baseXp, minutes, playerCount) *
       overflow.xpMult *
@@ -3028,7 +3028,7 @@ export class GameSimulation {
     const theme = WAVE_THEMES[this.waveTheme];
 
     // 2. Continuous scaled wave spawning (eased slightly during boss fights for readability)
-    const surgeMult = this.bossesDefeated >= 1 ? POST_FIRST_BOSS_SPAWN_MULT : 1;
+    const surgeMult = postBossSpawnMult(this.bossesDefeated);
     const rate =
       scaledSpawnRate(minutes, playerCount) * (bossActive ? 0.55 : 1) * surgeMult * theme.spawnRateMult;
     this.spawnAccumulator += rate * dt;

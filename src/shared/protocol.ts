@@ -33,7 +33,7 @@ export const PROTOCOL_VERSION = 4;
 export const SERVER_TICK_RATE = 20;
 export const SERVER_FIXED_DT = 1 / SERVER_TICK_RATE;
 export const MAX_ROOM_PLAYERS = 4;
-export const MAX_ROOM_ENEMIES = 350;
+export const MAX_ROOM_ENEMIES = 1000;
 export const ROOM_CODE_LENGTH = 4;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 

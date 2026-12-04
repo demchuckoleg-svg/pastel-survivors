@@ -748,7 +748,7 @@ export class GameRoom {
   private stepOnce(): void {
     const events = this.sim.step(SERVER_FIXED_DT, this.inputs);
 
-    // Defensive hard active enemy cap enforcement (350 per room)
+    // Defensive hard active enemy cap enforcement (MAX_ROOM_ENEMIES per room, same as the sim's MAX_ENEMIES)
     if (this.sim.enemies.length > MAX_ROOM_ENEMIES) {
       let writeIdx = 0;
       for (let i = 0; i < this.sim.enemies.length && writeIdx < MAX_ROOM_ENEMIES; i++) {
@@ -808,7 +808,7 @@ export class GameRoom {
       });
     }
 
-    // 2. Enemies & Bosses (hard capped at 350)
+    // 2. Enemies & Bosses (hard capped at MAX_ROOM_ENEMIES)
     this.wireEnemiesBuf.length = 0;
     for (let i = 0; i < this.sim.enemies.length && this.wireEnemiesBuf.length < MAX_ROOM_ENEMIES; i++) {
       const e = this.sim.enemies[i];

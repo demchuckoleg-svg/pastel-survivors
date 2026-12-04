@@ -413,12 +413,28 @@ export function densityXpMult(t: number): number {
 }
 
 /**
- * Post-first-boss horde surge (on top of the base density): once the party has defeated its
- * first boss, regular spawns jump ×1.6 while each regular enemy's XP drops to ×1/1.6,
- * keeping XP/min roughly flat for a party that keeps up. Combined: ×4 the pre-density base.
+ * Post-boss horde surge (on top of the base density): the first boss kill raises regular
+ * spawns ×1.6, and every further boss kill adds +0.3 more (×1.9, ×2.2, ×2.5, ...), up to
+ * ×4. Each regular enemy's XP drops by the same factor, so XP/min stays roughly flat for a
+ * party that keeps up: the screen just gets busier after every boss.
  */
 export const POST_FIRST_BOSS_SPAWN_MULT = 1.6;
-export const POST_FIRST_BOSS_XP_MULT = 1 / POST_FIRST_BOSS_SPAWN_MULT;
+export const POST_BOSS_SPAWN_STEP = 0.3;
+export const POST_BOSS_SPAWN_MULT_MAX = 4;
+
+/** Regular spawn-rate multiplier after `bossesDefeated` boss kills. */
+export function postBossSpawnMult(bossesDefeated: number): number {
+  if (bossesDefeated < 1) return 1;
+  return Math.min(
+    POST_BOSS_SPAWN_MULT_MAX,
+    POST_FIRST_BOSS_SPAWN_MULT + POST_BOSS_SPAWN_STEP * (bossesDefeated - 1)
+  );
+}
+
+/** XP multiplier per regular enemy that offsets `postBossSpawnMult`. */
+export function postBossXpMult(bossesDefeated: number): number {
+  return 1 / postBossSpawnMult(bossesDefeated);
+}
 
 /** Minute at which enemy HP switches from the readable linear-ish curve to geometric endless growth. */
 export const ENEMY_HP_GEOMETRIC_START_MIN = 30;

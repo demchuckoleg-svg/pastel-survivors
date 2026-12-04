@@ -11,6 +11,9 @@ export interface SpatialEntity {
 
 export const DEFAULT_CELL_SIZE = 64;
 
+/** Items carry the id of the last query that returned them, so a query skips repeats without a Set. */
+type Stamped = { __spatialQuery?: number };
+
 /**
  * Packs signed 16-bit integer grid coordinates into a single 32-bit integer key.
  * Avoids per-frame string allocations while supporting ±32,767 cells (~±2M px).
@@ -26,6 +29,10 @@ export class SpatialHash<T extends SpatialEntity> {
   private readonly activeBuckets: T[][] = [];
   private readonly bucketPool: T[][] = [];
   private hasMultiCellItem = false;
+  /** Id of the running query, bumped per query (only when some item spans several cells). */
+  private queryStamp = 0;
+  /** True while a findNearest filter runs, so a query nested inside it can't reuse the stamp. */
+  private inFilter = false;
 
   constructor(cellSize = DEFAULT_CELL_SIZE) {
     this.cellSize = cellSize;
@@ -44,6 +51,31 @@ export class SpatialHash<T extends SpatialEntity> {
     this.activeBuckets.length = 0;
     this.cells.clear();
     this.hasMultiCellItem = false;
+  }
+
+  /**
+   * Starts a deduplicating query: returns its stamp, 0 when no item spans several cells
+   * (nothing to dedup), or -1 inside a findNearest filter (caller falls back to a Set).
+   * A fresh Set per query was most of the sim's step cost with 1,000 enemies.
+   */
+  private beginQuery(): number {
+    if (!this.hasMultiCellItem) return 0;
+    if (this.inFilter) return -1;
+    this.queryStamp = (this.queryStamp % 0x3fffffff) + 1;
+    return this.queryStamp;
+  }
+
+  /** True if `item` was already seen by the query `stamp` (and marks it seen). */
+  private static seen<T>(item: T, stamp: number, fallback: Set<T> | null): boolean {
+    if (fallback) {
+      if (fallback.has(item)) return true;
+      fallback.add(item);
+      return false;
+    }
+    const s = item as Stamped;
+    if (s.__spatialQuery === stamp) return true;
+    s.__spatialQuery = stamp;
+    return false;
   }
 
   /**
@@ -96,7 +128,8 @@ export class SpatialHash<T extends SpatialEntity> {
     const minCy = Math.floor((y - radius) * this.invCellSize);
     const maxCy = Math.floor((y + radius) * this.invCellSize);
 
-    const dedup = this.hasMultiCellItem ? new Set<T>() : null;
+    const stamp = this.beginQuery();
+    const fallback = stamp < 0 ? new Set<T>() : null;
 
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
@@ -105,10 +138,7 @@ export class SpatialHash<T extends SpatialEntity> {
 
         for (let i = 0; i < bucket.length; i++) {
           const item = bucket[i];
-          if (dedup) {
-            if (dedup.has(item)) continue;
-            dedup.add(item);
-          }
+          if (stamp !== 0 && SpatialHash.seen(item, stamp, fallback)) continue;
 
           const dx = item.x - x;
           const dy = item.y - y;
@@ -139,7 +169,8 @@ export class SpatialHash<T extends SpatialEntity> {
     const minCy = Math.floor(minY * this.invCellSize);
     const maxCy = Math.floor(maxY * this.invCellSize);
 
-    const dedup = this.hasMultiCellItem ? new Set<T>() : null;
+    const stamp = this.beginQuery();
+    const fallback = stamp < 0 ? new Set<T>() : null;
 
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
@@ -148,10 +179,7 @@ export class SpatialHash<T extends SpatialEntity> {
 
         for (let i = 0; i < bucket.length; i++) {
           const item = bucket[i];
-          if (dedup) {
-            if (dedup.has(item)) continue;
-            dedup.add(item);
-          }
+          if (stamp !== 0 && SpatialHash.seen(item, stamp, fallback)) continue;
 
           const r = item.radius ?? 0;
           if (
@@ -183,7 +211,8 @@ export class SpatialHash<T extends SpatialEntity> {
     const minCy = Math.floor((y - maxRadius) * this.invCellSize);
     const maxCy = Math.floor((y + maxRadius) * this.invCellSize);
 
-    const dedup = this.hasMultiCellItem ? new Set<T>() : null;
+    const stamp = this.beginQuery();
+    const fallback = stamp < 0 ? new Set<T>() : null;
     let best: T | null = null;
     let bestDistSq = maxRadius * maxRadius;
 
@@ -194,11 +223,14 @@ export class SpatialHash<T extends SpatialEntity> {
 
         for (let i = 0; i < bucket.length; i++) {
           const item = bucket[i];
-          if (dedup) {
-            if (dedup.has(item)) continue;
-            dedup.add(item);
+          if (stamp !== 0 && SpatialHash.seen(item, stamp, fallback)) continue;
+          if (filter) {
+            const prev = this.inFilter;
+            this.inFilter = true;
+            const keep = filter(item);
+            this.inFilter = prev;
+            if (!keep) continue;
           }
-          if (filter && !filter(item)) continue;
 
           const dx = item.x - x;
           const dy = item.y - y;

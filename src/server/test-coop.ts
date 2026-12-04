@@ -244,7 +244,7 @@ runTest('Queued +1 overflow choices resolve back-to-back & include milestone/syn
 // ============================================================================
 // TEST 3: Player-Count Scaling, 350 Hard Cap + Overflow Pressure, Pace Modes
 // ============================================================================
-runTest('Player-count scaling (1P vs 4P), 350 enemy cap overflow, and Standard vs Co-op Pace', () => {
+runTest('Player-count scaling (1P vs 4P), 1000 enemy cap overflow, and Standard vs Co-op Pace', () => {
   // Verify exact scaling formulas
   assert.ok(Math.abs(coopEnemyHpMultiplier(1) - 1.0) < 1e-9);
   assert.ok(Math.abs(coopEnemyHpMultiplier(4) - 2.95) < 1e-9);
@@ -328,8 +328,8 @@ runTest('Player-count scaling (1P vs 4P), 350 enemy cap overflow, and Standard v
   );
   assert.ok(enemySpawnRate(0) * 2.35 > enemySpawnRate(0));
 
-  // Verify Hard Active Enemy Cap = 350 and overflow pressure -> higher HP, XP, & elite chance
-  assert.equal(MAX_ENEMIES, 350, 'Hard active enemy cap must be 350');
+  // Verify Hard Active Enemy Cap = 1000 and overflow pressure -> higher HP, XP, & elite chance
+  assert.equal(MAX_ENEMIES, 1000, 'Hard active enemy cap must be 1000');
   const capSim = new GameSimulation(505);
   capSim.startRun(
     [
@@ -349,18 +349,18 @@ runTest('Player-count scaling (1P vs 4P), 350 enemy cap overflow, and Standard v
   const baselineSlime = capSim.spawnEnemy('slime', 500, 0);
   assert.equal(capSim.getOverflowPressure(), 0);
 
-  // Fill to 350 enemies
+  // Fill to MAX_ENEMIES enemies
   while (capSim.enemies.length < MAX_ENEMIES) {
     capSim.spawnEnemy('slime', 500, 500);
   }
-  assert.equal(capSim.enemies.length, 350);
+  assert.equal(capSim.enemies.length, MAX_ENEMIES);
 
   // Step 15 seconds while at cap -> cap never exceeded, overflow pressure builds
   for (let i = 0; i < 150; i++) {
     capSim.step(0.1, { p1: IDLE_INPUT, p2: IDLE_INPUT, p3: IDLE_INPUT, p4: IDLE_INPUT });
     assert.ok(
       capSim.enemies.length <= MAX_ENEMIES,
-      `Enemy count must never exceed 350 (got ${capSim.enemies.length})`
+      `Enemy count must never exceed ${MAX_ENEMIES} (got ${capSim.enemies.length})`
     );
   }
   assert.ok(capSim.getOverflowPressure() > 10, 'Overflow spawn pressure must accumulate above cap');
