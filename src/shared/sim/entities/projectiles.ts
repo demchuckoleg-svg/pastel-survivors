@@ -1,6 +1,6 @@
 /** Projectile flight, hits, bounces and explosions. Free functions over AbilityRunner state, called from AbilityRunner.update. */
 import { PALETTE } from '../../data/palette';
-import { normalizeAngle } from '../math';
+import { knockbackTaken, normalizeAngle } from '../math';
 import type { AbilityRunner, CombatContext } from '../abilityRunner';
 import { STANDARD_RANGED_MAX_RANGE, FALLOFF_START_DIST, MAX_RANGE_FALLOFF_PENALTY } from '../abilityConstants';
 
@@ -232,7 +232,7 @@ export function updateProjectiles(r: AbilityRunner, dt: number, ctx: CombatConte
         const dy = proj.y - enemy.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 8) {
-          const rawPull = proj.pullStrength * (1 - enemy.knockbackResist * 0.7) * dt;
+          const rawPull = proj.pullStrength * knockbackTaken(enemy, 0.7) * dt;
           const pull = Math.min(dist - 6, rawPull);
           enemy.x += (dx / dist) * pull;
           enemy.y += (dy / dist) * pull;
