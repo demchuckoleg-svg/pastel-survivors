@@ -1664,13 +1664,16 @@ export class GameSimulation {
     value = 0,
     sourceBossId?: BossId
   ): void {
-    // Soft cap XP gems to protect framerate in extreme swarms (never cap hearts/magnets/chests)
-    if (this.pickups.length >= MAX_PICKUPS && kind.startsWith('xp_')) {
-      const oldestXp = this.pickups.find((p) => p.kind.startsWith('xp_'));
-      if (oldestXp) {
-        oldestXp.value += value;
-        oldestXp.kind = 'xp_cluster';
-        return;
+    // Soft cap XP gems to protect framerate in extreme swarms (never cap hearts/magnets/chests).
+    // At the cap, the idle XP gem farthest from every hero is folded into the new drop, so the
+    // field keeps its gems where the fight is and no XP is lost. (Folding new drops into the
+    // oldest gem instead parked all late-game XP in one gem the hero had left far behind.)
+    if (kind.startsWith('xp_') && this.pickups.length >= MAX_PICKUPS) {
+      const farIdx = this.findFarthestIdleXpPickup();
+      if (farIdx >= 0) {
+        value += this.pickups[farIdx].value;
+        kind = 'xp_cluster';
+        this.pickups.splice(farIdx, 1);
       }
     }
 
@@ -1716,6 +1719,33 @@ export class GameSimulation {
         sourceBossId,
       });
     }
+  }
+
+  /**
+   * Index of the idle (not flying to a hero) XP gem whose nearest living hero is farthest
+   * away; -1 when there is none. Deterministic: ties keep the earliest (oldest) gem.
+   */
+  private findFarthestIdleXpPickup(): number {
+    const heroes = this.getAlivePlayers();
+    if (heroes.length === 0) heroes.push(...this.players.values());
+    let bestIdx = -1;
+    let bestDistSq = -1;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (p.magnetized || !p.kind.startsWith('xp_')) continue;
+      let nearestSq = Infinity;
+      for (const h of heroes) {
+        const dx = h.x - p.x;
+        const dy = h.y - p.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < nearestSq) nearestSq = dSq;
+      }
+      if (nearestSq > bestDistSq) {
+        bestDistSq = nearestSq;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 
   public damageEnemy = (
