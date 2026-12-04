@@ -151,20 +151,20 @@ export const MOCHI_BRAWLER_FUSIONS = {
       shortTag: 'SWARM · PULL ORBIT',
       color: PALETTE.roseDark,
       description:
-        '6 heavy glazed fists orbit rapidly with gravity pull, dragging hordes into melee shred.',
+        '8 heavy glazed fists spin in a tight, gapless ring with gravity pull, dragging hordes into melee shred.',
       evolvedSpec: {
         behavior: 'orbit',
-        summary: '6 high-speed orbiting jam fists with gravity pull and cleave pulses.',
+        summary: '8 overlapping jam fists hugging the Brawler, with gravity pull and cleave pulses.',
         specialMechanics: ['perpetual_orbit', 'gravity_drag', '360_cleave_pulse'],
         stats: {
           damage: 62,
           cooldown: 1.7,
-          count: 6,
+          count: 8,
           area: 112,
           pierce: 999,
           duration: 2.9,
           speed: 340,
-          knockback: 95,
+          knockback: 70,
         },
       },
       bonusPassive: {
@@ -179,15 +179,15 @@ export const MOCHI_BRAWLER_FUSIONS = {
       shortTag: 'BOSS · RPM SHRED',
       color: PALETTE.coralDark,
       description:
-        '4 dense ultra-fast fists shred boss armor (+25%) and constantly trigger Berry Lifesteal.',
+        '5 dense ultra-fast fists shred boss armor (+25%) and constantly trigger Berry Lifesteal.',
       evolvedSpec: {
         behavior: 'orbit',
-        summary: '4 high-RPM boss-shredding jam fists built for sustained close-range brawling.',
+        summary: '5 high-RPM boss-shredding jam fists built for sustained close-range brawling.',
         specialMechanics: ['fast_boss_orbit', 'armor_shred_25', 'perpetual_orbit'],
         stats: {
-          damage: 94,
+          damage: 84,
           cooldown: 1.55,
-          count: 4,
+          count: 5,
           area: 86,
           pierce: 999,
           duration: 2.9,

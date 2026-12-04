@@ -61,13 +61,15 @@ export function updateOrbits(r: AbilityRunner, dt: number, ctx: CombatContext): 
       orb.cleavePulseTimer -= dt;
       if (orb.cleavePulseTimer <= 0) {
         orb.cleavePulseTimer = 0.65;
+        // Credit the pulse to the orbit that fired it (it used to report every pulse as Knight's
+        // `whirlwind_tempest`, hiding a third of Berry Blender's damage in telemetry).
         r.novas.push({
-          sourceId: 'whirlwind_tempest',
+          sourceId: orb.sourceId,
           x: p.x,
           y: p.y,
-          maxRadius: orb.orbitRadius * 1.18,
+          maxRadius: orb.cleavePulseRadius ?? orb.orbitRadius * 1.18,
           currentRadius: 18,
-          color: PALETTE.peach,
+          color: orb.visualKind === 'fist' ? orb.color : PALETTE.peach,
           ringColor: PALETTE.cream,
           damage: orb.damage * 0.85,
           knockback: orb.knockback,

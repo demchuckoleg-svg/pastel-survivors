@@ -75,7 +75,7 @@ export class AbilityRenderer {
     for (let i = 0; i < state.zones.length; i++) {
       const z = state.zones[i];
       const pos = worldToScreen(z.x, z.y);
-      if (this.hiFi && drawHeroZone(ctx2d, sprites, { ...z, x: pos.x, y: pos.y })) continue;
+      if (this.hiFi && drawHeroZone(ctx2d, sprites, { ...z, x: pos.x, y: pos.y, seed: Math.round(z.x) * 0.11 + Math.round(z.y) * 0.17 })) continue;
       const fadeIn = Math.min(1, z.age / 0.2);
       const fadeOut = Math.min(1, (z.maxLife - z.age) / 0.35);
       const alpha = Math.max(0, Math.min(fadeIn, fadeOut));

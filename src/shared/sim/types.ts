@@ -785,6 +785,8 @@ export interface ActiveOrbitGroup {
   hitCooldowns: Map<number, number>;
   gravityDragRadius?: number;
   cleavePulseTimer?: number;
+  /** 360 cleave pulse reach; defaults to orbitRadius × 1.18. */
+  cleavePulseRadius?: number;
   shieldPulseTimer?: number;
   shieldAmount?: number;
 }

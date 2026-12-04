@@ -45,7 +45,7 @@ const SCENES: Scene[] = [
   {
     id: 'healing_mist',
     name: 'Strawberry Heal Pools',
-    note: 'A pink strawberry pool swells under the alchemist, mist drifts around and little plus signs float up.',
+    note: 'A jam splash lands under the alchemist, then a glossy strawberry pool with bobbing berries and seeds sends a mint heal pulse out on every heal tick while plus signs float up.',
     period: 3.4,
     enemies: fixed([{ x: 230, y: 80 }, { x: 250, y: 160 }]),
     build: (t, s) => zone(s, t, 'healing_mist', 'healing_mist', HERO.x, HERO.y, 70, PALETTE.rose, PALETTE.coral, 3.2),

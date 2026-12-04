@@ -20,6 +20,7 @@ import type {
 } from '@shared/protocol';
 import { getBrawlerPunchMetrics } from '@shared/sim/math';
 import type { BossRuntime } from '@shared/sim/types';
+import { drawArenaOutsideShade } from './renderer/bossRenderer';
 import {
   drawPixelSegment,
   drawPixelShadow,
@@ -1360,7 +1361,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(z.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(z.x, z.y);
-      if (this.hiFi(op) && drawHeroZone(ctx, getSprites(), { ...z, visualKind: z.isVortex ? 'gravity_vortex' : '', x: pos.x, y: pos.y })) continue;
+      if (this.hiFi(op) && drawHeroZone(ctx, getSprites(), { ...z, visualKind: z.isVortex ? 'gravity_vortex' : '', x: pos.x, y: pos.y, seed: Math.round(z.x) * 0.11 + Math.round(z.y) * 0.17 })) continue;
       const fadeIn = Math.min(1, z.age / 0.2);
       const fadeOut = Math.min(1, (z.maxLife - z.age) / 0.35);
       const alpha = Math.max(0, Math.min(fadeIn, fadeOut)) * op;
@@ -1881,10 +1882,12 @@ export class CoopVfxSystem {
         const s = toScreen(h.x, h.y);
         const r = Math.max(10, h.radius);
         if (h.active) {
+          drawArenaOutsideShade(ctx, s.x, s.y, r, PALETTE.coral, 0.2);
           drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 26, PALETTE.coral, 0.24);
           drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 4, PALETTE.outline, 0.9);
           drawTintedPixelRing(ctx, vfx.zoneRingSolid, s.x, s.y, r, PALETTE.peach, 0.92);
         } else {
+          drawArenaOutsideShade(ctx, s.x, s.y, r, PALETTE.coral, prog * 0.12);
           drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 16, PALETTE.peach, 0.16 + prog * 0.16);
           drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, r, PALETTE.outline, 0.88);
         }
