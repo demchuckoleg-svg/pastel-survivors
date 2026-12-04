@@ -633,6 +633,7 @@ export class GameSimulation {
       walkTime: 0,
       isMoving: false,
       invulnTimer: 0,
+      contactInvulnTimer: 0,
       hitFlashTimer: 0,
       retributionBuffTimer: 0,
       shieldHp: 0,
@@ -1339,7 +1340,7 @@ export class GameSimulation {
     if (player.downed) {
       flags |= PlayerStateFlag.DOWNED;
     }
-    if (!player.downed && player.invulnTimer > 0) {
+    if (!player.downed && (player.invulnTimer > 0 || player.contactInvulnTimer > 0)) {
       flags |= PlayerStateFlag.INVULNERABLE;
     }
     player.stateFlags = flags;
@@ -2206,13 +2207,29 @@ export class GameSimulation {
     });
   }
 
+  /**
+   * Whether hit i-frames swallow this hit. A boss's telegraphed attack (`bossAttack`: its AI hits
+   * and its orbs) only respects full i-frames, not the short ones left by a body-contact hit.
+   */
+  public isPlayerHitBlocked(p: PlayerState, opts?: { bossAttack?: boolean }): boolean {
+    if (p.invulnTimer > 0) return true;
+    return !opts?.bossAttack && p.contactInvulnTimer > 0;
+  }
+
   public damagePlayer(
     rawDamage: number,
     playerId?: PlayerId,
-    opts?: { isContact?: boolean; source?: PlayerDamageSource; enemyType?: string; elite?: boolean }
+    opts?: {
+      isContact?: boolean;
+      source?: PlayerDamageSource;
+      enemyType?: string;
+      elite?: boolean;
+      /** A boss's telegraphed attack: lands through contact i-frames (see `isPlayerHitBlocked`). */
+      bossAttack?: boolean;
+    }
   ): void {
     const p = this.resolvePlayer(playerId);
-    if (!p.alive || p.downed || p.invulnTimer > 0 || this.state !== 'playing') return;
+    if (!p.alive || p.downed || this.state !== 'playing' || this.isPlayerHitBlocked(p, opts)) return;
 
     // Counter Stance (Knight Riposte Parry / Mochi Guard Counter) negates the hit and triggers a perfect counter-burst
     const ownRunner = this.abilityRunners.get(p.id);
@@ -2266,7 +2283,8 @@ export class GameSimulation {
         this.triggerWaferAegisShockwave(p);
       }
       if (mitigated <= 0) {
-        p.invulnTimer = 0.35;
+        if (opts?.isContact) p.contactInvulnTimer = 0.35;
+        else p.invulnTimer = 0.35;
         this.emit({
           type: 'VfxRing',
           x: p.x,
@@ -2281,7 +2299,8 @@ export class GameSimulation {
     }
 
     p.hp = Math.max(0, p.hp - mitigated);
-    p.invulnTimer = 0.45;
+    if (opts?.isContact) p.contactInvulnTimer = 0.45;
+    else p.invulnTimer = 0.45;
     p.hitFlashTimer = 0.16;
 
     this.emit({
@@ -2311,6 +2330,7 @@ export class GameSimulation {
       p.alive = false;
       p.downed = true;
       p.invulnTimer = 0;
+      p.contactInvulnTimer = 0;
       p.reviveProgressSec = 0;
       p.revivePct = 0;
       this.syncPlayerStateFlags(p);
@@ -2608,6 +2628,7 @@ export class GameSimulation {
       }
 
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (p.contactInvulnTimer > 0) p.contactInvulnTimer = Math.max(0, p.contactInvulnTimer - dt);
       if (p.hitFlashTimer > 0) p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
       if (p.cushionCooldownTimer > 0) {
         p.cushionCooldownTimer = Math.max(0, p.cushionCooldownTimer - dt);
@@ -3572,7 +3593,14 @@ export class GameSimulation {
         const dy = pl.y - proj.y;
         const hitR = pl.radius + proj.radius;
         if (dx * dx + dy * dy <= hitR * hitR) {
-          this.damagePlayer(proj.damage, pl.id, { source: proj.fromBoss ? 'boss' : 'ranged', enemyType: proj.ownerType });
+          const bossAttack = !!proj.fromBoss;
+          // A boss orb that i-frames would swallow flies on instead of popping on the hero.
+          if (bossAttack && this.isPlayerHitBlocked(pl, { bossAttack })) continue;
+          this.damagePlayer(proj.damage, pl.id, {
+            source: bossAttack ? 'boss' : 'ranged',
+            enemyType: proj.ownerType,
+            bossAttack,
+          });
           this.emit({
             type: 'VfxBurst',
             x: proj.x,
@@ -4141,8 +4169,8 @@ export class GameSimulation {
       allAlivePlayers: alivePlayers,
       playerCount: this.getPlayerCount(),
       elapsedRunSec: this.elapsedRunSec,
-      damagePlayer: (rawDamage) => this.damagePlayer(rawDamage, target.id),
-      damagePlayerById: (playerId, rawDamage) => this.damagePlayer(rawDamage, playerId),
+      damagePlayer: (rawDamage) => this.damagePlayer(rawDamage, target.id, { bossAttack: true }),
+      damagePlayerById: (playerId, rawDamage) => this.damagePlayer(rawDamage, playerId, { bossAttack: true }),
       getEnemyById: (enemyId) => this.enemies.find((e) => e.id === enemyId),
       spawnEnemyProjectile: (opts) => {
         this.enemyProjectiles.push({
