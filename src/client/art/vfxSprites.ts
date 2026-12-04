@@ -1,3 +1,4 @@
+import { PALETTE } from './palette';
 import { bakeMatrix, bakeMirrored } from './spriteCache';
 
 /**
@@ -111,6 +112,8 @@ export interface VfxSpriteAtlas {
   alchemistBee: [HTMLCanvasElement, HTMLCanvasElement];
   alchemistBubble: HTMLCanvasElement;
   alchemistPlus: HTMLCanvasElement;
+  alchemistPlusMint: HTMLCanvasElement;
+  alchemistStrawberry: HTMLCanvasElement;
 
   // High-graphics Mochi Brawler ability polish
   mochiBat: [HTMLCanvasElement, HTMLCanvasElement];
@@ -1579,6 +1582,20 @@ const ALCHEMIST_BUBBLE = discMatrix(8, (dx, dy, r) => (dx < -0.5 && dy < -0.5 &&
 
 const ALCHEMIST_PLUS = ['..kkk..', '..kwk..', 'kkkwkkk', 'kwwwwwk', 'kkkwkkk', '..kwk..', '..kkk..'];
 
+/** Tiny strawberry (leafy cap, butter seeds) that bobs in the Strawberry Heal Pool. */
+const ALCHEMIST_STRAWBERRY = [
+  '..k.k.k..',
+  '.kgkGkgk.',
+  'kkgGgGgkk',
+  'krwrrryrk',
+  'kwryrrrrk',
+  'krrrryrRk',
+  '.kyrrrRk.',
+  '.krrRyRk.',
+  '..kRRRk..',
+  '...kkk...',
+];
+
 // ============================================================================
 // HIGH-GRAPHICS MOCHI BRAWLER POLISH
 // ============================================================================
@@ -1740,6 +1757,8 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     alchemistBee: [bakeMatrix(ALCHEMIST_BEE_0), bakeMatrix(ALCHEMIST_BEE_1)],
     alchemistBubble: bakeMatrix(ALCHEMIST_BUBBLE),
     alchemistPlus: bakeMatrix(ALCHEMIST_PLUS),
+    alchemistPlusMint: bakeMatrix(ALCHEMIST_PLUS, { w: PALETTE.mint }),
+    alchemistStrawberry: bakeMatrix(ALCHEMIST_STRAWBERRY),
 
     mochiBat: [bakeMatrix(MOCHI_BAT_0), bakeMatrix(MOCHI_BAT_1)],
     mochiBall: bakeMatrix(MOCHI_BALL),
