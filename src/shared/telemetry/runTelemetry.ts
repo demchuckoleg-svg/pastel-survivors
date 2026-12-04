@@ -675,7 +675,29 @@ export class RunTelemetry {
 
     lines.push('[damage_by_source]');
     lines.push('source_id,name,total_damage,share_pct,hits,crit_pct,avg_hit,max_hit');
-    const sorted = [...this.sources.entries()].sort((a, b) => b[1].total - a[1].total);
+    // Pool bare fusion ids (e.g. `bastion_quake`) into their chosen branch (`bastion_quake_a`/`_b`)
+    // when both appear, so dominance percentages aren't split across two rows.
+    const branchBySynergy = new Map<string, string>();
+    for (const id of this.sources.keys()) {
+      if (Object.prototype.hasOwnProperty.call(EVOLUTION_BRANCHES, id)) {
+        const b = EVOLUTION_BRANCHES[id as EvolutionBranchId];
+        branchBySynergy.set(b.synergyId, id);
+      }
+    }
+    const pooled = new Map<string, SourceAgg>();
+    for (const [rawId, a] of this.sources.entries()) {
+      const id = branchBySynergy.get(rawId) ?? rawId;
+      const cur = pooled.get(id);
+      if (!cur) {
+        pooled.set(id, { total: a.total, hits: a.hits, crits: a.crits, maxHit: a.maxHit });
+      } else {
+        cur.total += a.total;
+        cur.hits += a.hits;
+        cur.crits += a.crits;
+        if (a.maxHit > cur.maxHit) cur.maxHit = a.maxHit;
+      }
+    }
+    const sorted = [...pooled.entries()].sort((a, b) => b[1].total - a[1].total);
     for (const [id, a] of sorted) {
       lines.push(
         [

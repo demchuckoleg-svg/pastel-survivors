@@ -20,6 +20,7 @@ export interface CastArgs {
 
 export interface AbilityCastArgs extends CastArgs {
   id: AbilityId;
+  level: number;
 }
 
 export interface FusionCastArgs extends CastArgs {

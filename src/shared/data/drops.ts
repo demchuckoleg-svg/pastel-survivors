@@ -57,10 +57,13 @@ export function maxRareDropsOnField(kind: 'heart' | 'magnet', playerCount: numbe
 
 /**
  * XP orb merging (performance): once more than `XP_MERGE_THRESHOLD` XP orbs are on the
- * field, every `XP_MERGE_INTERVAL_SEC` the idle orbs (not flying to a player) that share
- * a `XP_MERGE_CELL_PX` grid cell are combined into one big `xp_cluster` orb worth their
- * summed XP. No XP is ever lost.
+ * field, every `XP_MERGE_INTERVAL_SEC` idle orbs (not flying to a player) within
+ * Euclidean proximity are folded into an existing nearby orb as an `xp_cluster` worth
+ * their summed XP. Passes step through `XP_MERGE_RADII` from tightest to widest and stop
+ * as soon as the count is back at `XP_MERGE_THRESHOLD`, keeping drops organically
+ * clumped at their real drop positions instead of snapping them onto a square grid.
+ * No XP is ever lost.
  */
 export const XP_MERGE_THRESHOLD = 120;
 export const XP_MERGE_INTERVAL_SEC = 0.5;
-export const XP_MERGE_CELL_PX = 110;
+export const XP_MERGE_RADII: readonly number[] = [28, 56, 96, 145];

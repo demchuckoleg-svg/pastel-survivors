@@ -96,7 +96,8 @@ export function updateTotems(r: AbilityRunner, dt: number, ctx: CombatContext): 
       t.pulseTimer = 2.0;
       ctx.grantTotemRegenInRadius?.(t.x, t.y, t.radius, 2.2);
       if (t.isAegisLantern) {
-        ctx.grantShieldInRadius?.(t.x, t.y, t.radius, Math.max(3, Math.round(t.damage * 0.08)), 3.0);
+        const pulseShield = t.shieldAmount ?? Math.max(3, Math.round(t.damage * 0.08));
+        ctx.grantShieldInRadius?.(t.x, t.y, t.radius, pulseShield, 3.0);
       }
     }
 

@@ -94,10 +94,9 @@ export function getBrawlerPunchMetrics(radius: number): {
 }
 
 /**
- * Bosses resist at least this share of every knockback, pull, drag and shove:
- * no player source moves a boss by more than 20% of what it does to a 0-resist mob.
+ * Bosses are completely immune to knockback, pull, drag and shove (1.0 = 100% resist).
  */
-export const BOSS_KNOCKBACK_RESIST = 0.8;
+export const BOSS_KNOCKBACK_RESIST = 1.0;
 
 /**
  * Fraction of a knockback / pull an enemy actually takes. `softening` < 1 is for pulls

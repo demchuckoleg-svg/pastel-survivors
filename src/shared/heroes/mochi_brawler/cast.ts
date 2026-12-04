@@ -305,7 +305,7 @@ export const MOCHI_BRAWLER_CASTS = {
       damage: damage * 2.2,
       knockback: kb * 1.4,
       age: 0,
-      maxLife: 1.5,
+      maxLife: 0.8,
       consumed: false,
       stunDuration: 0.7,
       healOnTrigger: Math.max(2, Math.round(p.maxHp * 0.02)),

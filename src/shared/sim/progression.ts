@@ -138,6 +138,7 @@ export function buildComputedStats(
   let pickupRadiusMult = 0;
   let armorBonus = 0;
   let contactResistBonus = 0;
+  let evadeChanceBonus = 0;
   let critChanceBonus = 0;
   let critMultBonus = 0;
   let hpRegenBonus = 0;
@@ -151,16 +152,23 @@ export function buildComputedStats(
   let closeRangeCritBonus = 0;
   let closeRangeDamageBonus = 0;
   let sugarFlatBonus = 0;
+  let prismLevel = 0;
+  let hasPrismLv5 = false;
+  let hasPrismLv10 = false;
   const flavorPools = createEmptyFlavorPools();
 
   for (let i = 0; i < player.globalPassives.length; i++) {
-    const m = player.globalPassives[i].modifiers;
+    const entry = player.globalPassives[i];
+    if (entry.id === 'rock_candy_prism_lv5') hasPrismLv5 = true;
+    else if (entry.id === 'rock_candy_prism_lv10') hasPrismLv10 = true;
+    const m = entry.modifiers;
     if (m.maxHpFlat) maxHpFlat += m.maxHpFlat;
     if (m.maxHpMult) maxHpMult += m.maxHpMult;
     if (m.moveSpeedMult) moveSpeedMult += m.moveSpeedMult;
     if (m.pickupRadiusMult) pickupRadiusMult += m.pickupRadiusMult;
     if (m.armor) armorBonus += m.armor;
     if (m.contactResist) contactResistBonus += m.contactResist;
+    if (m.evadeChance) evadeChanceBonus += m.evadeChance;
     if (m.critChance) critChanceBonus += m.critChance;
     if (m.critMultiplier) critMultBonus += m.critMultiplier;
     if (m.hpRegen) hpRegenBonus += m.hpRegen;
@@ -192,6 +200,7 @@ export function buildComputedStats(
         break;
       case 'rock_candy_prism':
         areaMultBonus += slot.level * 0.04;
+        prismLevel = Math.max(prismLevel, slot.level);
         break;
       case 'wafer_scope':
         critChanceBonus += slot.level * 0.02;
@@ -200,6 +209,7 @@ export function buildComputedStats(
       case 'cinnamon_boots':
         moveSpeedMult += slot.level * 0.025;
         cooldownReduction += slot.level * 0.012;
+        evadeChanceBonus += slot.level * 0.008;
         break;
       case 'sponge_cake_padding':
         contactResistBonus += slot.level * 0.03;
@@ -273,6 +283,17 @@ export function buildComputedStats(
     )
   );
 
+  // Mage Frost Glaze Ward scaling via Rock Candy Prism (base 10s CD / 25% DR / 155 px -> 6s / 40% / 215 px at Lv 10).
+  const isMage = player.heroId === 'mage';
+  const prismMilestones = (hasPrismLv5 ? 1 : 0) + (hasPrismLv10 ? 1 : 0);
+  const frostWardCooldownSec = isMage
+    ? Math.max(5.5, 10.0 - prismLevel * 0.3 - prismMilestones * 0.5)
+    : 0;
+  const frostWardDamageReduction = isMage
+    ? Math.min(0.45, 0.25 + prismLevel * 0.005 + prismMilestones * 0.05)
+    : 0;
+  const frostWardRadius = isMage ? 155 + prismLevel * 6 + prismMilestones * 10 : 0;
+
   return {
     maxHp,
     moveSpeed:
@@ -281,6 +302,10 @@ export function buildComputedStats(
     armor: Math.min(0.75, base.armor + armorBonus),
     contactDamageResist: Math.min(0.65, base.contactDamageResist + contactResistBonus),
     flatDamageReduction: base.flatDamageReduction ?? 0,
+    evadeChance: Math.min(0.25, (base.evadeChance ?? 0) + evadeChanceBonus),
+    frostWardCooldownSec,
+    frostWardDamageReduction,
+    frostWardRadius,
     // Uncapped up to 300%: chance past 100% rolls Double-Dip / Triple-Dip crit tiers
     critChance: Math.min(
       MAX_CRIT_CHANCE,

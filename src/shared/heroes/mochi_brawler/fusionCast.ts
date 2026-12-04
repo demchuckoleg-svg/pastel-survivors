@@ -143,10 +143,10 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
         y: t.y,
         radius: Math.max(66, area * 1.15),
         color: branch.color,
-        // Swarm fork trimmed (1.35 -> 0.9 -> 0.75): chain marks still carried up to 96% of Mochi's
-        // damage on some sim seeds.
-        damage: isBossFork ? damage * 2.1 : damage * 0.75,
-        knockback: kb,
+        // Swarm fork trimmed (1.35 -> 0.9 -> 0.75 -> 0.55, kb ×0.55): chain marks carried 91%+ of
+        // Mochi's damage and locked swarms out completely.
+        damage: isBossFork ? damage * 2.1 : damage * 0.55,
+        knockback: isBossFork ? kb : kb * 0.55,
         age: 0,
         fuseDuration: isBossFork ? 0.95 : 1.15,
         detonated: false,
@@ -173,7 +173,7 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
       damage: isBossFork ? damage * 2.8 : damage * 2.0,
       knockback: kb * 1.5,
       age: 0,
-      maxLife: 1.65,
+      maxLife: 0.9,
       consumed: false,
       stunDuration: isBossFork ? 1.1 : 0.9,
       healOnTrigger: Math.max(3, Math.round(p.maxHp * (isBossFork ? 0.025 : 0.018))),

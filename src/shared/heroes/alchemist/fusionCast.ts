@@ -83,6 +83,7 @@ export const ALCHEMIST_FUSION_CASTS = {
     const tx = p.x + Math.cos(baseAngle) * 38;
     const ty = p.y + Math.sin(baseAngle) * 38;
     const lanternRadius = area * auraBoost;
+    const recipeDmg = stats.recipeDamage ?? stats.damage;
     r.totems.push({
       sourceId: 'aegis_lantern',
       x: tx,
@@ -98,11 +99,12 @@ export const ALCHEMIST_FUSION_CASTS = {
       pulseTimer: 0.08,
       fireTimer: 0.25,
       isAegisLantern: true,
+      shieldAmount: Math.max(3, Math.round(recipeDmg * 0.08)),
       visualBranch: branch.branch,
       reviveBoostMult: 2.5,
       soloReviveRate: 0.75,
     });
-    ctx.grantShieldInRadius?.(tx, ty, lanternRadius, Math.max(18, Math.round(damage * 0.4)), 6.0);
+    ctx.grantShieldInRadius?.(tx, ty, lanternRadius, Math.max(18, Math.round(recipeDmg * 0.4)), 6.0);
     ctx.spawnRingParticle(tx, ty, PALETTE.butter, lanternRadius * 0.7, 0.42);
   },
 

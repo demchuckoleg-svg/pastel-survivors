@@ -563,24 +563,24 @@ export const MAGE_SWEET_ABILITIES = {
     color: PALETTE.babyBlue,
     behavior: 'passive',
     description:
-      'Crystalline sugar passive: refracts attacks for +4% All Area per level and bonus Pierce at high ranks.',
+      'Crystalline sugar passive: +4% All Area per level and upgrades Mage Frost Glaze Ward (-0.3s CD, +0.5% Hit DR, +6 px pulse per level; +5% DR & -0.5s CD at Lv 5/10).',
     baseStats: { damage: 1, cooldown: 99, count: 1, area: 60, pierce: 0, duration: 1, speed: 0 },
     levels: [
-      step(2, '+4% All Area', { damage: 1 }),
-      step(3, '+4% All Area', { damage: 1 }),
-      step(4, '+4% All Area', { damage: 1 }),
-      step(5, '+4% All Area, +1 Pierce', { damage: 1 }),
-      step(6, '+4% All Area', { damage: 1 }),
-      step(7, '+4% All Area', { damage: 1 }),
-      step(8, '+4% All Area', { damage: 1 }),
-      step(9, '+4% All Area', { damage: 1 }),
-      step(10, '+4% All Area, +1 Pierce', { damage: 1 }),
+      step(2, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(3, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(4, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(5, '+4% All Area, +1 Pierce, +Frost Ward', { damage: 1 }),
+      step(6, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(7, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(8, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(9, '+4% All Area, +Frost Ward (-0.3s CD / +0.5% DR)', { damage: 1 }),
+      step(10, '+4% All Area, +1 Pierce, +Frost Ward', { damage: 1 }),
     ],
-    lv5Passive: passive('rock_candy_prism_lv5', '+10% All Area, +1 Pierce', {
+    lv5Passive: passive('rock_candy_prism_lv5', '+10% All Area, +1 Pierce, Frost Ward +5% DR / -0.5s CD', {
       areaMult: 0.1,
       pierceBonus: 1,
     }),
-    lv10Passive: passive('rock_candy_prism_lv10', '+16% All Area, +1 Pierce, +10% Frosty Damage', {
+    lv10Passive: passive('rock_candy_prism_lv10', '+16% All Area, +1 Pierce, +10% Frosty DMG, Frost Ward +5% DR / -0.5s CD', {
       areaMult: 0.16,
       pierceBonus: 1,
       frostyDamage: 0.1,

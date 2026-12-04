@@ -269,17 +269,26 @@ export class AbilityRunner {
 
   /**
    * Checks if an incoming enemy projectile at (x, y, radius) is intercepted by an active
-   * Rally Banner or Candy Barricade. Returns true if the projectile should be destroyed.
+   * Rally Banner or Candy Barricade. Boss projectiles always pass through; banners consume
+   * one intercept charge per deleted shot.
    */
-  public tryInterceptEnemyProjectile(x: number, y: number, projRadius: number): boolean {
+  public tryInterceptEnemyProjectile(
+    x: number,
+    y: number,
+    projRadius: number,
+    fromBoss = false
+  ): boolean {
+    if (fromBoss) return false;
     for (let i = 0; i < this.banners.length; i++) {
       const b = this.banners[i];
       this.currentSourceId = b.sourceId;
       if (!b.interceptProjectiles) continue;
+      if (b.interceptsLeft !== undefined && b.interceptsLeft <= 0) continue;
       const dx = x - b.x;
       const dy = y - b.y;
       const r = b.radius + projRadius;
       if (dx * dx + dy * dy <= r * r) {
+        if (b.interceptsLeft !== undefined) b.interceptsLeft--;
         return true;
       }
     }
@@ -387,7 +396,7 @@ export class AbilityRunner {
             slot.cooldownTimer = effectiveCd;
             this.currentSourceId = def.id;
             this.castWithMirageBell(ctx, def.id, false, def.color, (aimAngle, runCtx) =>
-              this.executeAbility(def.id, stats, runCtx, aimAngle)
+              this.executeAbility(def.id, stats, runCtx, aimAngle, slot.level)
             );
           } else {
             const synId = slot.id as SynergyId;
@@ -600,7 +609,8 @@ export class AbilityRunner {
     id: AbilityId,
     stats: AbilityStats,
     ctx: CombatContext,
-    baseAngle: number
+    baseAngle: number,
+    level: number
   ): void {
     const p = ctx.player;
     const damage = stats.damage * ctx.stats.damageMult;
@@ -615,7 +625,7 @@ export class AbilityRunner {
         : rawPierce + pierceBonus;
 
     // Per-hero cast code lives in src/shared/heroes/<hero>/cast.ts / fusionCast.ts.
-    ABILITY_CASTS[id](this, { id, stats, ctx, baseAngle, p, damage, area, kb, count, pierce, pierceBonus, rawPierce });
+    ABILITY_CASTS[id](this, { id, level, stats, ctx, baseAngle, p, damage, area, kb, count, pierce, pierceBonus, rawPierce });
   }
 
   // ==========================================================================

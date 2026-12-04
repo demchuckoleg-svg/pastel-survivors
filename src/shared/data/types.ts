@@ -234,6 +234,7 @@ export type GlobalStatKey =
   | 'hpRegen'
   | 'armor'
   | 'contactResist'
+  | 'evadeChance'
   | 'knockbackMult'
   | 'projectileBonus'
   | 'pierceBonus'
@@ -268,6 +269,8 @@ export interface ClassBaseStats {
   contactDamageResist: number;
   /** Flat damage reduction applied per hit (Knight TANK passive). */
   flatDamageReduction?: number;
+  /** Chance to completely evade an incoming hit (Ranger passive, capped at 25%). */
+  evadeChance?: number;
   /** Base critical strike chance fraction (e.g., 0.05 = 5%). */
   critChance: number;
   /** Base critical strike damage multiplier (e.g., 1.5 = 150%). */

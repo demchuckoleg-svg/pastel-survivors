@@ -57,8 +57,9 @@ export const KNIGHT_CASTS = {
   shield_bash: (r, { stats, ctx, p, damage, area, kb, count }) => {
     const bashes = Math.min(4, count);
     const tauntRadius = Math.max(area * 1.5, 185);
-    // Wafer Aegis bash refreshes a modest personal shield barrier on cast
-    ctx.grantShieldInRadius?.(p.x, p.y, 28, Math.max(6, Math.round(6 + damage * 0.12)), 4.5);
+    // Wafer Aegis bash refreshes a modest personal shield barrier on cast (derived from recipe damage)
+    const recipeDmg = stats.recipeDamage ?? stats.damage;
+    ctx.grantShieldInRadius?.(p.x, p.y, 28, Math.max(6, Math.round(6 + recipeDmg * 0.12)), 4.5);
     for (let i = 0; i < bashes; i++) {
       const delay = i * 0.14;
       const spawnBash = (): void => {
@@ -282,7 +283,7 @@ export const KNIGHT_CASTS = {
     }
   },
 
-  gingerbread_sentry: (r, { stats, ctx, baseAngle, p, damage, area, kb, count }) => {
+  gingerbread_sentry: (r, { stats, ctx, baseAngle, p, damage, area, kb, count, level }) => {
     // Waffle Rally Banner (rally_banner): intercepts enemy projectiles + grants nearby allies +15% DR
     const maxBanners = Math.min(2, Math.max(1, count));
     while (r.banners.filter((b) => b.variant === 'banner').length >= maxBanners) {
@@ -306,6 +307,7 @@ export const KNIGHT_CASTS = {
       pulseTimer: 0.25,
       pulseInterval: 1.0,
       interceptProjectiles: true,
+      interceptsLeft: 6 + level,
       drBonus: 0.15,
       orbitAngle: 0,
       count: 1,
@@ -350,7 +352,7 @@ export const KNIGHT_CASTS = {
       damage: damage * 1.9,
       knockback: Math.max(220, kb * 1.5),
       age: 0,
-      maxLife: 1.6,
+      maxLife: 0.6,
       consumed: false,
       stunDuration: 0.85,
       healOnTrigger: 0,

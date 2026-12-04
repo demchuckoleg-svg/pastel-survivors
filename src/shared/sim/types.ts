@@ -97,6 +97,14 @@ export interface ComputedPlayerStats {
   armor: number;
   contactDamageResist: number;
   flatDamageReduction: number;
+  /** Chance (0..0.25) to evade an incoming hit completely (Ranger passive). */
+  evadeChance: number;
+  /** Mage Frost Glaze Ward cooldown in seconds (0 for non-Mage). */
+  frostWardCooldownSec: number;
+  /** Mage Frost Glaze Ward triggering-hit reduction fraction (0.25..0.40). */
+  frostWardDamageReduction: number;
+  /** Mage Frost Glaze Ward chill/pushback pulse radius in px. */
+  frostWardRadius: number;
   critChance: number;
   critMultiplier: number;
   hpRegen: number;
@@ -216,13 +224,8 @@ export interface PlayerState {
   aimMode: AimMode;
   walkTime: number;
   isMoving: boolean;
+  /** Exclusively level-up/upgrade (2.0s) and revive invulnerability; damage uses per-source cooldowns. */
   invulnTimer: number;
-  /**
-   * Short i-frames from a body-contact hit. They block further contact and regular ranged hits,
-   * but not a boss's telegraphed attacks (meteors, cone orbs, arena ticks, slams), so standing on
-   * a boss no longer makes its specials whiff.
-   */
-  contactInvulnTimer: number;
   hitFlashTimer: number;
   retributionBuffTimer: number;
   shieldHp: number;
@@ -237,6 +240,8 @@ export interface PlayerState {
   compassHasteTimer: number;
   macaronAuraTimer: number;
   waferAegisTimer: number;
+  /** Mage class passive cooldown: Frost Glaze Ward pulse + 25% hit reduction on taking damage. */
+  mageFrostWardCooldown: number;
   vampHealIcdTimer: number;
   killHealIcdTimer: number;
   vampHealWindowAmount: number;
@@ -289,6 +294,11 @@ export interface EnemyEntity extends SpatialEntity {
   vy: number;
   kbVx: number;
   kbVy: number;
+  /** Diminishing returns window for repeated knockback hits (decays kbHitsRecent when expired). */
+  kbDrTimer?: number;
+  kbHitsRecent?: number;
+  /** Per-player earliest `elapsedRunSec` when this enemy may deal contact damage again. */
+  nextContactHitSec?: Map<PlayerId, number>;
   radius: number;
   hp: number;
   maxHp: number;
@@ -949,6 +959,8 @@ export interface ActiveTotem {
   pulseTimer: number;
   fireTimer: number;
   isAegisLantern: boolean;
+  /** Recipe-damage-derived pulse shield amount for Aegis Lantern (never Cake-Stack-inflated). */
+  shieldAmount?: number;
   /** Render-only: which fusion branch placed this lantern (lanterns keep the bare synergy id). */
   visualBranch?: 'A' | 'B';
   reviveBoostMult: number;
@@ -1086,6 +1098,8 @@ export interface ActiveRallyBanner {
   pulseTimer: number;
   pulseInterval: number;
   interceptProjectiles: boolean;
+  /** Remaining non-boss enemy projectiles this banner can intercept before only granting DR. */
+  interceptsLeft?: number;
   drBonus: number;
   tauntPulse?: boolean;
   shieldAmount?: number;

@@ -194,6 +194,7 @@ export const KNIGHT_FUSION_CASTS = {
       pulseTimer: 0.2,
       pulseInterval: isTeamFork ? 1.2 : 0.85,
       interceptProjectiles: true,
+      interceptsLeft: isTeamFork ? 18 : 12,
       drBonus: isTeamFork ? 0.22 : 0.16,
       tauntPulse: !isTeamFork,
       shieldAmount: isTeamFork ? Math.max(10, Math.round(p.maxHp * 0.1)) : undefined,

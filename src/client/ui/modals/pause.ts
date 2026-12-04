@@ -185,6 +185,21 @@ export function renderStatSheetHtml(
         : ['Flat Reduction', `-${stats.flatDamageReduction}`, 'Subtracted from every hit']
     );
   }
+  if (stats.evadeChance > 0) {
+    defenseRows.push(
+      ru
+        ? ['Уклонение', formatPercent(stats.evadeChance), 'Шанс полностью избежать удара (макс. 25%)']
+        : ['Evade', formatPercent(stats.evadeChance), 'Chance to completely evade an incoming hit (max 25%)']
+    );
+  }
+  if (stats.frostWardCooldownSec > 0) {
+    const wardVal = `-${Math.round(stats.frostWardDamageReduction * 100)}% / ${stats.frostWardCooldownSec.toFixed(1)}s`;
+    defenseRows.push(
+      ru
+        ? ['Морозный щит', wardVal, `Снижает удар и отталкивает/замедляет врагов (${Math.round(stats.frostWardRadius)}px)`]
+        : ['Frost Ward', wardVal, `Reduces triggering hit and emits a ${Math.round(stats.frostWardRadius)}px chill/pushback pulse`]
+    );
+  }
   const special = [
     stats.hasWhippedMirageBell ? (ru ? 'Эхо 6-го' : '6th Echo') : '',
     stats.hasRetributionAegis ? (ru ? 'Эгида' : 'Aegis') : '',

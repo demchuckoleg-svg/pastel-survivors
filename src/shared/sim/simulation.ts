@@ -57,8 +57,8 @@ import {
   HEART_DROP_CHANCE,
   MAGNET_DROP_CHANCE,
   SMALL_SWARM_RARE_DROP_MULT,
-  XP_MERGE_CELL_PX,
   XP_MERGE_INTERVAL_SEC,
+  XP_MERGE_RADII,
   XP_MERGE_THRESHOLD,
   maxRareDropsOnField,
   rareDropChanceMult,
@@ -634,7 +634,6 @@ export class GameSimulation {
       walkTime: 0,
       isMoving: false,
       invulnTimer: 0,
-      contactInvulnTimer: 0,
       hitFlashTimer: 0,
       retributionBuffTimer: 0,
       shieldHp: 0,
@@ -649,6 +648,7 @@ export class GameSimulation {
       compassHasteTimer: 0,
       macaronAuraTimer: 0,
       waferAegisTimer: base.waferAegisIntervalSec ? 1.5 : 0,
+      mageFrostWardCooldown: 0,
       vampHealIcdTimer: 0,
       killHealIcdTimer: 0,
       vampHealWindowAmount: 0,
@@ -1341,7 +1341,7 @@ export class GameSimulation {
     if (player.downed) {
       flags |= PlayerStateFlag.DOWNED;
     }
-    if (!player.downed && (player.invulnTimer > 0 || player.contactInvulnTimer > 0)) {
+    if (!player.downed && player.invulnTimer > 0) {
       flags |= PlayerStateFlag.INVULNERABLE;
     }
     player.stateFlags = flags;
@@ -1445,6 +1445,8 @@ export class GameSimulation {
       vy: 0,
       kbVx: 0,
       kbVy: 0,
+      kbDrTimer: 0,
+      kbHitsRecent: 0,
       radius: isElite ? Math.round(def.radius * 1.2) : def.radius,
       hp: maxHp,
       maxHp,
@@ -1552,13 +1554,15 @@ export class GameSimulation {
       vy: 0,
       kbVx: 0,
       kbVy: 0,
+      kbDrTimer: 0,
+      kbHitsRecent: 0,
       radius: bossDef.radius,
       hp: perBossHp,
       maxHp: perBossHp,
       speed: bossDef.speed * ENEMY_SPEED_MULT,
       damage: contactDamage,
       xpValue,
-      knockbackResist: 0.92,
+      knockbackResist: 1.0,
       facingLeft: sx > anchor.x,
       walkTime: 0,
       hitFlashTimer: 0,
@@ -1609,13 +1613,15 @@ export class GameSimulation {
         vy: 0,
         kbVx: 0,
         kbVy: 0,
+        kbDrTimer: 0,
+        kbHitsRecent: 0,
         radius: roseDef.radius,
         hp: perBossHp,
         maxHp: perBossHp,
         speed: roseDef.speed * ENEMY_SPEED_MULT,
         damage: roseContactDmg,
         xpValue,
-        knockbackResist: 0.92,
+        knockbackResist: 1.0,
         facingLeft: rx > anchor.x,
         walkTime: 0,
         hitFlashTimer: 0,
@@ -1889,20 +1895,14 @@ export class GameSimulation {
     }
     this.syncEnemyStateFlags(enemy);
 
-    // Knockback impulse
+    // Knockback impulse (boss-immune, elite-resistant, repeat-hit DR, velocity-capped)
     if (opts.knockback && opts.knockback > 0) {
-      const impulse = opts.knockback * knockbackTaken(enemy);
-      if (impulse > 1) {
-        const sx = opts.sourceX ?? attacker.x;
-        const sy = opts.sourceY ?? attacker.y;
-        const dx = enemy.x - sx;
-        const dy = enemy.y - sy;
-        const d = Math.hypot(dx, dy);
-        if (d > 0.01) {
-          enemy.kbVx += (dx / d) * impulse;
-          enemy.kbVy += (dy / d) * impulse;
-        }
-      }
+      this.applyEnemyKnockback(
+        enemy,
+        opts.knockback,
+        opts.sourceX ?? attacker.x,
+        opts.sourceY ?? attacker.y
+      );
     }
 
     this.emit({
@@ -2165,6 +2165,40 @@ export class GameSimulation {
     }
   };
 
+  /**
+   * Applies knockback away from (sourceX, sourceY) with boss immunity, elite resistance,
+   * repeat-hit diminishing returns, and a velocity cap so rapid multi-hits cannot lock out foes.
+   */
+  private applyEnemyKnockback(
+    enemy: EnemyEntity,
+    rawKnockback: number,
+    sourceX: number,
+    sourceY: number
+  ): void {
+    if (rawKnockback <= 0) return;
+    const taken = knockbackTaken(enemy);
+    if (taken <= 0) return;
+    const hitsRecent = enemy.kbHitsRecent ?? 0;
+    const drMult = 1 / (1 + hitsRecent * 0.75);
+    const impulse = rawKnockback * taken * drMult;
+    if (impulse <= 1) return;
+    const dx = enemy.x - sourceX;
+    const dy = enemy.y - sourceY;
+    const d = Math.hypot(dx, dy);
+    if (d <= 0.01) return;
+    enemy.kbVx += (dx / d) * impulse;
+    enemy.kbVy += (dy / d) * impulse;
+    const maxKbSpeed = 360;
+    const curSpeed = Math.hypot(enemy.kbVx, enemy.kbVy);
+    if (curSpeed > maxKbSpeed) {
+      const scale = maxKbSpeed / curSpeed;
+      enemy.kbVx *= scale;
+      enemy.kbVy *= scale;
+    }
+    enemy.kbHitsRecent = Math.min(8, hitsRecent + 1);
+    enemy.kbDrTimer = 1.5;
+  }
+
   private triggerWaferAegisShockwave(p: PlayerState): void {
     const radius = Math.round(138 * p.computedStats.areaMult);
     const kb = 260 * p.computedStats.knockbackMult;
@@ -2172,14 +2206,7 @@ export class GameSimulation {
     for (let i = 0; i < targets.length; i++) {
       const e = targets[i];
       if (!e.alive) continue;
-      const dx = e.x - p.x;
-      const dy = e.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 0.01) {
-        const imp = kb * knockbackTaken(e);
-        e.kbVx += (dx / dist) * imp;
-        e.kbVy += (dy / dist) * imp;
-      }
+      this.applyEnemyKnockback(e, kb, p.x, p.y);
       if (!e.isBoss) {
         e.tauntTimer = Math.max(e.tauntTimer, 2.2);
         e.tauntTargetId = p.id;
@@ -2207,12 +2234,18 @@ export class GameSimulation {
   }
 
   /**
-   * Whether hit i-frames swallow this hit. A boss's telegraphed attack (`bossAttack`: its AI hits
-   * and its orbs) only respects full i-frames, not the short ones left by a body-contact hit.
+   * Deals enemy body-contact damage with a per-enemy, per-player 0.45s cooldown (instead of
+   * global player contact i-frames), so 1 enemy ticks at ~2.2/s at any sim Hz while swarms scale.
    */
-  public isPlayerHitBlocked(p: PlayerState, opts?: { bossAttack?: boolean }): boolean {
-    if (p.invulnTimer > 0) return true;
-    return !opts?.bossAttack && p.contactInvulnTimer > 0;
+  private tryEnemyContactDamage(
+    enemy: EnemyEntity,
+    player: PlayerState,
+    opts: { source?: PlayerDamageSource; enemyType?: string; elite?: boolean }
+  ): void {
+    if ((enemy.nextContactHitSec?.get(player.id) ?? 0) > this.elapsedRunSec) return;
+    if (!enemy.nextContactHitSec) enemy.nextContactHitSec = new Map();
+    enemy.nextContactHitSec.set(player.id, this.elapsedRunSec + 0.45);
+    this.damagePlayer(enemy.damage, player.id, { isContact: true, ...opts });
   }
 
   public damagePlayer(
@@ -2220,22 +2253,51 @@ export class GameSimulation {
     playerId?: PlayerId,
     opts?: {
       isContact?: boolean;
+      isBossSkill?: boolean;
       source?: PlayerDamageSource;
       enemyType?: string;
       elite?: boolean;
-      /** A boss's telegraphed attack: lands through contact i-frames (see `isPlayerHitBlocked`). */
-      bossAttack?: boolean;
     }
   ): void {
     const p = this.resolvePlayer(playerId);
-    if (!p.alive || p.downed || this.state !== 'playing' || this.isPlayerHitBlocked(p, opts)) return;
+    if (!p.alive || p.downed || this.state !== 'playing') return;
+    const isBossSkill = Boolean(opts?.isBossSkill);
+    // p.invulnTimer is exclusively level-up/upgrade (2.0s) and revive invulnerability.
+    if (p.invulnTimer > 0) return;
 
-    // Counter Stance (Knight Riposte Parry / Mochi Guard Counter) negates the hit and triggers a perfect counter-burst
-    const ownRunner = this.abilityRunners.get(p.id);
-    if (ownRunner?.tryTriggerCounterStance(this.createCombatContext(p))) {
-      p.invulnTimer = 0.45;
+    const isBossHit = isBossSkill || opts?.source === 'boss';
+
+    // Ranger Evade passive (12% base, up to 25% via Cinnamon Stride): deterministic dodge roll
+    if (p.computedStats.evadeChance > 0 && this.rng.next() < p.computedStats.evadeChance) {
+      this.emit({
+        type: 'VfxRing',
+        x: p.x,
+        y: p.y,
+        color: PALETTE.mint,
+        maxRadius: 32,
+        duration: 0.24,
+      });
+      this.emit({
+        type: 'VfxBurst',
+        x: p.x,
+        y: p.y,
+        color: PALETTE.cream,
+        count: 6,
+        opts: { speedMin: 40, speedMax: 110 },
+      });
       this.syncPlayerStateFlags(p);
       return;
+    }
+
+    // Counter Stance (Knight Riposte Parry / Mochi Ice Guard):
+    // fully negates normal hits, but only reduces boss hits by 60% (no boss full-cancel).
+    const ownRunner = this.abilityRunners.get(p.id);
+    if (ownRunner?.tryTriggerCounterStance(this.createCombatContext(p))) {
+      if (!isBossHit) {
+        this.syncPlayerStateFlags(p);
+        return;
+      }
+      rawDamage *= 0.4;
     }
 
     // Rally Banner / Honeybee Escort aura damage reduction (applies to self & nearby teammates)
@@ -2252,6 +2314,35 @@ export class GameSimulation {
         p.computedStats.flatDamageReduction
     );
     if (mitigated < 1) mitigated = 1;
+
+    // Mage class passive (Frost Glaze Ward, upgraded by Rock Candy Prism): reduces incoming hit
+    // and emits a chilling pushback pulse against nearby swarms.
+    if (p.computedStats.frostWardCooldownSec > 0 && p.mageFrostWardCooldown <= 0) {
+      mitigated = Math.max(
+        1,
+        Math.round(mitigated * (1 - p.computedStats.frostWardDamageReduction))
+      );
+      p.mageFrostWardCooldown = p.computedStats.frostWardCooldownSec;
+      const wardRadius = p.computedStats.frostWardRadius;
+      const nearby = this.spatialHash.queryRadius(p.x, p.y, wardRadius, this.tauntQueryBuf);
+      for (let i = 0; i < nearby.length; i++) {
+        const e = nearby[i];
+        if (!e.alive || e.isBoss) continue;
+        e.slowTimer = Math.max(e.slowTimer, 2.5);
+        e.slowFactor = Math.min(e.slowFactor, 0.45);
+        e.chilled = true;
+        this.applyEnemyKnockback(e, 140, p.x, p.y);
+        this.syncEnemyStateFlags(e);
+      }
+      this.emit({
+        type: 'VfxRing',
+        x: p.x,
+        y: p.y,
+        color: PALETTE.babyBlue,
+        maxRadius: wardRadius,
+        duration: 0.34,
+      });
+    }
 
     // Marshmallow Cushion: reduces single hits exceeding 25% Max HP by 35% (10s internal cooldown)
     if (
@@ -2282,8 +2373,6 @@ export class GameSimulation {
         this.triggerWaferAegisShockwave(p);
       }
       if (mitigated <= 0) {
-        if (opts?.isContact) p.contactInvulnTimer = 0.35;
-        else p.invulnTimer = 0.35;
         this.emit({
           type: 'VfxRing',
           x: p.x,
@@ -2298,8 +2387,6 @@ export class GameSimulation {
     }
 
     p.hp = Math.max(0, p.hp - mitigated);
-    if (opts?.isContact) p.contactInvulnTimer = 0.45;
-    else p.invulnTimer = 0.45;
     p.hitFlashTimer = 0.16;
 
     this.emit({
@@ -2329,7 +2416,6 @@ export class GameSimulation {
       p.alive = false;
       p.downed = true;
       p.invulnTimer = 0;
-      p.contactInvulnTimer = 0;
       p.reviveProgressSec = 0;
       p.revivePct = 0;
       this.syncPlayerStateFlags(p);
@@ -2627,7 +2713,9 @@ export class GameSimulation {
       }
 
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
-      if (p.contactInvulnTimer > 0) p.contactInvulnTimer = Math.max(0, p.contactInvulnTimer - dt);
+      if (p.mageFrostWardCooldown > 0) {
+        p.mageFrostWardCooldown = Math.max(0, p.mageFrostWardCooldown - dt);
+      }
       if (p.hitFlashTimer > 0) p.hitFlashTimer = Math.max(0, p.hitFlashTimer - dt);
       if (p.cushionCooldownTimer > 0) {
         p.cushionCooldownTimer = Math.max(0, p.cushionCooldownTimer - dt);
@@ -3217,6 +3305,10 @@ export class GameSimulation {
       if (!e.alive) continue;
 
       if (e.hitFlashTimer > 0) e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+      if ((e.kbDrTimer ?? 0) > 0) {
+        e.kbDrTimer = Math.max(0, (e.kbDrTimer ?? 0) - dt);
+        if (e.kbDrTimer === 0) e.kbHitsRecent = 0;
+      }
       if (e.freezeTimer > 0) e.freezeTimer = Math.max(0, e.freezeTimer - dt);
       if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - dt);
       if (e.slowTimer > 0) {
@@ -3304,7 +3396,7 @@ export class GameSimulation {
             const bdy = pl.y - e.y;
             const hitDist = pl.radius + e.radius - 3;
             if (bdx * bdx + bdy * bdy <= hitDist * hitDist) {
-              this.damagePlayer(e.damage, pl.id, { isContact: true, source: 'boss' });
+              this.tryEnemyContactDamage(e, pl, { source: 'boss' });
             }
           }
         }
@@ -3342,7 +3434,7 @@ export class GameSimulation {
           const cdy = pl.y - e.y;
           const hitDist = pl.radius + e.radius - 2;
           if (cdx * cdx + cdy * cdy <= hitDist * hitDist) {
-            this.damagePlayer(e.damage, pl.id, { isContact: true });
+            this.tryEnemyContactDamage(e, pl, { enemyType: e.archetypeId, elite: e.isElite });
           }
         }
         continue;
@@ -3492,7 +3584,7 @@ export class GameSimulation {
         const cdy = pl.y - e.y;
         const hitDist = pl.radius + e.radius - 2;
         if (cdx * cdx + cdy * cdy <= hitDist * hitDist) {
-          this.damagePlayer(e.damage, pl.id, { isContact: true, enemyType: e.archetypeId, elite: e.isElite });
+          this.tryEnemyContactDamage(e, pl, { enemyType: e.archetypeId, elite: e.isElite });
         }
       }
     }
@@ -3566,7 +3658,7 @@ export class GameSimulation {
 
       let intercepted = false;
       for (const runner of this.abilityRunners.values()) {
-        if (runner.tryInterceptEnemyProjectile(proj.x, proj.y, proj.radius)) {
+        if (runner.tryInterceptEnemyProjectile(proj.x, proj.y, proj.radius, proj.fromBoss)) {
           intercepted = true;
           break;
         }
@@ -3593,12 +3685,12 @@ export class GameSimulation {
         const hitR = pl.radius + proj.radius;
         if (dx * dx + dy * dy <= hitR * hitR) {
           const bossAttack = !!proj.fromBoss;
-          // A boss orb that i-frames would swallow flies on instead of popping on the hero.
-          if (bossAttack && this.isPlayerHitBlocked(pl, { bossAttack })) continue;
+          // A boss orb that level-up/revive i-frames would swallow flies on instead of popping on the hero.
+          if (bossAttack && pl.invulnTimer > 0) continue;
           this.damagePlayer(proj.damage, pl.id, {
+            isBossSkill: bossAttack,
             source: bossAttack ? 'boss' : 'ranged',
             enemyType: proj.ownerType,
-            bossAttack,
           });
           this.emit({
             type: 'VfxBurst',
@@ -3731,9 +3823,12 @@ export class GameSimulation {
   }
 
   /**
-   * Vampire-Survivors-style orb merging: when the field holds too many XP orbs, idle
-   * orbs sharing a grid cell fold into one `xp_cluster` orb worth their summed XP.
-   * Deterministic (array order, no rng); orbs already flying to a player are left alone.
+   * Organic XP orb compaction: when the field holds more than `XP_MERGE_THRESHOLD` XP orbs,
+   * fold idle orbs within Euclidean proximity into the nearest already-seen orb (`xp_cluster`)
+   * worth their summed XP. Stepping from tight to wide radii and stopping as soon as
+   * `xpCount <= XP_MERGE_THRESHOLD` preserves natural drop clumps at their real positions
+   * instead of snapping orbs into a square grid. Deterministic (array order, no rng);
+   * orbs already flying to a player are left alone.
    */
   private mergeIdleXpOrbs(): void {
     let xpCount = 0;
@@ -3742,30 +3837,60 @@ export class GameSimulation {
     }
     if (xpCount <= XP_MERGE_THRESHOLD) return;
 
-    const inv = 1 / XP_MERGE_CELL_PX;
-    const keeperByCell = new Map<number, PickupEntity>();
     const merged = new Set<PickupEntity>();
-    for (let i = 0; i < this.pickups.length; i++) {
-      const p = this.pickups[i];
-      if (p.magnetized || !p.kind.startsWith('xp_')) continue;
-      const cx = Math.floor(p.x * inv);
-      const cy = Math.floor(p.y * inv);
-      const key = (cx + 32768) * 65536 + (cy + 32768);
-      const keeper = keeperByCell.get(key);
-      if (!keeper) {
-        keeperByCell.set(key, p);
-        continue;
+    for (let rIdx = 0; rIdx < XP_MERGE_RADII.length && xpCount > XP_MERGE_THRESHOLD; rIdx++) {
+      const radius = XP_MERGE_RADII[rIdx];
+      const rSq = radius * radius;
+      const inv = 1 / radius;
+      const buckets = new Map<number, PickupEntity[]>();
+
+      for (let i = 0; i < this.pickups.length; i++) {
+        const p = this.pickups[i];
+        if (p.magnetized || !p.kind.startsWith('xp_') || merged.has(p)) continue;
+
+        const cx = Math.floor(p.x * inv);
+        const cy = Math.floor(p.y * inv);
+
+        let bestKeeper: PickupEntity | null = null;
+        let bestDistSq = rSq;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const key = (cx + ox + 1048576) * 2097152 + (cy + oy + 1048576);
+            const bucket = buckets.get(key);
+            if (!bucket) continue;
+            for (let k = 0; k < bucket.length; k++) {
+              const cand = bucket[k];
+              const dx = cand.x - p.x;
+              const dy = cand.y - p.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < bestDistSq || (bestKeeper === null && dSq <= rSq)) {
+                bestDistSq = dSq;
+                bestKeeper = cand;
+              }
+            }
+          }
+        }
+
+        if (!bestKeeper) {
+          const key = (cx + 1048576) * 2097152 + (cy + 1048576);
+          let bucket = buckets.get(key);
+          if (!bucket) {
+            bucket = [];
+            buckets.set(key, bucket);
+          }
+          bucket.push(p);
+          continue;
+        }
+
+        // Keep `bestKeeper` anchored at its actual drop position so clumps stay organic
+        // and idle crystals never slide or align into a lattice.
+        bestKeeper.value += p.value;
+        bestKeeper.kind = 'xp_cluster';
+        bestKeeper.age = Math.min(bestKeeper.age, p.age);
+        merged.add(p);
+        xpCount--;
+        if (xpCount <= XP_MERGE_THRESHOLD) break;
       }
-      // Pull the keeper toward the value-weighted centre of the clump.
-      const total = keeper.value + p.value;
-      if (total > 0) {
-        keeper.x = (keeper.x * keeper.value + p.x * p.value) / total;
-        keeper.y = (keeper.y * keeper.value + p.y * p.value) / total;
-      }
-      keeper.value = total;
-      keeper.kind = 'xp_cluster';
-      keeper.age = Math.min(keeper.age, p.age);
-      merged.add(p);
     }
     if (merged.size === 0) return;
 
@@ -4038,8 +4163,8 @@ export class GameSimulation {
           const dx = ally.x - x;
           const dy = ally.y - y;
           if (dx * dx + dy * dy <= rSq) {
-            const maxShield = Math.round(ally.maxHp * 0.3);
-            ally.shieldHp = Math.min(maxShield, ally.shieldHp + shieldAmount);
+            const maxShield = Math.round(ally.maxHp * 0.2);
+            ally.shieldHp = Math.min(maxShield, Math.max(ally.shieldHp, shieldAmount));
             ally.shieldTimer = Math.max(ally.shieldTimer, durationSec);
             count++;
           }
@@ -4168,8 +4293,10 @@ export class GameSimulation {
       allAlivePlayers: alivePlayers,
       playerCount: this.getPlayerCount(),
       elapsedRunSec: this.elapsedRunSec,
-      damagePlayer: (rawDamage) => this.damagePlayer(rawDamage, target.id, { bossAttack: true }),
-      damagePlayerById: (playerId, rawDamage) => this.damagePlayer(rawDamage, playerId, { bossAttack: true }),
+      damagePlayer: (rawDamage) =>
+        this.damagePlayer(rawDamage, target.id, { isBossSkill: true, source: 'boss' }),
+      damagePlayerById: (playerId, rawDamage) =>
+        this.damagePlayer(rawDamage, playerId, { isBossSkill: true, source: 'boss' }),
       getEnemyById: (enemyId) => this.enemies.find((e) => e.id === enemyId),
       spawnEnemyProjectile: (opts) => {
         this.enemyProjectiles.push({

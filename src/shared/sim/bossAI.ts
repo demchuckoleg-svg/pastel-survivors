@@ -253,6 +253,8 @@ function createEmptyAttackData(): BossAttackData {
 
 export class BossAIManager {
   private readonly runtimes = new Map<number, BossRuntime>();
+  /** Per-(attack, enemy, player) earliest elapsedRunSec for continuous boss hits (beams/tethers/dashes). */
+  private readonly hitCooldowns = new Map<string, number>();
   /** Uniform [0, 1) source; the sim passes its seeded RNG so runs are reproducible. */
   private readonly rand: () => number;
 
@@ -262,6 +264,13 @@ export class BossAIManager {
 
   public reset(): void {
     this.runtimes.clear();
+    this.hitCooldowns.clear();
+  }
+
+  private canDealContinuousHit(key: string, elapsedRunSec: number, cooldownSec = 0.45): boolean {
+    if ((this.hitCooldowns.get(key) ?? 0) > elapsedRunSec) return false;
+    this.hitCooldowns.set(key, elapsedRunSec + cooldownSec);
+    return true;
   }
 
   public registerBoss(enemy: EnemyEntity, bossId: BossId, encounterIndex: number): void {
@@ -1303,6 +1312,7 @@ export class BossAIManager {
         enemy.vx = 0;
         enemy.vy = 0;
         this.checkBeamHitsPlayer(
+          enemy.id,
           enemy.x,
           enemy.y,
           rt.data.beamAngles,
@@ -1340,11 +1350,14 @@ export class BossAIManager {
         enemy.y = rt.data.startY + (rt.data.targetY - rt.data.startY) * eased;
         enemy.facingLeft = rt.data.targetX < rt.data.startX;
 
-        // Dash body hit check
+        // Dash body hit check (per-attack 0.45s cooldown)
         const hitDist = enemy.radius + ctx.player.radius + 4;
         const pdx = ctx.player.x - enemy.x;
         const pdy = ctx.player.y - enemy.y;
-        if (pdx * pdx + pdy * pdy <= hitDist * hitDist) {
+        if (
+          pdx * pdx + pdy * pdy <= hitDist * hitDist &&
+          this.canDealContinuousHit(`dash:${enemy.id}:local`, ctx.elapsedRunSec)
+        ) {
           ctx.damagePlayer(dmg);
         }
 
@@ -1417,7 +1430,10 @@ export class BossAIManager {
         const hitDist = enemy.radius + ctx.player.radius + 6;
         const pdx = ctx.player.x - enemy.x;
         const pdy = ctx.player.y - enemy.y;
-        if (pdx * pdx + pdy * pdy <= hitDist * hitDist) {
+        if (
+          pdx * pdx + pdy * pdy <= hitDist * hitDist &&
+          this.canDealContinuousHit(`charge:${enemy.id}:local`, ctx.elapsedRunSec)
+        ) {
           ctx.damagePlayer(dmg);
         }
 
@@ -1469,6 +1485,7 @@ export class BossAIManager {
         }
 
         this.checkBeamHitsPlayer(
+          enemy.id,
           enemy.x,
           enemy.y,
           rt.data.beamAngles,
@@ -1565,7 +1582,10 @@ export class BossAIManager {
           const hitDist = enemy.radius + pl.radius + 4;
           const pdx = pl.x - enemy.x;
           const pdy = pl.y - enemy.y;
-          if (pdx * pdx + pdy * pdy <= hitDist * hitDist) {
+          if (
+            pdx * pdx + pdy * pdy <= hitDist * hitDist &&
+            this.canDealContinuousHit(`dash:${enemy.id}:${pl.id}`, ctx.elapsedRunSec)
+          ) {
             if (ctx.damagePlayerById) ctx.damagePlayerById(pl.id, dmg);
             else ctx.damagePlayer(dmg);
           }
@@ -1650,7 +1670,10 @@ export class BossAIManager {
             enemy.x,
             enemy.y
           );
-          if (dSq <= hitR * hitR) {
+          if (
+            dSq <= hitR * hitR &&
+            this.canDealContinuousHit(`tether:${enemy.id}:${pl.id}`, ctx.elapsedRunSec)
+          ) {
             if (ctx.damagePlayerById) ctx.damagePlayerById(pl.id, dmg);
             else ctx.damagePlayer(dmg);
           }
@@ -1850,6 +1873,7 @@ export class BossAIManager {
   }
 
   private checkBeamHitsPlayer(
+    enemyId: number,
     originX: number,
     originY: number,
     angles: readonly number[],
@@ -1858,23 +1882,23 @@ export class BossAIManager {
     damage: number,
     ctx: BossAIContext
   ): void {
-    const hitR = halfWidth + ctx.player.radius * 0.72;
-    const hitRSq = hitR * hitR;
-    for (let i = 0; i < angles.length; i++) {
-      const a = angles[i];
-      const ex = originX + Math.cos(a) * length;
-      const ey = originY + Math.sin(a) * length;
-      const dSq = distPointToSegmentSq(
-        ctx.player.x,
-        ctx.player.y,
-        originX,
-        originY,
-        ex,
-        ey
-      );
-      if (dSq <= hitRSq) {
-        ctx.damagePlayer(damage);
-        return;
+    const players = ctx.allAlivePlayers ?? [{ id: 'local', ...ctx.player }];
+    for (let pi = 0; pi < players.length; pi++) {
+      const pl = players[pi];
+      const hitR = halfWidth + pl.radius * 0.72;
+      const hitRSq = hitR * hitR;
+      for (let i = 0; i < angles.length; i++) {
+        const a = angles[i];
+        const ex = originX + Math.cos(a) * length;
+        const ey = originY + Math.sin(a) * length;
+        const dSq = distPointToSegmentSq(pl.x, pl.y, originX, originY, ex, ey);
+        if (dSq <= hitRSq) {
+          if (this.canDealContinuousHit(`beam:${enemyId}:${pl.id}`, ctx.elapsedRunSec)) {
+            if (ctx.damagePlayerById) ctx.damagePlayerById(pl.id, damage);
+            else ctx.damagePlayer(damage);
+          }
+          break;
+        }
       }
     }
   }
