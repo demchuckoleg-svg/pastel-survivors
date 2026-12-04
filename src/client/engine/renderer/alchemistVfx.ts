@@ -106,6 +106,106 @@ export interface ZoneView {
   maxLife: number;
 }
 
+/** Pool heal tick timing (mirrors the sim's healing_mist zone: first tick at 0.12 s, then every 0.72 s). */
+const HEAL_POOL_FIRST_TICK = 0.12;
+const HEAL_POOL_TICK = 0.72;
+
+/**
+ * Strawberry Heal Pools (the Alchemist's signature): a jam splash on landing, a glossy
+ * strawberry pool with bobbing seeds and berries, a mint heal pulse on every heal tick,
+ * and outlined plus signs floating up.
+ */
+function drawStrawberryHealPool(ctx: Ctx, sprites: SpriteAtlas, z: ZoneView, r: number, alpha: number, seed: number): void {
+  const vfx = sprites.vfx;
+
+  // Landing splash: a white shock ring and jam droplets flung out in an arc.
+  if (z.age < 0.4) {
+    const k = z.age / 0.4;
+    drawTintedPixelRing(ctx, vfx.novaRing, z.x, z.y, z.radius * (0.3 + 0.85 * Math.sqrt(k)), PALETTE.white, (1 - k) * 0.9);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + hash01(seed + i) * 0.5;
+      const d = z.radius * (0.25 + 0.75 * k) * (0.8 + hash01(seed + i * 2.3) * 0.4);
+      const hop = Math.sin(k * Math.PI) * (10 + hash01(seed + i * 3.1) * 10);
+      const size = (3.5 + hash01(seed + i * 1.7) * 2) * (1 - k * 0.5);
+      drawTintedPixelRing(ctx, vfx.zoneFill, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * 0.7 - hop, size, i % 3 === 0 ? PALETTE.roseDark : PALETTE.coral, 1 - k * 0.6);
+    }
+  }
+
+  // Pool body: jam fill, a brighter core, and a glossy highlight.
+  drawTintedPixelRing(ctx, vfx.zoneFill, z.x, z.y, r, PALETTE.rose, alpha * 0.38);
+  drawTintedPixelRing(ctx, vfx.zoneFill, z.x, z.y + r * 0.05, r * 0.68, PALETTE.coral, alpha * 0.28);
+  drawTintedPixelRing(ctx, vfx.zoneFill, z.x - r * 0.32, z.y - r * 0.28, r * 0.22, PALETTE.white, alpha * 0.4);
+
+  // Swirling syrup puffs.
+  for (let i = 0; i < 5; i++) {
+    const a = z.age * 0.7 + (i * TAU) / 5;
+    const d = r * (0.42 + 0.2 * Math.sin(z.age * 1.4 + i));
+    drawTintedPixelRing(ctx, vfx.zoneFill, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * 0.7, r * 0.22, PALETTE.coralLight, alpha * 0.45);
+  }
+
+  // Strawberry seeds speckled through the pool.
+  withAlpha(ctx, alpha * 0.9, () => {
+    for (let i = 0; i < 14; i++) {
+      const a = hash01(seed + i * 6.1) * TAU;
+      const d = r * 0.85 * Math.sqrt(hash01(seed + i * 7.3));
+      const bob = Math.sin(z.age * 3 + i) * 1.5;
+      const sx = Math.round(z.x + Math.cos(a) * d);
+      const sy = Math.round(z.y + Math.sin(a) * d * 0.7 + bob);
+      ctx.fillStyle = PALETTE.butterDark;
+      ctx.fillRect(sx - 1, sy - 2, 2, 3);
+      ctx.fillStyle = PALETTE.butterLight;
+      ctx.fillRect(sx - 1, sy - 2, 1, 1);
+    }
+  });
+
+  // Heal pulse: a mint ring rolls out from the centre on every heal tick.
+  if (z.age >= HEAL_POOL_FIRST_TICK) {
+    const ph = ((z.age - HEAL_POOL_FIRST_TICK) % HEAL_POOL_TICK) / HEAL_POOL_TICK;
+    if (ph < 0.6) {
+      const k = ph / 0.6;
+      const pr = r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)));
+      drawTintedPixelRing(ctx, vfx.novaRing, z.x, z.y, pr, PALETTE.mint, alpha * (1 - k) * 0.9);
+      drawTintedPixelRing(ctx, vfx.novaRing, z.x, z.y, pr * 0.8, PALETTE.white, alpha * (1 - k) * 0.6);
+    }
+  }
+
+  // Little strawberries bobbing on the surface.
+  const berries = 3;
+  for (let i = 0; i < berries; i++) {
+    const a = z.age * 0.45 + (i * TAU) / berries + seed;
+    const d = r * 0.58;
+    const bob = Math.sin(z.age * 3.2 + i * 2) * 2.5;
+    const bx = z.x + Math.cos(a) * d;
+    const by = z.y + Math.sin(a) * d * 0.7 + bob;
+    drawTintedPixelRing(ctx, vfx.zoneFill, bx, by + 7, 7, PALETTE.roseDark, alpha * 0.35);
+    withAlpha(ctx, alpha, () => {
+      drawRotatedPixelSprite(ctx, vfx.alchemistStrawberry, bx, by, Math.sin(z.age * 2.4 + i) * 0.25, 1.6);
+    });
+  }
+
+  // Outlined plus signs float up and fade (mint and white).
+  for (let i = 0; i < 6; i++) {
+    const ph = (z.age * 0.75 + i / 6) % 1;
+    const cycle = Math.floor(z.age * 0.75 + i / 6);
+    const a = hash01(seed + i * 4.4 + cycle * 0.71) * TAU;
+    const d = r * 0.7 * Math.sqrt(hash01(seed + i * 5.1 + cycle * 0.29));
+    const scale = 1.6 + 0.6 * Math.sin(ph * Math.PI);
+    withAlpha(ctx, alpha * Math.sin(ph * Math.PI), () => {
+      drawOutlinedTint(ctx, vfx.alchemistPlus, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * 0.6 - ph * 30, i % 2 ? PALETTE.white : PALETTE.mint, scale);
+    });
+  }
+
+  // Twinkles on the rim.
+  for (let i = 0; i < 3; i++) {
+    const ph = (z.age * 1.1 + i / 3) % 1;
+    const a = hash01(seed + i * 9.7 + Math.floor(z.age * 1.1 + i / 3)) * TAU;
+    drawSparkle(ctx, sprites, z.x + Math.cos(a) * r * 0.92, z.y + Math.sin(a) * r * 0.92 * 0.75, 1.2, PALETTE.white, alpha * Math.sin(ph * Math.PI));
+  }
+
+  drawTintedPixelRing(ctx, vfx.zoneRingSolid, z.x, z.y, r * 0.98, PALETTE.roseDark, alpha * 0.35);
+  drawTintedPixelRing(ctx, vfx.zoneRingDashed, z.x, z.y, r, z.ringColor, alpha * 0.95, z.age * 0.35);
+}
+
 export function drawAlchemistZone(ctx: Ctx, sprites: SpriteAtlas, z: ZoneView): boolean {
   if (!isAlchemistVfxSource(z.sourceId)) return false;
   const vfx = sprites.vfx;
@@ -126,7 +226,12 @@ export function drawAlchemistZone(ctx: Ctx, sprites: SpriteAtlas, z: ZoneView): 
     drawTintedPixelRing(ctx, vfx.novaRing, z.x, z.y, 10 + k * 30, PALETTE.white, 1 - k);
   }
 
-  if (z.sourceId === 'healing_mist' || fu?.base === 'sanctuary_choir') {
+  if (z.sourceId === 'healing_mist') {
+    drawStrawberryHealPool(ctx, sprites, z, r, alpha, seed);
+    return true;
+  }
+
+  if (fu?.base === 'sanctuary_choir') {
     const espresso = fu?.branch === 'B';
     const soda = fu?.branch === 'A';
     const base = espresso ? ESPRESSO : soda ? PALETTE.babyBlue : PALETTE.rose;
@@ -534,6 +639,7 @@ export function drawAlchemistTether(
 // ============================================================================
 
 const ALCHEMIST_HIT_SIGNATURES: Readonly<Record<string, HitSignature>> = {
+  healing_mist: { colors: [PALETTE.coral, PALETTE.roseDark, PALETTE.butter], shape: 'square', count: 2, gravity: 180, sizeMin: 2, sizeMax: 4 },
   acid_flask: { colors: [PALETTE.butterDark, PALETTE.butter], shape: 'puff', count: 1, gravity: -20, sizeMin: 6, sizeMax: 9 },
   venom_nova: { colors: [PALETTE.mint, APPLE, PALETTE.coral], shape: 'square', count: 2, gravity: 160, sizeMin: 3, sizeMax: 5 },
   frost_tonic: { colors: [PALETTE.babyBlueLight, PALETTE.white], shape: 'debris', count: 3, gravity: 220, sizeMin: 3, sizeMax: 5 },
