@@ -1360,7 +1360,7 @@ export class CoopVfxSystem {
       const op = this.getOpacityForOwner(z.ownerSlotId, selfSlotId);
       if (op <= 0) continue;
       const pos = toScreen(z.x, z.y);
-      if (this.hiFi(op) && drawHeroZone(ctx, getSprites(), { ...z, visualKind: z.isVortex ? 'gravity_vortex' : '', x: pos.x, y: pos.y })) continue;
+      if (this.hiFi(op) && drawHeroZone(ctx, getSprites(), { ...z, visualKind: z.isVortex ? 'gravity_vortex' : '', x: pos.x, y: pos.y, seed: Math.round(z.x) * 0.11 + Math.round(z.y) * 0.17 })) continue;
       const fadeIn = Math.min(1, z.age / 0.2);
       const fadeOut = Math.min(1, (z.maxLife - z.age) / 0.35);
       const alpha = Math.max(0, Math.min(fadeIn, fadeOut)) * op;

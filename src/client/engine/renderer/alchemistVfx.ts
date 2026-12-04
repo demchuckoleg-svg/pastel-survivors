@@ -104,6 +104,11 @@ export interface ZoneView {
   ringColor: string;
   age: number;
   maxLife: number;
+  /**
+   * Frame-stable noise seed from the zone's world position. x / y above are screen space and
+   * shift with the camera, so seeding from them re-rolls every scattered particle each frame.
+   */
+  seed?: number;
 }
 
 /** Pool heal tick timing (mirrors the sim's healing_mist zone: first tick at 0.12 s, then every 0.72 s). */
@@ -183,15 +188,15 @@ function drawStrawberryHealPool(ctx: Ctx, sprites: SpriteAtlas, z: ZoneView, r: 
     });
   }
 
-  // Outlined plus signs float up and fade (mint and white).
+  // Plus signs float up and fade (mint and white).
   for (let i = 0; i < 6; i++) {
     const ph = (z.age * 0.75 + i / 6) % 1;
     const cycle = Math.floor(z.age * 0.75 + i / 6);
     const a = hash01(seed + i * 4.4 + cycle * 0.71) * TAU;
     const d = r * 0.7 * Math.sqrt(hash01(seed + i * 5.1 + cycle * 0.29));
-    const scale = 1.6 + 0.6 * Math.sin(ph * Math.PI);
-    withAlpha(ctx, alpha * Math.sin(ph * Math.PI), () => {
-      drawOutlinedTint(ctx, vfx.alchemistPlus, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * 0.6 - ph * 30, i % 2 ? PALETTE.white : PALETTE.mint, scale);
+    // Plain baked sprites at a whole-pixel scale: a tinted fill over a scaled outline turned grey and smeary as it faded.
+    withAlpha(ctx, alpha * Math.min(1, Math.sin(ph * Math.PI) * 1.6), () => {
+      drawPixelSprite(ctx, i % 2 ? vfx.alchemistPlus : vfx.alchemistPlusMint, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * 0.6 - ph * 30, 2);
     });
   }
 
@@ -211,7 +216,7 @@ export function drawAlchemistZone(ctx: Ctx, sprites: SpriteAtlas, z: ZoneView): 
   const vfx = sprites.vfx;
   const fu = alchemistFusion(z.sourceId);
   const alpha = clamp(Math.min(z.age / 0.2, (z.maxLife - z.age) / 0.35), 0, 1);
-  const seed = Math.round(z.x) * 0.11 + Math.round(z.y) * 0.17;
+  const seed = z.seed ?? Math.round(z.x) * 0.11 + Math.round(z.y) * 0.17;
   const grow = easeOutBack(clamp(z.age / 0.3, 0, 1));
   const r = z.radius * (0.4 + 0.6 * grow) * (1 + Math.sin(z.age * 5.2) * 0.03);
 

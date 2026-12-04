@@ -1,3 +1,4 @@
+import { PALETTE } from './palette';
 import { bakeMatrix, bakeMirrored } from './spriteCache';
 
 /**
@@ -111,6 +112,7 @@ export interface VfxSpriteAtlas {
   alchemistBee: [HTMLCanvasElement, HTMLCanvasElement];
   alchemistBubble: HTMLCanvasElement;
   alchemistPlus: HTMLCanvasElement;
+  alchemistPlusMint: HTMLCanvasElement;
   alchemistStrawberry: HTMLCanvasElement;
 
   // High-graphics Mochi Brawler ability polish
@@ -1755,6 +1757,7 @@ export function bakeVfxSprites(): VfxSpriteAtlas {
     alchemistBee: [bakeMatrix(ALCHEMIST_BEE_0), bakeMatrix(ALCHEMIST_BEE_1)],
     alchemistBubble: bakeMatrix(ALCHEMIST_BUBBLE),
     alchemistPlus: bakeMatrix(ALCHEMIST_PLUS),
+    alchemistPlusMint: bakeMatrix(ALCHEMIST_PLUS, { w: PALETTE.mint }),
     alchemistStrawberry: bakeMatrix(ALCHEMIST_STRAWBERRY),
 
     mochiBat: [bakeMatrix(MOCHI_BAT_0), bakeMatrix(MOCHI_BAT_1)],
