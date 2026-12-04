@@ -103,7 +103,10 @@ export interface ComputedPlayerStats {
   damageMult: number;
   bossDamageMult: number;
   cooldownMult: number;
+  /** Effective % Area after the global soft cap (`softCapAreaMult`); every radius reads this. */
   areaMult: number;
+  /** Uncapped sum of all % Area sources, for the stat sheet only. */
+  areaMultRaw: number;
   xpGainMult: number;
   knockbackMult: number;
   projectileBonus: number;

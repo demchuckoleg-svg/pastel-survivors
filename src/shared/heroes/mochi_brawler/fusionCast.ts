@@ -1,4 +1,5 @@
 /** Mochi Brawler: what each fusion does when it fires. Branch A/B tweaks are stamped afterwards by AbilityRunner.executeSynergy. */
+import { bigAoeAreaMult } from '../../data/abilities';
 import type { SynergyId } from '../../data/types';
 import { type FusionCastFn } from '../../sim/castTypes';
 
@@ -125,7 +126,8 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
     });
   },
 
-  azuki_cataclysm: (r, { ctx, p, damage, area, kb, count, branch }) => {
+  azuki_cataclysm: (r, { ctx, stats, p, damage, kb, count, branch }) => {
+    const area = stats.area * bigAoeAreaMult(ctx.stats.areaMult);
     const isBossFork = branch.branch === 'B';
     const candidates = ctx.spatialHash.queryRadius(p.x, p.y, 380, r.queryBuf).filter((e) => e.alive);
     const targets = isBossFork
