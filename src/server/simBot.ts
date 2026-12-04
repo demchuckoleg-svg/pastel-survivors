@@ -31,6 +31,18 @@ export interface SimBotOptions {
    * human would hit). Off by default so `sim:balance` baselines stay byte-for-byte stable.
    */
   returnToGems?: boolean;
+  /**
+   * Stay within fighting range of a live boss (as a player would) instead of kiting away from
+   * it forever. Without it a fast hero can outrun a slow boss for minutes, standing outside
+   * Countess Tiramisu's arena ring and taking its ticks while its own short-range AoE never
+   * reaches the boss. Off by default so `sim:balance` baselines stay byte-for-byte stable.
+   */
+  engageBoss?: boolean;
+  /**
+   * Abilities a human would rush (e.g. Mage's Mirage Macaron decoys): taken and levelled ahead of
+   * anything but fusions and artifacts.
+   */
+  preferAbilities?: readonly string[];
   /** Steer picks toward this fusion's two abilities so a specific fusion can be measured. */
   focusFusion?: string;
   /** Which fork to take on a fusion card (default `A`, the historical bot behaviour). */
@@ -38,6 +50,9 @@ export interface SimBotOptions {
 }
 
 /** Every fusion branch id for a hero (`<synergy>_a` / `<synergy>_b`), for `--fusions all`. */
+/** With `engageBoss`, the bot walks back toward a boss farther than this (px). */
+const ENGAGE_BOSS_RANGE = 300;
+
 export function fusionBranchIds(heroId: string): string[] {
   return Object.values(SYNERGIES)
     .filter((s) => s.classId === heroId)
@@ -52,6 +67,7 @@ export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBot
   const focus = opts.focusFusion ? SYNERGIES[opts.focusFusion as keyof typeof SYNERGIES] : undefined;
   if (opts.focusFusion && !focus) throw new Error(`unknown fusion ${opts.focusFusion}`);
   const focusIds = new Set<string>(focus ? focus.requires : []);
+  const preferIds = new Set<string>(opts.preferAbilities ?? []);
   const focusOwned = (): boolean => !!focus && p.ownedSynergies.has(focus.id);
 
   const score = (c: LevelUpChoice): number => {
@@ -67,6 +83,7 @@ export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBot
       return 1000 + focusBonus - ((c.branchKey === 'A') !== preferB ? 0 : 1);
     }
     if (c.abilityId && focusIds.has(c.abilityId)) return 800 + (c.nextLevel ?? 0);
+    if (c.abilityId && preferIds.has(c.abilityId)) return 700 + (c.nextLevel ?? 0);
     if (c.kind === 'artifact') return 900;
     if (c.kind === 'overcharge') return 150 + (c.synergyId ? 20 : 0);
     if (c.kind === 'mastery') return 1;
@@ -145,6 +162,25 @@ export function createSimBot(sim: GameSimulation, playerId: string, opts: SimBot
         const len = Math.hypot(gx, gy) || 1;
         mx += (gx / len) * 0.7;
         my += (gy / len) * 0.7;
+      }
+    }
+    if (opts.engageBoss) {
+      let bd2 = Infinity;
+      let bx = 0;
+      let by = 0;
+      for (const e of sim.enemies) {
+        if (!e.isBoss || !e.alive) continue;
+        const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+        if (d2 < bd2) {
+          bd2 = d2;
+          bx = e.x - p.x;
+          by = e.y - p.y;
+        }
+      }
+      if (bd2 > ENGAGE_BOSS_RANGE * ENGAGE_BOSS_RANGE && bd2 < Infinity) {
+        const len = Math.hypot(bx, by) || 1;
+        mx += (bx / len) * 1.6;
+        my += (by / len) * 1.6;
       }
     }
     const mlen = Math.hypot(mx, my) || 1;

@@ -8,6 +8,7 @@
  *   `god`: HP refilled every tick, exactly like `sim:balance` (damage curve in isolation).
  *
  * Usage: node dist-server/sim-suite.js --hero ranger --seed 7 --minutes 40 [--mode revive|god] [--every 5]
+ *        [--prefer boba_volley,...] [--engage-boss]
  *          [--csv out/run.csv]   (also write the run as a game-format telemetry CSV)
  *          [--list-fusions mage]   (print that hero's fusion branch ids and exit)
  */
@@ -28,6 +29,10 @@ interface Options {
   csv: string | null;
   fusion?: string;
   branch?: 'A' | 'B';
+  /** Abilities the bot rushes like a human would (`--prefer boba_volley,...`). */
+  prefer?: string[];
+  /** Bot walks back into range of a live boss instead of kiting away from it (`--engage-boss`). */
+  engageBoss?: boolean;
 }
 
 function parseArgs(argv: readonly string[]): Options {
@@ -47,6 +52,8 @@ function parseArgs(argv: readonly string[]): Options {
     }
     else if (k === '--fusion' && v) o.fusion = v;
     else if (k === '--branch' && (v === 'A' || v === 'B')) o.branch = v;
+    else if (k === '--prefer' && v) o.prefer = v.split(',');
+    else if (k === '--engage-boss') o.engageBoss = true;
   }
   return o;
 }
@@ -93,7 +100,13 @@ function run(o: Options): unknown {
   const sim = new GameSimulation(o.seed);
   sim.startRun([{ id: 'p1', heroId: o.hero }], { seed: o.seed, mode: 'solo', asyncLevelUps: true });
   const p = sim.getPlayer('p1')!;
-  const bot = createSimBot(sim, 'p1', { returnToGems: true, focusFusion: o.fusion, branch: o.branch });
+  const bot = createSimBot(sim, 'p1', {
+    returnToGems: true,
+    focusFusion: o.fusion,
+    branch: o.branch,
+    preferAbilities: o.prefer,
+    engageBoss: o.engageBoss,
+  });
   const inputs = new Map<string, PlayerInput>([['p1', bot.input]]);
   const tel = o.csv ? new SimTelemetry(sim, 'p1', o.hero, `seed=${o.seed} mode=${o.mode}${o.fusion ? ` fusion=${o.fusion}_${(o.branch ?? 'A').toLowerCase()}` : ''}`) : null;
 

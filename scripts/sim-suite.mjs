@@ -12,6 +12,8 @@
  *   npm run sim:suite -- --heroes mage --fusions all --seeds 1,2   # one bot build per fusion branch
  *   npm run sim:suite -- --heroes mage --fusions eclipse_singularity_a,eclipse_singularity_b
  *     (the report then lists each hero@branch as its own row)
+ *   npm run sim:suite -- --heroes mage --prefer boba_volley --engage-boss   # human-like bot: rush Mirage Macaron,
+ *     stay in range of bosses (and inside Countess's arena ring) instead of kiting away from them
  *
  * Targets (edit TARGETS below): boss fights 45–60 s, no single damage source above 50% of a
  * run, no bot deaths after the first 10 minutes.
@@ -50,6 +52,8 @@ function parseArgs(argv) {
     else if (k === '--compare') o.compare = [argv[i + 1], argv[i + 2]];
     else if (k === '--csv-dir') o.csvDir = v;
     else if (k === '--fusions') o.fusions = v;
+    else if (k === '--prefer') o.prefer = v;
+    else if (k === '--engage-boss') o.engageBoss = true;
   }
   return o;
 }
@@ -104,6 +108,8 @@ async function runAll(o) {
         const branch = job.fusion ? job.fusion.slice(-1).toUpperCase() : o.branch;
         if (fusion) args.push('--fusion', fusion);
         if (branch) args.push('--branch', branch);
+        if (o.prefer) args.push('--prefer', o.prefer);
+        if (o.engageBoss) args.push('--engage-boss');
         if (o.csvDir) args.push('--csv', `${o.csvDir}/pastel-run-sim-${job.hero}${job.fusion ? `-${job.fusion}` : ''}-s${job.seed}.csv`);
         const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
         let buf = '';
@@ -120,7 +126,7 @@ async function runAll(o) {
   };
   await Promise.all(Array.from({ length: Math.min(o.jobs, jobs.length) }, worker));
   results.sort((a, b) => a.hero.localeCompare(b.hero) || a.seed - b.seed);
-  return { meta: { minutes: o.minutes, mode: o.mode, seeds: o.seeds, heroes: o.heroes, ...(o.fusions ? { fusions: o.fusions } : {}), createdAt: new Date().toISOString() }, runs: results };
+  return { meta: { minutes: o.minutes, mode: o.mode, seeds: o.seeds, heroes: o.heroes, ...(o.fusions ? { fusions: o.fusions } : {}), ...(o.prefer ? { prefer: o.prefer } : {}), ...(o.engageBoss ? { engageBoss: true } : {}), createdAt: new Date().toISOString() }, runs: results };
 }
 
 /** Per-hero summary over seeds. */
