@@ -1,5 +1,5 @@
 /** Ground effects: trails, zones, detonation marks, tethers, tripwires and boulders. Free functions over AbilityRunner state, called from AbilityRunner.update. */
-import { pointToSegmentDistSq } from '../math';
+import { knockbackTaken, pointToSegmentDistSq } from '../math';
 import type { EnemyEntity } from '../types';
 import type { AbilityRunner, CombatContext } from '../abilityRunner';
 
@@ -64,8 +64,7 @@ export function updateZones(r: AbilityRunner, dt: number, ctx: CombatContext): v
         const dy = z.y - e.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 8) {
-          const resist = e.isBoss ? 0.85 : e.knockbackResist * 0.6;
-          const pull = z.pullStrength * (1 - resist) * dt;
+          const pull = z.pullStrength * (e.isBoss ? 0.15 : knockbackTaken(e, 0.6)) * dt;
           e.x += (dx / dist) * pull;
           e.y += (dy / dist) * pull;
         }

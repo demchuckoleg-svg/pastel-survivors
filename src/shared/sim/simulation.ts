@@ -106,6 +106,7 @@ import {
   getUnlockedFusionSlots,
   refreshPendingChoiceBatch,
 } from './progression';
+import { knockbackTaken } from './math';
 import { createRng, type RngSource } from './rng';
 import { SpatialHash } from './spatialHash';
 import {
@@ -1889,8 +1890,7 @@ export class GameSimulation {
 
     // Knockback impulse
     if (opts.knockback && opts.knockback > 0) {
-      const resist = Math.max(0, Math.min(1, enemy.knockbackResist));
-      const impulse = opts.knockback * (1 - resist);
+      const impulse = opts.knockback * knockbackTaken(enemy);
       if (impulse > 1) {
         const sx = opts.sourceX ?? attacker.x;
         const sy = opts.sourceY ?? attacker.y;
@@ -2175,8 +2175,7 @@ export class GameSimulation {
       const dy = e.y - p.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 0.01) {
-        const resist = Math.max(0, Math.min(1, e.knockbackResist));
-        const imp = kb * (1 - resist);
+        const imp = kb * knockbackTaken(e);
         e.kbVx += (dx / dist) * imp;
         e.kbVy += (dy / dist) * imp;
       }

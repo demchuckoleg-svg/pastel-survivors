@@ -1,5 +1,6 @@
 /** Orbiting companions and blades. Free functions over AbilityRunner state, called from AbilityRunner.update. */
 import { PALETTE } from '../../data/palette';
+import { knockbackTaken } from '../math';
 import type { AbilityRunner, CombatContext } from '../abilityRunner';
 
 export function updateOrbits(r: AbilityRunner, dt: number, ctx: CombatContext): void {
@@ -49,7 +50,7 @@ export function updateOrbits(r: AbilityRunner, dt: number, ctx: CombatContext): 
         const dy = e.y - p.y;
         const dist = Math.hypot(dx, dy);
         if (dist > orb.orbitRadius + 8 && dist < orb.orbitRadius + orb.gravityDragRadius) {
-          const pull = 46 * (1 - e.knockbackResist * 0.7) * dt;
+          const pull = 46 * knockbackTaken(e, 0.7) * dt;
           e.x -= (dx / dist) * pull;
           e.y -= (dy / dist) * pull;
         }
