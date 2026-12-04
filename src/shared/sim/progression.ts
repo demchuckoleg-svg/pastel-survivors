@@ -1,4 +1,9 @@
-import { ABILITIES, getAbilitiesForClass, softCapAreaMult } from '../data/abilities';
+import {
+  ABILITIES,
+  areaOverflowDamageMult,
+  getAbilitiesForClass,
+  softCapAreaMult,
+} from '../data/abilities';
 import { getAvailableBossArtifacts } from '../data/artifacts';
 import {
   CLASSES,
@@ -257,6 +262,7 @@ export function buildComputedStats(
   const classDmgMult =
     (base.baseDamageMult ?? 1.0) * (opts.coop ? (base.coopDamageMult ?? 1.0) : 1.0);
   const classAreaMult = base.baseAreaMult ?? 1.0;
+  const areaMultRaw = (1 + areaMultBonus) * classAreaMult;
   const sweetnessMult = Math.max(0.1, 1 + damageMultBonus + retributionBonus) * classDmgMult;
 
   const maxHp = Math.max(
@@ -286,7 +292,7 @@ export function buildComputedStats(
       hpRegenBonus +
       totemRegenBonus +
       levelRegenPerSec(player.heroId, level, maxHp),
-    damageMult: sweetnessMult * cakeTierMult,
+    damageMult: sweetnessMult * cakeTierMult * areaOverflowDamageMult(areaMultRaw),
     bossDamageMult: base.bossDamageMult ?? 1.0,
     cooldownMult: Math.max(
       0.42,
@@ -298,8 +304,8 @@ export function buildComputedStats(
           compassHasteBonus +
           macaronAuraBonus)
     ),
-    areaMult: softCapAreaMult((1 + areaMultBonus) * classAreaMult),
-    areaMultRaw: (1 + areaMultBonus) * classAreaMult,
+    areaMult: softCapAreaMult(areaMultRaw),
+    areaMultRaw,
     xpGainMult: 1 + xpGainMultBonus,
     knockbackMult: 1 + knockbackMultBonus,
     projectileBonus: Math.min(1, Math.round(projectileBonus * 0.8)),

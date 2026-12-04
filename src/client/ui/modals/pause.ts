@@ -153,14 +153,14 @@ export function renderStatSheetHtml(
   const offenseRows: Row[] = ru
     ? [
         ['Перезарядка', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Ускорение атак (минимум ×0.42)'],
-        ['Область', areaLabel, 'Размер зон, взрывов и дуг (мягкий предел ×1.6)'],
+        ['Область', areaLabel, 'Размер зон, взрывов и дуг (предел ×1.75, избыток → урон)'],
         ['+Снаряды', `+${stats.projectileBonus}`, 'Доп. снаряды за выстрел (макс. +1)'],
         ['+Пробитие', `+${stats.pierceBonus}`, 'Доп. пробиваемые враги'],
         ['Отбрасывание', formatPercent(stats.knockbackMult), 'Сила отталкивания'],
       ]
     : [
         ['Cooldown', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Faster casts (floor ×0.42)'],
-        ['Area', areaLabel, 'Size of zones, explosions, arcs (soft cap ×1.6)'],
+        ['Area', areaLabel, 'Size of zones, explosions, arcs (cap ×1.75, excess → damage)'],
         ['+Projectiles', `+${stats.projectileBonus}`, 'Extra projectiles per cast (max +1)'],
         ['+Pierce', `+${stats.pierceBonus}`, 'Extra enemies pierced'],
         ['Knockback', formatPercent(stats.knockbackMult), 'Push strength'],

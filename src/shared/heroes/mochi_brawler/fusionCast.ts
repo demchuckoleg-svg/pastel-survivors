@@ -4,8 +4,7 @@ import type { SynergyId } from '../../data/types';
 import { type FusionCastFn } from '../../sim/castTypes';
 
 export const MOCHI_BRAWLER_FUSION_CASTS = {
-  mochi_haymaker: (r, { stats, ctx, damage, kb, count, branch }) => {
-    const area = stats.area * bigAoeAreaMult(ctx.stats.areaMult);
+  mochi_haymaker: (r, { stats, ctx, damage, area, kb, count, branch }) => {
     const isBossFork = branch.branch === 'B';
     const swings = Math.min(5, count);
     const pullRadius = Math.max(area * 1.45, 165);

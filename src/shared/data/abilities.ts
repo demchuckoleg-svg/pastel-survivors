@@ -29,12 +29,18 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
 /**
  * Global "% Area" soft cap for every hero. Area cards are additive and come from ability Lv5 / Lv10
  * passives, fusion bonuses and artifacts, so a late build reached ×2–2.6 and turned Knight / Mochi
- * shockwaves and meteors into full-screen wipes. Full value up to ×1.25, 40% of the excess beyond
- * that, hard-capped at ×1.6. The stat sheet still shows the uncapped total (`areaMultRaw`).
+ * shockwaves and meteors into full-screen wipes. Full value up to ×1.3, 40% of the excess beyond
+ * that, hard-capped at ×1.75. The stat sheet still shows the uncapped total (`areaMultRaw`).
+ * Area the cap swallows is not wasted: every +10% of it becomes +3% damage
+ * (`areaOverflowDamageMult`), so late Area cards still do something.
  */
-export const AREA_SOFTCAP_START = 1.25;
+export const AREA_SOFTCAP_START = 1.3;
 export const AREA_SOFTCAP_RATE = 0.4;
-export const AREA_HARD_CAP = 1.6;
+export const AREA_HARD_CAP = 1.75;
+export const AREA_OVERFLOW_DAMAGE_PER_AREA = 0.3;
+export function areaOverflowDamageMult(rawAreaMult: number): number {
+  return 1 + Math.max(0, rawAreaMult - softCapAreaMult(rawAreaMult)) * AREA_OVERFLOW_DAMAGE_PER_AREA;
+}
 export function softCapAreaMult(rawAreaMult: number): number {
   if (rawAreaMult <= AREA_SOFTCAP_START) return rawAreaMult;
   return Math.min(
@@ -46,7 +52,7 @@ export function softCapAreaMult(rawAreaMult: number): number {
 /**
  * Screen-sized blasts (Caramel Meteor, Brain-Freeze Blizzard and their fusions Cataclysm /
  * Snow Cone Shatter, plus Knight Shockwave Stomp / Pudding Quake / Divine Judgment and Mochi
- * Haymaker / Azuki Cataclysm) are already huge by design, so the party "% Area" stat has diminishing
+ * Azuki Cataclysm) are already huge by design, so the party "% Area" stat has diminishing
  * returns on them: full value up to ×1.15, 35% of the excess beyond that, hard-capped at ×1.4.
  * 1 world px = 1 CSS px, so on a 390px phone an uncapped nova covered the whole screen.
  */
