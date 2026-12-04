@@ -50,6 +50,7 @@ import {
   WAVE_THEMES,
   pickThemedArchetype,
   pickThemedWave,
+  wispsUnlocked,
   type WaveThemeId,
 } from '../data/waves';
 import { fatEnemyHpMult } from '../data/scaling';
@@ -2989,7 +2990,12 @@ export class GameSimulation {
       return;
     }
     if (now >= this.nextThemedWaveSec) {
-      this.waveTheme = pickThemedWave(this.getEffectiveMinutes(), this.lastThemedWave, this.rng.next());
+      this.waveTheme = pickThemedWave(
+        this.getEffectiveMinutes(),
+        this.lastThemedWave,
+        this.rng.next(),
+        wispsUnlocked(this.bossesDefeated)
+      );
       this.lastThemedWave = this.waveTheme;
       this.waveThemeEndSec = now + THEMED_WAVE_DURATION_SEC;
       // A short beat after the banner before the first lane / ring / meteor.
@@ -3187,7 +3193,12 @@ export class GameSimulation {
       while (this.spawnAccumulator >= 1 && this.enemies.length < MAX_ENEMIES) {
         this.spawnAccumulator -= 1;
         const anchor = alivePlayers[Math.floor(this.rng.next() * alivePlayers.length)];
-        const archetypeId = pickThemedArchetype(theme.id, minutes, this.rng.next());
+        const archetypeId = pickThemedArchetype(
+          theme.id,
+          minutes,
+          this.rng.next(),
+          wispsUnlocked(this.bossesDefeated)
+        );
         const angle = this.rng.next() * Math.PI * 2;
         const dist = spawnRadius + this.rng.next() * 80;
         const sx = anchor.x + Math.cos(angle) * dist;
