@@ -418,7 +418,7 @@ export const MOCHI_BRAWLER_CASTS = {
       interceptProjectiles: false,
       drBonus: 0,
       orbitAngle: baseAngle,
-      count: Math.min(6, Math.max(3, count + 1)),
+      count: Math.min(9, Math.max(3, count + 1)),
     });
   },
 
