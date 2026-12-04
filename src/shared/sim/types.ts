@@ -214,6 +214,12 @@ export interface PlayerState {
   walkTime: number;
   isMoving: boolean;
   invulnTimer: number;
+  /**
+   * Short i-frames from a body-contact hit. They block further contact and regular ranged hits,
+   * but not a boss's telegraphed attacks (meteors, cone orbs, arena ticks, slams), so standing on
+   * a boss no longer makes its specials whiff.
+   */
+  contactInvulnTimer: number;
   hitFlashTimer: number;
   retributionBuffTimer: number;
   shieldHp: number;
