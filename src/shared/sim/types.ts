@@ -308,7 +308,8 @@ export interface EnemyEntity extends SpatialEntity {
   tauntTargetY: number | null;
   stateFlags: number;
   rangedCooldown: number;
-  aiState?: 'normal' | 'windup' | 'lunge';
+  /** `charge`: a Stampede wave charger running straight along `lungeDir` until `aiTimer` runs out. */
+  aiState?: 'normal' | 'windup' | 'lunge' | 'charge';
   aiTimer?: number;
   aiCooldown?: number;
   lungeDirX?: number;

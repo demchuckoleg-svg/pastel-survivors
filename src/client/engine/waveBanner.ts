@@ -36,6 +36,21 @@ function waveTitle(theme: WaveThemeId): { title: string; subtitle: string } {
         title: t('wave.rangedTitle', 'WISTERIA VOLLEY'),
         subtitle: t('wave.rangedSub', 'Ranged wisps incoming, keep moving'),
       };
+    case 'stampede':
+      return {
+        title: t('wave.stampedeTitle', 'GUMDROP STAMPEDE'),
+        subtitle: t('wave.stampedeSub', 'Charging lanes, step aside'),
+      };
+    case 'shower':
+      return {
+        title: t('wave.showerTitle', 'SPRINKLE SHOWER'),
+        subtitle: t('wave.showerSub', 'Meteors fall where you stand'),
+      };
+    case 'siege':
+      return {
+        title: t('wave.siegeTitle', 'PORCELAIN SIEGE'),
+        subtitle: t('wave.siegeSub', 'Golem rings close in, break out'),
+      };
     default:
       return { title: '', subtitle: '' };
   }
