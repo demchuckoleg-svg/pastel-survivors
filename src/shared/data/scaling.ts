@@ -33,6 +33,22 @@ export function levelMaxHpBonus(heroId: HeroId, level: number): number {
   return Math.min(HP_PER_LEVEL_MAX_BONUS, perLevel * Math.max(0, Math.floor(level) - 1));
 }
 
+/**
+ * Hero HP regen that grows with level, as a fraction of Max HP per second per level above 1.
+ * Mochi Brawler has no base regen and his vamp heals share a 1.8% Max HP/s budget, so once
+ * hearts thin out after minute 8 he had nothing that kept pace with late damage.
+ * 0.0001 → 0.25% Max HP/s at Lv 26, 0.5% at Lv 51, 0.75% at Lv 76.
+ */
+export const REGEN_PCT_PER_LEVEL: Partial<Record<HeroId, number>> = {
+  mochi_brawler: 0.0001,
+};
+
+/** HP/s of level-scaled regen for this hero at this level and Max HP (0 for heroes without it). */
+export function levelRegenPerSec(heroId: HeroId, level: number, maxHp: number): number {
+  const perLevel = REGEN_PCT_PER_LEVEL[heroId] ?? 0;
+  return perLevel * Math.max(0, Math.floor(level) - 1) * maxHp;
+}
+
 // ============================================================================
 // FAT ENEMY HP GROWTH
 // ============================================================================
