@@ -96,8 +96,13 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
     ctx.addScreenShake(3.2, 0.14);
   },
 
-  glazed_cyclone: (r, { stats, damage, area, kb, count, branch }) => {
-    const orbitRadius = Math.max(76, area * 0.82);
+  glazed_cyclone: (r, { ctx, stats, damage, area, kb, count, branch }) => {
+    // Tight, overlapping ring: the old ring sat at ~115 px with 20 px fists, so anything that reached
+    // the Brawler stood in a hole the fists never touched. Now the fists hug the body (orbit grows with
+    // √Area like Jam Knuckle Orbit) and grow with Area, so neighbouring fists overlap into one band.
+    const isSwarm = branch.branch === 'A';
+    const orbitRadius = (isSwarm ? 58 : 54) * Math.sqrt(ctx.stats.areaMult);
+    const itemRadius = Math.max(22, area * (isSwarm ? 0.28 : 0.26));
     r.orbits = r.orbits.filter((o) => o.sourceId !== branch.id && o.sourceId !== 'glazed_cyclone');
     r.orbits.push({
       sourceId: branch.id,
@@ -105,7 +110,7 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
       color: branch.color,
       count,
       orbitRadius,
-      itemRadius: 20,
+      itemRadius,
       angularSpeed: stats.speed / Math.max(36, orbitRadius),
       baseAngle: r.rand() * Math.PI * 2,
       damage,
@@ -113,8 +118,10 @@ export const MOCHI_BRAWLER_FUSION_CASTS = {
       age: 0,
       maxLife: stats.duration,
       hitCooldowns: new Map(),
-      gravityDragRadius: branch.branch === 'A' ? orbitRadius * 1.9 : orbitRadius * 1.35,
+      gravityDragRadius: isSwarm ? 150 : 90,
       cleavePulseTimer: 0.75,
+      // Swarm pulse reaches past the fists; the boss fork's pulse stays inside its ring.
+      cleavePulseRadius: (orbitRadius + itemRadius) * (isSwarm ? 1.15 : 0.9),
     });
   },
 

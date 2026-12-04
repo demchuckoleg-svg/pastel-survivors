@@ -11,6 +11,44 @@ import {
 type WorldToScreenFn = (wx: number, wy: number) => { x: number; y: number };
 
 /**
+ * Countess Tiramisu's Velvet Enclosure: tint everything OUTSIDE the arena ring so the hurt zone
+ * reads as a zone, not as a stray circle. Drawn as stair-stepped pixel rows (no vector paths) so it
+ * matches the rest of the pixel art. Shared by the Solo renderer and the Co-op hazard renderer.
+ */
+export function drawArenaOutsideShade(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  alpha: number
+): void {
+  if (alpha <= 0) return;
+  const step = 6;
+  const reach = radius + 1600;
+  const left = Math.floor(cx - reach);
+  const width = Math.ceil(reach * 2);
+  const r2 = radius * radius;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = color;
+  // Full-width slabs above and below the ring
+  ctx.fillRect(left, Math.floor(cy - reach), width, Math.ceil(reach - radius));
+  ctx.fillRect(left, Math.floor(cy + radius), width, Math.ceil(reach - radius));
+  // Stepped rows beside the ring
+  for (let y = -radius; y < radius; y += step) {
+    const mid = y + step * 0.5;
+    const half = Math.sqrt(Math.max(0, r2 - mid * mid));
+    const rowY = Math.floor(cy + y);
+    const xl = Math.round(cx - half);
+    const xr = Math.round(cx + half);
+    ctx.fillRect(left, rowY, xl - left, step);
+    ctx.fillRect(xr, rowY, left + width - xr, step);
+  }
+  ctx.restore();
+}
+
+/**
  * Client-only Canvas 2D pixel-art renderer for Boss ground telegraphs and foreground effects.
  * Zero vector arcs, paths, strokes, or gradients.
  */
@@ -543,12 +581,15 @@ export class BossRenderer {
     const r = Math.max(10, ring.radius);
 
     if (ring.active) {
+      // Hurt zone: everything outside the shrinking safe arena
+      drawArenaOutsideShade(ctx, s.x, s.y, r, PALETTE.coral, 0.2);
       // Layered pixel danger halo outside the safe arena boundary
       drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 26, PALETTE.coral, 0.24);
       drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 4, PALETTE.outline, 0.9);
       drawTintedPixelRing(ctx, vfx.zoneRingSolid, s.x, s.y, r, PALETTE.peach, 0.92);
     } else if (ring.telegraphing) {
       const progress = Math.min(1, ring.elapsed / Math.max(0.01, ring.telegraphDuration));
+      drawArenaOutsideShade(ctx, s.x, s.y, r, PALETTE.coral, progress * 0.12);
       drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 16, PALETTE.peach, 0.16 + progress * 0.18);
       drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, r, PALETTE.outline, 0.85);
     }

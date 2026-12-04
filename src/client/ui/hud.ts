@@ -132,6 +132,8 @@ export function buildHudDom(ui: UIManager): void {
   ui.hudNextBoss = ui.hudLayer.querySelector('[data-hud-next-boss]')!;
   ui.hudCoopMeta = ui.hudLayer.querySelector('[data-hud-coop-meta]')!;
   ui.hudReconnectBadge = ui.hudLayer.querySelector('[data-hud-reconnect]')!;
+  ui.hudTopRow = ui.hudLayer.querySelector('.hud-top-row')!;
+  ui.hudMetaPills = ui.hudLayer.querySelector('.hud-meta-pills')!;
   ui.hudPauseBtn = ui.hudLayer.querySelector('[data-hud-pause]')!;
   ui.hudBossBar = ui.hudLayer.querySelector('[data-hud-boss-bar]')!;
   ui.hudBossCanvas = ui.hudLayer.querySelector('[data-hud-boss-canvas]')!;
@@ -194,6 +196,7 @@ export function resetHudCaches(ui: UIManager): void {
   ui.lastXpRatio = -1;
   ui.lastHpKey = '';
   ui.lastNextBossText = '';
+  ui.lastMetaPillsKey = '';
   ui.lastBossVisible = false;
   ui.lastBossKey = '';
   ui.lastHudHeroFrame = -1;
@@ -624,6 +627,58 @@ export function updateHud(ui: UIManager, force = false): void {
     } else {
       ui.hudArtifactsStrip.innerHTML = '';
     }
+  }
+
+  keepMetaPillsOnScreen(ui, force);
+}
+
+/**
+ * On phones the meta pills (next boss / spoons / streak / co-op) hang centered under the timer
+ * box, which sits in the middle grid column. That column is only centered on screen when the
+ * hero bar and the pause column are the same width, and they never are (long hero names, one
+ * pause button), so the pills spilled past the right edge. Measure only when something that
+ * moves them changed, and nudge them back inside the top row.
+ */
+function keepMetaPillsOnScreen(ui: UIManager, force: boolean): void {
+  const pills = ui.hudMetaPills;
+  const row = ui.hudTopRow;
+  if (!pills || !row) return;
+  const key = [
+    window.innerWidth,
+    window.innerHeight,
+    ui.hudHeroName.textContent,
+    ui.hudHpNumbers.textContent?.length,
+    ui.hudTimer.textContent?.length,
+    ui.hudKills.textContent?.length,
+    pills.textContent,
+    ui.hudSpoonPill.className,
+    ui.hudStreakPill.className,
+    ui.hudCoopMeta.className,
+    ui.hudReconnectBadge.className,
+    ui.hudSquadList.className,
+  ].join('|');
+  if (!force && key === ui.lastMetaPillsKey) return;
+  ui.lastMetaPillsKey = key;
+
+  const current = parseFloat(pills.style.getPropertyValue('--pills-shift')) || 0;
+  if (getComputedStyle(pills).position !== 'absolute') {
+    if (current !== 0) pills.style.removeProperty('--pills-shift');
+    return;
+  }
+  const rowRect = row.getBoundingClientRect();
+  const rowStyle = getComputedStyle(row);
+  const minX = rowRect.left + (parseFloat(rowStyle.paddingLeft) || 0);
+  const maxX = rowRect.right - (parseFloat(rowStyle.paddingRight) || 0);
+  const rect = pills.getBoundingClientRect();
+  const left = rect.left - current;
+  const right = rect.right - current;
+  let shift = 0;
+  if (right > maxX) shift = maxX - right;
+  if (left + shift < minX) shift = minX - left;
+  shift = Math.round(shift);
+  if (shift !== current) {
+    if (shift === 0) pills.style.removeProperty('--pills-shift');
+    else pills.style.setProperty('--pills-shift', `${shift}px`);
   }
 }
 

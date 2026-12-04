@@ -20,6 +20,7 @@ import type {
 } from '@shared/protocol';
 import { getBrawlerPunchMetrics } from '@shared/sim/math';
 import type { BossRuntime } from '@shared/sim/types';
+import { drawArenaOutsideShade } from './renderer/bossRenderer';
 import {
   drawPixelSegment,
   drawPixelShadow,
@@ -1881,10 +1882,12 @@ export class CoopVfxSystem {
         const s = toScreen(h.x, h.y);
         const r = Math.max(10, h.radius);
         if (h.active) {
+          drawArenaOutsideShade(ctx, s.x, s.y, r, PALETTE.coral, 0.2);
           drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 26, PALETTE.coral, 0.24);
           drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 4, PALETTE.outline, 0.9);
           drawTintedPixelRing(ctx, vfx.zoneRingSolid, s.x, s.y, r, PALETTE.peach, 0.92);
         } else {
+          drawArenaOutsideShade(ctx, s.x, s.y, r, PALETTE.coral, prog * 0.12);
           drawTintedPixelRing(ctx, vfx.novaRing, s.x, s.y, r + 16, PALETTE.peach, 0.16 + prog * 0.16);
           drawTintedPixelRing(ctx, vfx.zoneRingDashed, s.x, s.y, r, PALETTE.outline, 0.88);
         }

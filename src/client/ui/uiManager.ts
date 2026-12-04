@@ -113,6 +113,9 @@ export class UIManager {
   /** @internal */ lastXpRatio = -1;
   /** @internal */ lastHpKey = '';
   /** @internal */ lastNextBossText = '';
+  /** @internal */ hudTopRow!: HTMLDivElement;
+  /** @internal */ hudMetaPills!: HTMLDivElement;
+  /** @internal */ lastMetaPillsKey = '';
   /** @internal */ lastBossVisible = false;
   /** @internal */ lastBossKey = '';
   /** @internal */ lastHudHeroFrame = -1;

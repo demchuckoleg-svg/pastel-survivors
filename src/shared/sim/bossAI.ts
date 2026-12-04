@@ -464,6 +464,9 @@ export class BossAIManager {
           const pl = players[i];
           const d = Math.hypot(pl.x - ring.centerX, pl.y - ring.centerY);
           if (d > ring.radius - pl.radius * 0.3) {
+            // Make the tick visible: a coral zap on the hero standing outside the enclosure
+            ctx.spawnRingParticle(pl.x, pl.y, PALETTE.coral, 30, 0.25);
+            ctx.spawnParticles(pl.x, pl.y, PALETTE.coral, 6, { speedMin: 40, speedMax: 120, sizeMin: 3, sizeMax: 5 });
             if (ctx.damagePlayerById) {
               ctx.damagePlayerById(pl.id, ring.damage);
             } else {

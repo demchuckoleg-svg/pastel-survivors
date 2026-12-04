@@ -240,9 +240,10 @@
     position: absolute;
     top: calc(100% - 21px);
     left: 50%;
-    transform: translateX(-50%);
+    /* --pills-shift is set by keepMetaPillsOnScreen (hud.ts) to keep the row inside the HUD */
+    transform: translateX(calc(-50% + var(--pills-shift, 0px)));
     width: max-content;
-    max-width: calc(100vw - 12px);
+    max-width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
     gap: 4px;
   }
 }
