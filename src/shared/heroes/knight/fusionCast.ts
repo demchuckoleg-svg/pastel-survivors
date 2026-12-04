@@ -1,4 +1,5 @@
 /** Knight: what each fusion does when it fires. Branch A/B tweaks are stamped afterwards by AbilityRunner.executeSynergy. */
+import { bigAoeAreaMult } from '../../data/abilities';
 import { PALETTE } from '../../data/palette';
 import type { SynergyId } from '../../data/types';
 import { type FusionCastFn } from '../../sim/castTypes';
@@ -28,8 +29,9 @@ export const KNIGHT_FUSION_CASTS = {
     });
   },
 
-  bastion_quake: (r, { stats, ctx, damage, area, kb }) => {
+  bastion_quake: (r, { stats, ctx, damage, kb }) => {
     // Double-ringed porcelain bastion quake: double_shockwave_ring, massive_knockback, micro_stun, 2.5s aggro peel
+    const area = stats.area * bigAoeAreaMult(ctx.stats.areaMult);
     const rings = Math.max(2, stats.count);
     const tauntRadius = Math.max(area * 1.25, 220);
     for (let i = 0; i < rings; i++) {
@@ -104,8 +106,9 @@ export const KNIGHT_FUSION_CASTS = {
     }
   },
 
-  divine_judgment: (r, { stats, ctx, baseAngle, p, damage, area, kb, count }) => {
+  divine_judgment: (r, { stats, ctx, baseAngle, p, damage, kb, count }) => {
     // Towering holy hammers + seismic_aftershock + holy_crater + minor_lifesteal
+    const area = stats.area * bigAoeAreaMult(ctx.stats.areaMult);
     const targets = r.pickTargetEnemies(ctx, count, 450);
     for (let i = 0; i < count; i++) {
       const t = targets[i];

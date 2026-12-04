@@ -27,8 +27,26 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
 };
 
 /**
+ * Global "% Area" soft cap for every hero. Area cards are additive and come from ability Lv5 / Lv10
+ * passives, fusion bonuses and artifacts, so a late build reached ×2–2.6 and turned Knight / Mochi
+ * shockwaves and meteors into full-screen wipes. Full value up to ×1.25, 40% of the excess beyond
+ * that, hard-capped at ×1.6. The stat sheet still shows the uncapped total (`areaMultRaw`).
+ */
+export const AREA_SOFTCAP_START = 1.25;
+export const AREA_SOFTCAP_RATE = 0.4;
+export const AREA_HARD_CAP = 1.6;
+export function softCapAreaMult(rawAreaMult: number): number {
+  if (rawAreaMult <= AREA_SOFTCAP_START) return rawAreaMult;
+  return Math.min(
+    AREA_HARD_CAP,
+    AREA_SOFTCAP_START + (rawAreaMult - AREA_SOFTCAP_START) * AREA_SOFTCAP_RATE
+  );
+}
+
+/**
  * Screen-sized blasts (Caramel Meteor, Brain-Freeze Blizzard and their fusions Cataclysm /
- * Snow Cone Shatter) are already huge by design, so the party "% Area" stat has diminishing
+ * Snow Cone Shatter, plus Knight Shockwave Stomp / Pudding Quake / Divine Judgment and Mochi
+ * Haymaker / Azuki Cataclysm) are already huge by design, so the party "% Area" stat has diminishing
  * returns on them: full value up to ×1.15, 35% of the excess beyond that, hard-capped at ×1.4.
  * 1 world px = 1 CSS px, so on a 390px phone an uncapped nova covered the whole screen.
  */

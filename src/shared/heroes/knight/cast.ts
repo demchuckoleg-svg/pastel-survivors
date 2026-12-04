@@ -1,4 +1,5 @@
 /** Knight: what each ability does when it fires (spawns projectiles, zones, orbits...). */
+import { bigAoeAreaMult } from '../../data/abilities';
 import { PALETTE } from '../../data/palette';
 import type { AbilityId } from '../../data/types';
 import { PASSIVE_NO_CAST, type AbilityCastFn } from '../../sim/castTypes';
@@ -88,12 +89,12 @@ export const KNIGHT_CASTS = {
     }
   },
 
-  shockwave_stomp: (r, { stats, ctx, p, damage, area, kb }) => {
+  shockwave_stomp: (r, { stats, ctx, p, damage, kb }) => {
     r.novas.push({
       sourceId: 'shockwave_stomp',
       x: p.x,
       y: p.y,
-      maxRadius: area,
+      maxRadius: stats.area * bigAoeAreaMult(ctx.stats.areaMult),
       currentRadius: 14,
       color: PALETTE.butter,
       ringColor: PALETTE.cream,

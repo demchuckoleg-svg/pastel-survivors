@@ -145,17 +145,22 @@ export function renderStatSheetHtml(
   }).join('');
 
   const cdr = 1 - stats.cooldownMult;
+  const areaRaw = stats.areaMultRaw ?? stats.areaMult;
+  const areaLabel =
+    areaRaw > stats.areaMult + 0.005
+      ? `${formatPercent(stats.areaMult)} (${formatPercent(areaRaw)})`
+      : formatPercent(stats.areaMult);
   const offenseRows: Row[] = ru
     ? [
         ['Перезарядка', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Ускорение атак (минимум ×0.42)'],
-        ['Область', formatPercent(stats.areaMult), 'Размер зон, взрывов и дуг'],
+        ['Область', areaLabel, 'Размер зон, взрывов и дуг (мягкий предел ×1.6)'],
         ['+Снаряды', `+${stats.projectileBonus}`, 'Доп. снаряды за выстрел (макс. +1)'],
         ['+Пробитие', `+${stats.pierceBonus}`, 'Доп. пробиваемые враги'],
         ['Отбрасывание', formatPercent(stats.knockbackMult), 'Сила отталкивания'],
       ]
     : [
         ['Cooldown', cdr > 0 ? `-${Math.round(cdr * 100)}%` : '0%', 'Faster casts (floor ×0.42)'],
-        ['Area', formatPercent(stats.areaMult), 'Size of zones, explosions, arcs'],
+        ['Area', areaLabel, 'Size of zones, explosions, arcs (soft cap ×1.6)'],
         ['+Projectiles', `+${stats.projectileBonus}`, 'Extra projectiles per cast (max +1)'],
         ['+Pierce', `+${stats.pierceBonus}`, 'Extra enemies pierced'],
         ['Knockback', formatPercent(stats.knockbackMult), 'Push strength'],

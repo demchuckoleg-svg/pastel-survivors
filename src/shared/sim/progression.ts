@@ -1,4 +1,4 @@
-import { ABILITIES, getAbilitiesForClass } from '../data/abilities';
+import { ABILITIES, getAbilitiesForClass, softCapAreaMult } from '../data/abilities';
 import { getAvailableBossArtifacts } from '../data/artifacts';
 import {
   CLASSES,
@@ -298,7 +298,8 @@ export function buildComputedStats(
           compassHasteBonus +
           macaronAuraBonus)
     ),
-    areaMult: (1 + areaMultBonus) * classAreaMult,
+    areaMult: softCapAreaMult((1 + areaMultBonus) * classAreaMult),
+    areaMultRaw: (1 + areaMultBonus) * classAreaMult,
     xpGainMult: 1 + xpGainMultBonus,
     knockbackMult: 1 + knockbackMultBonus,
     projectileBonus: Math.min(1, Math.round(projectileBonus * 0.8)),
