@@ -54,7 +54,9 @@ export const ENEMIES: Record<EnemySpriteId, EnemyArchetypeDef> = {
     isStandardWave: true,
     rangedRange: 230,
     rangedCooldown: 2.6,
-    projectileSpeed: 185,
+    // Slow, dodgeable shots: 110 × 1.2 tempo = 132 px/s, under every hero's walk speed
+    // (Knight 142, others 160-175). Was 185 (222 px/s), faster than any hero could step aside.
+    projectileSpeed: 110,
   },
 
   minislime: {

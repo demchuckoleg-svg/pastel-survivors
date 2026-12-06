@@ -23,8 +23,9 @@ import type { EnemySpriteId } from './types';
  * emptied the screen; they now run at 0.75-0.8x and keep the packs.
  *
  * Ranged Wisps come mostly in their own wave, so they arrive in bursts you can plan around.
- * Outside it there's only a light sprinkle: ~5% of the mixed horde (from 3:00) and ~8% of
- * the elite and siege waves. Swarm waves use the cheapest enemies and the
+ * Outside it there's only a light sprinkle: ~5% of the mixed horde and ~8% of the elite and
+ * siege waves. No Wisps at all (and no ranged wave) until the party has beaten its second boss
+ * (`WISP_UNLOCK_BOSSES_DEFEATED`): the early game is melee-only, wisps are a late-game threat. Swarm waves use the cheapest enemies and the
  * existing MAX_ENEMIES cap, so they stay cheap for the server.
  *
  * Waves start at 5:00, run on real run time (like candy hordes) and never start while a boss is up; a wave
@@ -69,7 +70,7 @@ export interface WaveThemeDef {
 export const MIXED_WEIGHTS: Partial<Record<EnemySpriteId, number>> = {
   slime: 70,
   golem: 25,
-  // A light sprinkle of ranged Wisps (from 3:00); the bulk comes in the ranged wave.
+  // A light sprinkle of ranged Wisps (after the 2nd boss); the bulk comes in the ranged wave.
   wisp: 5,
 };
 
@@ -211,16 +212,31 @@ export const THEMED_WAVE_GAP_SEC = 50;
 export const THEMED_WAVE_AFTER_BOSS_DELAY_SEC = 30;
 
 /**
+ * Wisps (the mixed-horde sprinkle, the elite / siege share and the whole ranged wave) only
+ * show up once this many bosses are down. Solo bosses come at 10:00 and 15:00, co-op at 5:00
+ * and 10:00, so wisps normally start around 15-16 min solo / 10-11 min co-op.
+ */
+export const WISP_UNLOCK_BOSSES_DEFEATED = 2;
+
+/** Whether wisps can spawn yet, given the party's boss kills. */
+export function wispsUnlocked(bossesDefeated: number): boolean {
+  return bossesDefeated >= WISP_UNLOCK_BOSSES_DEFEATED;
+}
+
+/**
  * Picks the next themed wave: weighted by `pickWeight` over the themes unlocked at `minutes`,
  * never repeating the previous theme when another is available.
  */
 export function pickThemedWave(
   minutes: number,
   previous: WaveThemeId,
-  rand: number
+  rand: number,
+  allowWisps = true
 ): ThemedWaveId {
   const all = WAVE_THEME_IDS.filter((id): id is ThemedWaveId => id !== 'mixed');
-  const unlocked = all.filter((id) => minutes >= WAVE_THEMES[id].minMinute);
+  const unlocked = all.filter(
+    (id) => minutes >= WAVE_THEMES[id].minMinute && (allowWisps || id !== 'ranged')
+  );
   const pool = unlocked.length > 1 ? unlocked.filter((id) => id !== previous) : unlocked;
   if (pool.length === 0) return 'swarm';
   const total = pool.reduce((sum, id) => sum + WAVE_THEMES[id].pickWeight, 0);
@@ -233,11 +249,17 @@ export function pickThemedWave(
 }
 
 /** Picks a continuous-spawn archetype for the active theme. */
-export function pickThemedArchetype(theme: WaveThemeId, minutes: number, rand: number): EnemySpriteId {
+export function pickThemedArchetype(
+  theme: WaveThemeId,
+  minutes: number,
+  rand: number,
+  allowWisps = true
+): EnemySpriteId {
   const weights = WAVE_THEMES[theme].weights;
   let entries = Object.entries(weights) as Array<[EnemySpriteId, number]>;
+  if (!allowWisps) entries = entries.filter(([id]) => id !== 'wisp');
   if (theme === 'mixed') {
-    // Mixed horde keeps the archetype unlock minutes (golems from 1.5m, wisps from 3m).
+    // Mixed horde keeps the archetype unlock minutes (golems from 1.5m, wisps from 3m once unlocked).
     entries = entries.filter(([id]) => minutes >= ENEMIES[id].minMinute);
   }
   const total = entries.reduce((sum, [, w]) => sum + w, 0);
