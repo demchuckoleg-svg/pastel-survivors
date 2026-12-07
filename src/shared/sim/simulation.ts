@@ -2749,9 +2749,11 @@ export class GameSimulation {
         p.waferAegisTimer -= dt;
         if (p.waferAegisTimer <= 0) {
           p.waferAegisTimer = p.computedStats.waferAegisIntervalSec;
+          // Smaller, slower wafer (was 30% / 18 + 1.6*Lv every 8 s): hits now shatter it, so its
+          // knockback still fires, but late-game swarms can actually chip Knight.
           const shieldAmt = Math.min(
-            Math.round(p.maxHp * 0.3),
-            Math.round(18 + p.level * 1.6)
+            Math.round(p.maxHp * 0.15),
+            Math.round(12 + p.level * 1.0)
           );
           p.shieldHp = Math.max(p.shieldHp, shieldAmt);
           p.shieldTimer = Math.max(p.shieldTimer, p.computedStats.waferAegisIntervalSec + 1.0);
@@ -4182,7 +4184,7 @@ export class GameSimulation {
           const dy = ally.y - y;
           if (dx * dx + dy * dy <= rSq) {
             // Area shields cap at 20% Max HP but never shrink a bigger shield already up
-            // (Knight's Wafer Aegis is up to 30%; Shield Bash used to clamp it down to 20%).
+            // (e.g. a Wafer Aegis refreshed just before; Shield Bash used to clamp a bigger shield down).
             const maxShield = Math.round(ally.maxHp * 0.2);
             ally.shieldHp = Math.max(ally.shieldHp, Math.min(maxShield, shieldAmount));
             ally.shieldTimer = Math.max(ally.shieldTimer, durationSec);
