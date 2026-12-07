@@ -1847,6 +1847,9 @@ export class GameSimulation {
       shattered = true;
     }
 
+    // Frosting Shield (boss 50% HP phase): reduced damage, and the 50% line can't be burst past.
+    if (enemy.isBoss) finalDamage = this.bossAI.applyShieldToDamage(enemy, finalDamage);
+
     const dmg = Math.max(1, Math.round(finalDamage));
     const effectiveDmg = Math.min(dmg, Math.max(0, enemy.hp));
     enemy.hp -= dmg;
@@ -2498,6 +2501,7 @@ export class GameSimulation {
         : undefined;
       if (survivingPartner) {
         this.bossAI.triggerEnrage(survivingPartner.id);
+        this.bossAI.startShield(survivingPartner.id);
         this.emit({
           type: 'VfxText',
           x: survivingPartner.x,

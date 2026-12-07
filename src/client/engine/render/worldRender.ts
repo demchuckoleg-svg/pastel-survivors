@@ -146,6 +146,26 @@ export function renderPlayer(g: GameEngine, ctx: CanvasRenderingContext2D, p: Pl
  * Renders a soft pastel pixel-art shield bubble & rotating shimmer ring around an
  * invulnerable player (e.g., 2.0s post-level-up or revive grace period).
  */
+/** Boss Frosting Shield (50% HP damage-reduction phase): frosted bubble + spinning dashed ring. Solo & co-op. */
+export function renderBossFrostingShield(
+  g: GameEngine,
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  bossRadius: number,
+  timeSec: number
+): void {
+  const vfx = g.sprites.vfx;
+  const pulse = 0.5 + 0.5 * Math.sin(timeSec * 6);
+  const radius = bossRadius + 18 + pulse * 3;
+  drawTintedPixelRing(ctx, vfx.zoneFill, sx, sy, radius, PALETTE.babyBlueLight, 0.22 + pulse * 0.1);
+  ctx.save();
+  ctx.globalAlpha = 0.55 + pulse * 0.2;
+  drawPixelSprite(ctx, vfx.shieldBubble, sx, sy, (radius * 2) / 16);
+  ctx.restore();
+  drawTintedPixelRing(ctx, vfx.zoneRingDashed, sx, sy, radius + 4, PALETTE.babyBlue, 0.85, timeSec * 2.4);
+}
+
 export function renderPlayerInvulnShield(
   g: GameEngine,
   ctx: CanvasRenderingContext2D,

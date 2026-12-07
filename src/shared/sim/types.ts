@@ -535,6 +535,8 @@ export interface BossActiveInfo {
   cycle: number;
   encounterIndex: number;
   enraged: boolean;
+  /** Frosting Shield up (heavy damage reduction phase at 50% HP). */
+  shielded: boolean;
   state: BossPhaseState;
   currentAttackName: string | null;
 }
@@ -546,6 +548,7 @@ export interface BossVisualState {
   airborne: boolean;
   telegraphRatio: number;
   enraged: boolean;
+  shielded: boolean;
   accentColor: string;
 }
 
@@ -628,8 +631,14 @@ export interface BossRuntime {
   encounterIndex: number;
   cycle: number;
   enraged: boolean;
-  /** Seconds since this boss spawned; at `BOSS_ENRAGE_TIMER_SEC` it enrages regardless of HP. */
+  /** Seconds since this boss spawned; at `BOSS_ENRAGE_TIMER_SEC` it enrages regardless of HP. Paused while shielded. */
   aliveSec: number;
+  /** Frosting Shield already used this fight (once, at 50% HP; Twin Macarons: on the partner's death). */
+  shieldTriggered: boolean;
+  /** Seconds of Frosting Shield left (takes `BOSS_SHIELD_DAMAGE_TAKEN` of incoming damage). */
+  shieldSec: number;
+  /** Set by `startShield`; the next `updateBoss` announces the shield and fires the signature attack. */
+  shieldJustStarted?: boolean;
   state: BossPhaseState;
   currentAttack: BossAttackSpec | null;
   stateElapsed: number;

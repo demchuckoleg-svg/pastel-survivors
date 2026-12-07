@@ -17,6 +17,7 @@ import {
   renderGround,
   renderGroundDecals,
   renderBossAlertBanner,
+  renderBossFrostingShield,
   renderPlayer,
   renderParticles,
   renderFloatingNumbers,
@@ -284,6 +285,10 @@ export function renderEnemies(
         0.32 + pulse * 0.18,
         elapsedRunSec * 1.6
       );
+    }
+
+    if (bossVis && bossVis.shielded) {
+      renderBossFrostingShield(g, ctx, screen.x, screen.y - jumpHeight, e.radius, elapsedRunSec);
     }
 
     if (!e.isBoss && e.aiState === 'windup') {

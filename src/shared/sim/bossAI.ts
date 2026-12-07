@@ -116,6 +116,7 @@ const DEFAULT_VISUAL: BossVisualState = {
   airborne: false,
   telegraphRatio: 0,
   enraged: false,
+  shielded: false,
   accentColor: PALETTE.coral,
 };
 
@@ -162,6 +163,18 @@ export function getBossScaledHp(
 
 /** A boss still alive this long after spawning enrages even above 50% HP. */
 export const BOSS_ENRAGE_TIMER_SEC = 90;
+
+/**
+ * Frosting Shield: the first time a boss would drop below 50% HP, damage stops at the line and
+ * the boss takes only `BOSS_SHIELD_DAMAGE_TAKEN` of incoming damage for `BOSS_SHIELD_DURATION_SEC`
+ * while it roars into its signature attack. A fixed-length phase compresses the gap between burst
+ * and slow heroes, and gives glass cannons something to dodge. Damage reduction (not immunity)
+ * keeps lifesteal / on-hit procs / debuffs working. Twin Macarons shield the survivor once, when
+ * its partner falls. The enrage timer is paused while shielded.
+ */
+export const BOSS_SHIELD_HP_PCT = 0.5;
+export const BOSS_SHIELD_DURATION_SEC = 6;
+export const BOSS_SHIELD_DAMAGE_TAKEN = 0.15;
 
 /**
  * Faster cooldown multiplier as bosses cycle through `BOSS_ORDER` (and -15% when Enraged: <50% HP or alive 90s).
@@ -293,6 +306,8 @@ export class BossAIManager {
       cycle,
       enraged: false,
       aliveSec: 0,
+      shieldTriggered: false,
+      shieldSec: 0,
       state: 'chase',
       currentAttack: null,
       stateElapsed: 0,
@@ -335,6 +350,7 @@ export class BossAIManager {
       airborne: rt.airborne,
       telegraphRatio,
       enraged: rt.enraged,
+      shielded: rt.shieldSec > 0,
       accentColor: rt.def.accentColor,
     };
   }
@@ -353,6 +369,7 @@ export class BossAIManager {
       cycle: rt.cycle,
       encounterIndex: rt.encounterIndex,
       enraged: rt.enraged,
+      shielded: rt.shieldSec > 0,
       state: rt.state,
       currentAttackName:
         rt.state === 'telegraph' || rt.state === 'execute'
@@ -368,6 +385,31 @@ export class BossAIManager {
     }
   }
 
+  /** Starts the Frosting Shield (once per boss). Twin Macarons call this on the survivor. */
+  public startShield(enemyId: number): void {
+    const rt = this.runtimes.get(enemyId);
+    if (!rt || rt.shieldTriggered) return;
+    rt.shieldTriggered = true;
+    rt.shieldSec = BOSS_SHIELD_DURATION_SEC;
+    rt.shieldJustStarted = true;
+  }
+
+  /**
+   * Applies the Frosting Shield to a hit about to land on a boss: reduced damage while it is up,
+   * and the first hit that would cross 50% HP stops at the line and raises the shield.
+   * Twin Macarons skip the 50% trigger (their shield starts when the partner falls).
+   */
+  public applyShieldToDamage(enemy: EnemyEntity, damage: number): number {
+    const rt = this.runtimes.get(enemy.id);
+    if (!rt) return damage;
+    if (rt.shieldSec > 0) return damage * BOSS_SHIELD_DAMAGE_TAKEN;
+    if (rt.shieldTriggered || enemy.linkedBossId) return damage;
+    const line = enemy.maxHp * BOSS_SHIELD_HP_PCT;
+    if (enemy.hp - damage >= line) return damage;
+    this.startShield(enemy.id);
+    return Math.max(0, enemy.hp - line);
+  }
+
   /**
    * Steps a single boss entity's state machine for the current frame.
    * Returns true if contact damage should be evaluated normally this frame.
@@ -376,8 +418,22 @@ export class BossAIManager {
     const rt = this.runtimes.get(enemy.id);
     if (!rt || !enemy.alive) return true;
 
+    // Frosting Shield: count down, and announce it the frame it starts (signature attack right away)
+    if (rt.shieldSec > 0) {
+      rt.shieldSec = Math.max(0, rt.shieldSec - dt);
+      if (rt.shieldJustStarted) {
+        rt.shieldJustStarted = false;
+        rt.globalCooldown = 0;
+        for (const key of Object.keys(rt.attackCooldowns)) rt.attackCooldowns[key] = 0;
+        ctx.spawnRingParticle(enemy.x, enemy.y, PALETTE.babyBlue, enemy.radius + 60, 0.6);
+        ctx.spawnFloatingText(enemy.x, enemy.y - enemy.radius - 34, 'FROSTING SHIELD!', PALETTE.babyBlue, true);
+        ctx.addScreenShake(3.5, 0.2);
+      }
+    }
+
     // Trigger Phase 2 / Enrage at 50% HP, or once the fight has dragged on past the enrage timer
-    rt.aliveSec += dt;
+    // (the timer is paused while the Frosting Shield is up)
+    if (rt.shieldSec <= 0) rt.aliveSec += dt;
     if (!rt.enraged && (enemy.hp <= enemy.maxHp * 0.5 || rt.aliveSec >= BOSS_ENRAGE_TIMER_SEC)) {
       rt.enraged = true;
       ctx.spawnRingParticle(enemy.x, enemy.y, rt.def.accentColor, 130, 0.5);

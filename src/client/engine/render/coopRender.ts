@@ -29,6 +29,7 @@ import {
   renderGround,
   renderGroundDecals,
   renderBossAlertBanner,
+  renderBossFrostingShield,
   renderPlayerInvulnShield,
   renderParticles,
   renderFloatingNumbers,
@@ -346,6 +347,10 @@ export function renderCoopEnemies(
       facingLeft,
       allowFlash && e.hitFlashTimer > 0
     );
+
+    if (isBoss && bossState && bossState.enemyId === e.id && bossState.shielded) {
+      renderBossFrostingShield(g, ctx, screen.x, screen.y - jumpHeight, radius, g.coopVisualTimeSec);
+    }
 
     if (isElite && !isBoss) {
       drawTintedPixelRing(ctx, vfx.statusElite, screen.x, screen.y, radius + 4, PALETTE.butter, 0.72);

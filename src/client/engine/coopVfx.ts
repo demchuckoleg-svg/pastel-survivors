@@ -413,6 +413,8 @@ export class CoopVfxSystem {
       encounterIndex: boss.encounterIndex,
       cycle: boss.cycle,
       enraged: boss.enraged,
+      shieldTriggered: boss.shielded,
+      shieldSec: boss.shielded ? 1 : 0,
       state: boss.phase,
       currentAttack: attackSpec,
       stateElapsed,

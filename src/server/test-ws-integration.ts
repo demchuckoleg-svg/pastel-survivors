@@ -226,6 +226,7 @@ function testProtocolBinaryRoundTrips(): void {
       bossId: 'king_mochi',
       phase: 'telegraph',
       enraged: true,
+      shielded: true,
       attackId: 'mochi_leap_slam',
       hpPct: 68,
       telegraphPct: 75,
@@ -315,6 +316,7 @@ function testProtocolBinaryRoundTrips(): void {
   assert.equal(decoded.boss.phase, 'telegraph');
   assert.equal(decoded.boss.attackId, 'mochi_leap_slam');
   assert.equal(decoded.boss.enraged, true);
+  assert.equal(decoded.boss.shielded, true);
 
   // Verify O(1) personal XP header patching for client #2
   const copy = new Uint8Array(encoded.byteLength);
