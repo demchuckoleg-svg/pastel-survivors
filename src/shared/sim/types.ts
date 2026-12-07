@@ -229,6 +229,8 @@ export interface PlayerState {
   hitFlashTimer: number;
   retributionBuffTimer: number;
   shieldHp: number;
+  /** Running total of damage shields actually absorbed (balance telemetry; not sent over the wire). */
+  shieldAbsorbedTotal?: number;
   shieldTimer: number;
   hasteBuffTimer: number;
   starlightBuffTimer: number;
