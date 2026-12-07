@@ -148,9 +148,10 @@ function run(o: Options): unknown {
 
   while (t < totalSec) {
     const pickEvents = bot.act(dt);
-    const shieldBefore = p.shieldHp;
+    const absorbedBefore = p.shieldAbsorbedTotal ?? 0;
     const events: SimEvent[] = sim.step(dt, inputs);
-    if (p.shieldHp < shieldBefore && p.shieldTimer > 0) wShield += shieldBefore - p.shieldHp;
+    // Only damage a shield actually soaked (shield expiry / refresh clamps don't count).
+    wShield += (p.shieldAbsorbedTotal ?? 0) - absorbedBefore;
     t += dt;
 
     let heartPending = false;
