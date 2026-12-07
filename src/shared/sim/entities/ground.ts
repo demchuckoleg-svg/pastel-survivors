@@ -44,7 +44,25 @@ export function updateTrails(r: AbilityRunner, dt: number, ctx: CombatContext): 
   }
 }
 
+/**
+ * Per-runner damage stack guard for `noDamageStack` zones: last time (runner zone clock) each
+ * `${sourceId}|${enemyId}` took a tick. Kept outside AbilityRunner so the runner's state is untouched.
+ */
+const zoneStackGuards = new WeakMap<AbilityRunner, { clock: number; last: Map<string, number>; sweep: number }>();
+
 export function updateZones(r: AbilityRunner, dt: number, ctx: CombatContext): void {
+  let guard = zoneStackGuards.get(r);
+  if (!guard) {
+    guard = { clock: 0, last: new Map(), sweep: 0 };
+    zoneStackGuards.set(r, guard);
+  }
+  guard.clock += dt;
+  guard.sweep += dt;
+  if (guard.sweep > 5) {
+    // Drop stale entries (dead enemies) so the map can't grow without bound.
+    guard.sweep = 0;
+    for (const [k, t] of guard.last) if (guard.clock - t > 5) guard.last.delete(k);
+  }
   for (let i = r.zones.length - 1; i >= 0; i--) {
     const z = r.zones[i];
     r.currentSourceId = z.sourceId;
@@ -103,6 +121,12 @@ export function updateZones(r: AbilityRunner, dt: number, ctx: CombatContext): v
       for (let v = 0; v < victims.length; v++) {
         const enemy = victims[v];
         if (!enemy.alive) continue;
+        if (z.noDamageStack) {
+          const key = `${z.sourceId}|${enemy.id}`;
+          const lastHit = guard.last.get(key);
+          if (lastHit !== undefined && guard.clock - lastHit < z.tickInterval * 0.9) continue;
+          guard.last.set(key, guard.clock);
+        }
         ctx.damageEnemy(enemy, z.damage, {
           knockback: z.knockback,
           sourceX: z.x,
@@ -330,7 +354,7 @@ export function updateTripwires(r: AbilityRunner, dt: number, ctx: CombatContext
       if (tr.fireVolleyTimer !== undefined) {
         tr.fireVolleyTimer -= dt;
         if (tr.fireVolleyTimer <= 0) {
-          tr.fireVolleyTimer = 0.55;
+          tr.fireVolleyTimer = tr.sourceId === 'bubble_tea_barrage_a' ? 1.0 : 0.55;
           const target =
             ctx.enemies.find((e) => e.alive && e.isBoss) ??
             ctx.spatialHash.findNearest(tr.x1, tr.y1, 380, (e) => e.alive);

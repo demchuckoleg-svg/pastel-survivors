@@ -8,7 +8,7 @@
  *   `god`: HP refilled every tick, exactly like `sim:balance` (damage curve in isolation).
  *
  * Usage: node dist-server/sim-suite.js --hero ranger --seed 7 --minutes 40 [--mode revive|god] [--every 5]
- *        [--prefer boba_volley,...] [--engage-boss]
+ *        [--prefer boba_volley,...] [--engage-boss] [--smart] [--skill casual|mid|skilled]
  *          [--csv out/run.csv]   (also write the run as a game-format telemetry CSV)
  *          [--list-fusions mage]   (print that hero's fusion branch ids and exit)
  */
@@ -33,6 +33,10 @@ interface Options {
   prefer?: string[];
   /** Bot walks back into range of a live boss instead of kiting away from it (`--engage-boss`). */
   engageBoss?: boolean;
+  /** Human-like bot AI: projectile/hazard dodging, hero-range boss orbiting, smart pickups (`--smart`). */
+  smart?: boolean;
+  /** Human-like handicap preset for the smart bot (`--skill casual|mid|skilled`). */
+  skill?: 'casual' | 'mid' | 'skilled';
 }
 
 function parseArgs(argv: readonly string[]): Options {
@@ -54,6 +58,8 @@ function parseArgs(argv: readonly string[]): Options {
     else if (k === '--branch' && (v === 'A' || v === 'B')) o.branch = v;
     else if (k === '--prefer' && v) o.prefer = v.split(',');
     else if (k === '--engage-boss') o.engageBoss = true;
+    else if (k === '--smart') o.smart = true;
+    else if (k === '--skill' && (v === 'casual' || v === 'mid' || v === 'skilled')) o.skill = v;
   }
   return o;
 }
@@ -106,6 +112,8 @@ function run(o: Options): unknown {
     branch: o.branch,
     preferAbilities: o.prefer,
     engageBoss: o.engageBoss,
+    smart: o.smart,
+    skill: o.skill,
   });
   const inputs = new Map<string, PlayerInput>([['p1', bot.input]]);
   const tel = o.csv ? new SimTelemetry(sim, 'p1', o.hero, `seed=${o.seed} mode=${o.mode}${o.fusion ? ` fusion=${o.fusion}_${(o.branch ?? 'A').toLowerCase()}` : ''}`) : null;
@@ -162,11 +170,13 @@ function run(o: Options): unknown {
           heartPending = false;
         }
       } else if (ev.type === 'DamageDealt' && ev.playerId === 'p1') {
-        wDamage += ev.amount;
-        runDamage += ev.amount;
+        // HP actually removed (no overkill), so AoE deleting trash isn't over-credited.
+        const dealt = ev.effectiveAmount ?? ev.amount;
+        wDamage += dealt;
+        runDamage += dealt;
         const src = ev.sourceId ?? '?';
-        wSources.set(src, (wSources.get(src) ?? 0) + ev.amount);
-        runSources.set(src, (runSources.get(src) ?? 0) + ev.amount);
+        wSources.set(src, (wSources.get(src) ?? 0) + dealt);
+        runSources.set(src, (runSources.get(src) ?? 0) + dealt);
       } else if (ev.type === 'EnemyKilled' && ev.isBoss) {
         const b = bossFights.get(ev.enemyId);
         if (b && b.durationSec === null) b.durationSec = Math.round(t - b.spawnSec);

@@ -387,6 +387,10 @@
   font-weight: 900;
 }
 
+.hud-boss-enraged.hud-boss-shielded {
+  background: var(--baby-blue);
+}
+
 .hud-boss-attack {
   font-size: 10px;
   font-weight: 800;

@@ -567,6 +567,8 @@ export interface WireBossState {
   bossId: BossId;
   phase: BossPhaseState;
   enraged: boolean;
+  /** Frosting Shield up (sent as bit 7 of the boss id byte; ids use the low 7 bits). */
+  shielded: boolean;
   attackId: string | null;
   hpPct: number;
   /** `0..100` telegraph fill percentage. */
@@ -1056,7 +1058,7 @@ export function encodeSnapshot(
     const b = snapshot.boss;
     view.setUint16(offset, clampU16(b.enemyId), true);
     offset += 2;
-    view.setUint8(offset, encodeBossId(b.bossId));
+    view.setUint8(offset, (encodeBossId(b.bossId) & 0x7f) | (b.shielded ? 0x80 : 0));
     offset += 1;
     const attackCode = encodeBossAttackId(b.attackId) & 0x1f;
     const phaseMeta =
@@ -1228,7 +1230,9 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
   if (hasBoss) {
     const enemyId = view.getUint16(offset, true);
     offset += 2;
-    const bossId = decodeBossId(view.getUint8(offset));
+    const bossByte = view.getUint8(offset);
+    const bossId = decodeBossId(bossByte & 0x7f);
+    const shielded = (bossByte & 0x80) !== 0;
     offset += 1;
     const phaseMeta = view.getUint8(offset);
     offset += 1;
@@ -1257,6 +1261,7 @@ export function decodeSnapshot(input: ArrayBuffer | Uint8Array): WireSnapshot {
       bossId,
       phase,
       enraged,
+      shielded,
       attackId,
       hpPct,
       telegraphPct,

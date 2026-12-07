@@ -469,15 +469,18 @@ export function updateHud(ui: UIManager, force = false): void {
   if (bossInfo) {
     const hpInt = Math.max(0, Math.ceil(bossInfo.hp));
     const maxInt = Math.max(1, Math.round(bossInfo.maxHp));
-    const bossKey = `${bossInfo.enemyId}:${hpInt}/${maxInt}:${bossInfo.enraged}:${bossInfo.currentAttackName ?? ''}`;
+    const bossKey = `${bossInfo.enemyId}:${hpInt}/${maxInt}:${bossInfo.enraged}:${bossInfo.shielded}:${bossInfo.currentAttackName ?? ''}`;
     if (force || bossKey !== ui.lastBossKey) {
       ui.lastBossKey = bossKey;
       const cycleLabel = bossInfo.cycle > 1 ? ` (${ru ? 'Цикл' : 'Cycle'} ${bossInfo.cycle})` : '';
       const bossName = trBossName(bossInfo.bossId, bossInfo.name);
       const bossTitle = trBossTitle(bossInfo.bossId, bossInfo.title);
       ui.hudBossName.textContent = `${bossName} — ${bossTitle}${cycleLabel}`;
-      ui.hudBossEnraged.textContent = ru ? 'ЯРОСТЬ' : 'ENRAGED';
-      ui.hudBossEnraged.classList.toggle('hidden', !bossInfo.enraged);
+      ui.hudBossEnraged.textContent = bossInfo.shielded
+        ? ru ? 'ГЛАЗУРНЫЙ ЩИТ' : 'FROSTING SHIELD'
+        : ru ? 'ЯРОСТЬ' : 'ENRAGED';
+      ui.hudBossEnraged.classList.toggle('hud-boss-shielded', bossInfo.shielded);
+      ui.hudBossEnraged.classList.toggle('hidden', !bossInfo.enraged && !bossInfo.shielded);
       ui.hudBossAttack.textContent = bossInfo.currentAttackName ? trBossAttack(bossInfo.currentAttackName) : '';
       const pct = Math.max(0, Math.min(100, (bossInfo.hp / maxInt) * 100));
       ui.hudBossFill.style.width = `${pct.toFixed(1)}%`;

@@ -258,6 +258,7 @@ export const ALCHEMIST_CASTS = {
         tickTimer: 0.08,
         tickInterval: 0.45,
         pullStrength: 105,
+        noDamageStack: true,
       });
       ctx.spawnRingParticle(tx, ty, PALETTE.lavenderLight, area, 0.3);
     }

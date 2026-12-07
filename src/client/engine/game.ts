@@ -794,6 +794,7 @@ export class GameEngine {
         cycle: b.cycle,
         encounterIndex: b.encounterIndex,
         enraged: b.enraged,
+        shielded: b.shielded,
         state: b.phase,
         currentAttackName: attackSpec?.name ?? null,
       };

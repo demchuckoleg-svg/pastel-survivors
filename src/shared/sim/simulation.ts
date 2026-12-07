@@ -1540,7 +1540,7 @@ export class GameSimulation {
     const sy = anchor.y + Math.sin(angle) * spawnDist;
 
     const isTwinMacarons = bossDef.id === 'twin_macaron_mint';
-    const perBossHp = isTwinMacarons ? Math.round(maxHp * 0.55) : maxHp;
+    const perBossHp = isTwinMacarons ? Math.round(maxHp * 0.5) : maxHp;
 
     const boss: EnemyEntity = {
       id: this.allocEnemyId(),
@@ -1847,7 +1847,11 @@ export class GameSimulation {
       shattered = true;
     }
 
+    // Frosting Shield (boss 50% HP phase): reduced damage, and the 50% line can't be burst past.
+    if (enemy.isBoss) finalDamage = this.bossAI.applyShieldToDamage(enemy, finalDamage);
+
     const dmg = Math.max(1, Math.round(finalDamage));
+    const effectiveDmg = Math.min(dmg, Math.max(0, enemy.hp));
     enemy.hp -= dmg;
     enemy.hitFlashTimer = 0.11;
 
@@ -1914,6 +1918,7 @@ export class GameSimulation {
       y: enemy.y,
       radius: enemy.radius,
       amount: dmg,
+      effectiveAmount: effectiveDmg,
       isCrit,
       critTier,
       sourceId: opts.sourceId,
@@ -2496,6 +2501,7 @@ export class GameSimulation {
         : undefined;
       if (survivingPartner) {
         this.bossAI.triggerEnrage(survivingPartner.id);
+        this.bossAI.startShield(survivingPartner.id);
         this.emit({
           type: 'VfxText',
           x: survivingPartner.x,

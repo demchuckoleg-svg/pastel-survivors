@@ -28,6 +28,8 @@ export const MAGE_FUSION_CASTS = {
           radius,
           // Persistent carry tornado re-hits caught enemies every 0.28s, so each tick is light
           damage: damage * TOFFEE_TWISTER_TICK_DAMAGE_MULT,
+          // Bosses are never carried, so they only catch 1-2 ticks as the tornado passes: make those count.
+          bossDamageMult: 4.5,
           // Finish blast trimmed (0.8 -> 0.5, radius ×1.35 -> ×1.15): the carried clump made Toffee
           // Twister 60-76% of Mage's damage even after the base trim.
           finishDamage: damage * 0.5,
@@ -303,7 +305,8 @@ export const MAGE_FUSION_CASTS = {
         age: 0,
         maxLife: decoyLife,
         triggered: false,
-        fireVolleyTimer: isBossFork ? 0.45 : undefined,
+        // Branch A decoys also fire (slower) bolts so they still hurt bosses that ignore the taunt.
+        fireVolleyTimer: isBossFork ? 0.45 : 1.0,
         tauntPulseTimer: 0.5,
         tauntRadius,
         hitCooldowns: new Map(),

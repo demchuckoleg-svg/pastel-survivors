@@ -316,7 +316,11 @@ export class RunTelemetry {
     return this.active && (this.rows.length > 0 || this.windowDamage > 0);
   }
 
-  public recordDamage(sourceId: string | undefined, amount: number, isCrit: boolean): void {
+  /**
+   * `amount` is the raw hit (max-hit stats); `effective` (HP actually removed, no overkill) feeds
+   * totals, shares and DPS. Co-op wire events carry no effective amount, so it falls back to `amount`.
+   */
+  public recordDamage(sourceId: string | undefined, amount: number, isCrit: boolean, effective = amount): void {
     if (!this.active || !(amount > 0)) return;
     const id = sourceId || 'unknown';
     let agg = this.sources.get(id);
@@ -324,12 +328,12 @@ export class RunTelemetry {
       agg = { total: 0, hits: 0, crits: 0, maxHit: 0 };
       this.sources.set(id, agg);
     }
-    agg.total += amount;
+    agg.total += effective;
     agg.hits++;
     if (isCrit) agg.crits++;
     if (amount > agg.maxHit) agg.maxHit = amount;
-    this.windowSources.set(id, (this.windowSources.get(id) ?? 0) + amount);
-    this.windowDamage += amount;
+    this.windowSources.set(id, (this.windowSources.get(id) ?? 0) + effective);
+    this.windowDamage += effective;
     this.windowHits++;
     if (amount > this.windowMaxHit) this.windowMaxHit = amount;
   }
@@ -420,7 +424,7 @@ export class RunTelemetry {
     if (!this.active) return;
     switch (ev.type) {
       case 'DamageDealt':
-        if (ev.playerId === playerId) this.recordDamage(ev.sourceId, ev.amount, ev.isCrit);
+        if (ev.playerId === playerId) this.recordDamage(ev.sourceId, ev.amount, ev.isCrit, ev.effectiveAmount ?? ev.amount);
         break;
       case 'PlayerDamaged':
         if (ev.playerId === playerId) this.recordDamageTaken(ev.amount, ev.source, ev.enemyType, ev.elite);

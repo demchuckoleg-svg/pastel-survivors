@@ -865,6 +865,7 @@ export class GameRoom {
         bossId: bossEntity.bossId,
         phase: runtime?.state ?? 'chase',
         enraged: runtime?.enraged ?? visual.enraged,
+        shielded: (runtime?.shieldSec ?? 0) > 0,
         attackId: runtime?.currentAttack?.id ?? null,
         hpPct,
         telegraphPct: Math.round(visual.telegraphRatio * 100),

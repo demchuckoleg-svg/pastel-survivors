@@ -14,6 +14,7 @@
  *     (the report then lists each hero@branch as its own row)
  *   npm run sim:suite -- --heroes mage --prefer boba_volley --engage-boss   # human-like bot: rush Mirage Macaron,
  *     stay in range of bosses (and inside Countess's arena ring) instead of kiting away from them
+ *   npm run sim:suite -- --smart [--skill casual|mid|skilled]   # smart dodging/orbiting bot (+ optional human handicap preset)
  *
  * Targets (edit TARGETS below): boss fights 45–60 s, no single damage source above 50% of a
  * run, no bot deaths after the first 10 minutes.
@@ -54,6 +55,11 @@ function parseArgs(argv) {
     else if (k === '--fusions') o.fusions = v;
     else if (k === '--prefer') o.prefer = v;
     else if (k === '--engage-boss') o.engageBoss = true;
+    else if (k === '--smart') o.smart = true;
+    else if (k === '--skill') {
+      if (v !== 'casual' && v !== 'mid' && v !== 'skilled') throw new Error(`unknown --skill ${v}`);
+      o.skill = v;
+    }
   }
   return o;
 }
@@ -80,7 +86,7 @@ async function runAll(o) {
   execFileSync(
     'npx',
     ['esbuild', 'src/server/sim-suite.ts', '--bundle', '--platform=node', '--target=node22', '--format=esm', '--outfile=dist-server/sim-suite.js', '--log-level=warning'],
-    { stdio: 'inherit' }
+    { stdio: 'inherit', shell: process.platform === 'win32' }
   );
   if (o.csvDir) mkdirSync(o.csvDir, { recursive: true });
   const jobs = [];
@@ -110,6 +116,8 @@ async function runAll(o) {
         if (branch) args.push('--branch', branch);
         if (o.prefer) args.push('--prefer', o.prefer);
         if (o.engageBoss) args.push('--engage-boss');
+        if (o.smart) args.push('--smart');
+        if (o.skill) args.push('--skill', o.skill);
         if (o.csvDir) args.push('--csv', `${o.csvDir}/pastel-run-sim-${job.hero}${job.fusion ? `-${job.fusion}` : ''}-s${job.seed}.csv`);
         const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
         let buf = '';
@@ -126,7 +134,7 @@ async function runAll(o) {
   };
   await Promise.all(Array.from({ length: Math.min(o.jobs, jobs.length) }, worker));
   results.sort((a, b) => a.hero.localeCompare(b.hero) || a.seed - b.seed);
-  return { meta: { minutes: o.minutes, mode: o.mode, seeds: o.seeds, heroes: o.heroes, ...(o.fusions ? { fusions: o.fusions } : {}), ...(o.prefer ? { prefer: o.prefer } : {}), ...(o.engageBoss ? { engageBoss: true } : {}), createdAt: new Date().toISOString() }, runs: results };
+  return { meta: { minutes: o.minutes, mode: o.mode, seeds: o.seeds, heroes: o.heroes, ...(o.fusions ? { fusions: o.fusions } : {}), ...(o.prefer ? { prefer: o.prefer } : {}), ...(o.engageBoss ? { engageBoss: true } : {}), ...(o.smart ? { smart: true } : {}), ...(o.skill ? { skill: o.skill } : {}), createdAt: new Date().toISOString() }, runs: results };
 }
 
 /** Per-hero summary over seeds. */
