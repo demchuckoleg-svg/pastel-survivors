@@ -85,6 +85,11 @@ export type SimEvent =
       y: number;
       radius: number;
       amount: number;
+      /**
+       * HP this hit actually removed (`amount` minus overkill). Telemetry and the sim suite use it
+       * for damage shares / DPS so a 1M hit on a 5K slime counts 5K. Not sent over the wire.
+       */
+      effectiveAmount?: number;
       isCrit: boolean;
       /** Cake Stack crit tier: 0 normal, 1 crit, 2 Double-Dip, 3 Triple-Dip. */
       critTier?: number;

@@ -283,11 +283,11 @@ export function buildComputedStats(
     )
   );
 
-  // Mage Frost Glaze Ward scaling via Rock Candy Prism (base 10s CD / 25% DR / 155 px -> 6s / 40% / 215 px at Lv 10).
+  // Mage Frost Glaze Ward scaling via Rock Candy Prism (base 8s CD / 25% DR / 155 px -> 4.5s / 40% / 215 px at Lv 10).
   const isMage = player.heroId === 'mage';
   const prismMilestones = (hasPrismLv5 ? 1 : 0) + (hasPrismLv10 ? 1 : 0);
   const frostWardCooldownSec = isMage
-    ? Math.max(5.5, 10.0 - prismLevel * 0.3 - prismMilestones * 0.5)
+    ? Math.max(4.5, 8.0 - prismLevel * 0.3 - prismMilestones * 0.5)
     : 0;
   const frostWardDamageReduction = isMage
     ? Math.min(0.45, 0.25 + prismLevel * 0.005 + prismMilestones * 0.05)

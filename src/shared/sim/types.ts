@@ -940,6 +940,11 @@ export interface ActiveZone {
   chillDuration?: number;
   chillFactor?: number;
   pullStrength?: number;
+  /**
+   * Overlapping zones with the same `sourceId` and this flag damage an enemy at most once per
+   * `tickInterval` (Gravity Potion vortexes used to stack 6-9 deep on the same clump).
+   */
+  noDamageStack?: boolean;
   burnDps?: number;
   burnDuration?: number;
 }

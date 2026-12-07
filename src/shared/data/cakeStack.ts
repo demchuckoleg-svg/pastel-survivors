@@ -193,10 +193,16 @@ export const SUGAR_CUBE_COOLDOWN_SEC = 45;
 const SUGAR_RATIO_OVERRIDES: Partial<Record<AbilityId, number>> = {
   // 10-jump chain zaps would otherwise double-dip Sugar on every bounce.
   chain_lightning: 0.55,
-  // Persistent damage-over-time ticks.
+  // Persistent damage-over-time & support/aura ticks (long cast CDs would otherwise over-inflate derived ratios).
   healing_mist: 0.35,
+  haste_aura: 0.35,
   acid_flask: 0.45,
   gravity_potion: 0.45,
+  protective_ward: 0.45,
+  revive_totem: 0.45,
+  gelatin_dispenser: 0.45,
+  honeycomb_drones: 0.45,
+  gingerbread_sentry: 0.45,
 };
 
 /**

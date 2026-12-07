@@ -529,13 +529,15 @@ export class BossAIManager {
       const ny = dy / dist;
 
       if (rt.bossId === 'twin_macaron_rose') {
-        // Rose Macaron orbits at range (~240px) firing spirals & keeping the tether angle, then
+        // Rose Macaron orbits at mid range (~175px) firing spirals & keeping the tether angle, then
         // closes in over the enrage timer (fully once enraged) so she can't be kited forever.
+        // Close enough for cleaves and short-range kits to reach her, and she strafes less once
+        // enraged so single-target heroes can finish her.
         const closeIn = rt.enraged ? 1 : Math.min(1, rt.aliveSec / BOSS_ENRAGE_TIMER_SEC);
-        const innerR = 190 - 120 * closeIn;
-        const outerR = 290 - 150 * closeIn;
+        const innerR = 140 - 70 * closeIn;
+        const outerR = 210 - 70 * closeIn;
         const approachWeight = dist < innerR ? -0.55 : dist > outerR ? 0.65 : 0.1;
-        const strafeWeight = (0.9 - 0.35 * closeIn) * rt.orbitDir;
+        const strafeWeight = (0.9 - 0.65 * closeIn) * rt.orbitDir;
         const mvx = nx * approachWeight - ny * strafeWeight;
         const mvy = ny * approachWeight + nx * strafeWeight;
         const mLen = Math.hypot(mvx, mvy) || 1;

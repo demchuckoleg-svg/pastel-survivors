@@ -10,8 +10,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     name: 'Mage',
     title: 'Elemental Swarm Weaver',
     description:
-      'Supreme crowd-control & AoE counter: pulls swarms inward with Cotton Candy Vortex, stuns with Brain-Freeze Blizzard, and zaps with Sour-Pop Chain Lightning (lower single-target boss DPS).',
-    roleSummary: 'CC / AOE · Frost Glaze Ward, Swarm Pull & Freeze (-12% Boss DPS)',
+      'Supreme crowd-control & AoE counter: pulls swarms inward with Cotton Candy Vortex, stuns with Brain-Freeze Blizzard, and zaps with Sour-Pop Chain Lightning.',
+    roleSummary: 'CC / AOE · Frost Glaze Ward, Swarm Pull & Freeze',
     accentColor: PALETTE.lavender,
     baseStats: {
       maxHp: 90,
@@ -23,7 +23,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       critMultiplier: 1.5,
       hpRegen: 0,
       baseAreaMult: 1.12,
-      bossDamageMult: 0.88,
+      bossDamageMult: 1.0,
     },
     startingAbilityId: 'wind_blade',
   },

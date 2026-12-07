@@ -111,7 +111,7 @@ export const BOSSES: Record<BossId, BossDef> = {
     title: 'Sovereign of Softness',
     spriteId: 'king_mochi',
     spawnMinute: 10,
-    baseHp: 2600,
+    baseHp: 3800,
     baseXp: 180,
     speed: 62,
     contactDamage: 22,
