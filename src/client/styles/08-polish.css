@@ -486,3 +486,22 @@
     height: 16px;
   }
 }
+
+/* Touch screens: 44px minimum tap targets for the in-run pause button and the title
+   language toggle (the pill keeps its look; an invisible ::after widens the hit area). */
+@media (pointer: coarse) {
+  .hud-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .px-pill-btn {
+    position: relative;
+  }
+
+  .px-pill-btn::after {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+  }
+}

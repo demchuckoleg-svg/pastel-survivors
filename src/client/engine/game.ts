@@ -343,6 +343,7 @@ export class GameEngine {
 
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
   // ==========================================================================
@@ -1010,6 +1011,7 @@ export class GameEngine {
     this.stop();
     this.net.disconnect();
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.input.destroy();
   }
 
@@ -1139,6 +1141,19 @@ export class GameEngine {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
     this.sim.setArenaViewport(this.viewportWidth, this.viewportHeight);
+  };
+
+  /**
+   * Tab hidden (phone app switch, notification, tab change): release held input and,
+   * in solo, open the pause menu so the run doesn't continue unattended on return.
+   * Co-op keeps running on the server, so only input is released there.
+   */
+  private readonly handleVisibilityChange = (): void => {
+    if (!document.hidden) return;
+    this.input.reset();
+    if (this.sessionMode !== 'coop' && this.sim.getState() === 'playing') {
+      this.pause();
+    }
   };
 
   private readonly loop = (now: number): void => {
